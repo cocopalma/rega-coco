@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1f5130">
-<title>Rega Coco — entrada do Claude</title>
+<title>Agrotecnia — entrada do Claude</title>
 <link rel="icon" href="icon-192.png?v=284">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
@@ -35,7 +35,7 @@ ul{margin:8px 0;padding-left:20px}
 </style>
 </head>
 <body>
-<header>Rega Coco · dados da rega</header>
+<header>Agrotecnia · dados da app</header>
 <main><div class="cartao" id="caixa"><p>A carregar…</p></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
 <script>
@@ -60,7 +60,7 @@ try {
 function ecraEntrar(msg) {
   caixa.innerHTML = `
     <h1>Entrar para ligar o Claude</h1>
-    <p class="pequeno">O Claude pede para ler os dados da app de rega. Entre com o utilizador e a senha da app.</p>
+    <p class="pequeno">O Claude pede para ler os dados da app Agrotecnia. Entre com o utilizador e a senha da app.</p>
     ${msg ? `<p class="erro">${esc(msg)}</p>` : ''}
     <form id="f" autocomplete="on">
       <label for="u">Utilizador</label>
@@ -108,8 +108,8 @@ function ecraAutorizar(nome, d) {
   caixa.innerHTML = `
     <h1>Autorizar a leitura dos dados</h1>
     <p>Olá, <b>${esc(nome)}</b>.</p>
-    <p><b>${esc(d?.client?.name || d?.client?.client_name || 'Uma aplicação')}</b> (${esc(anfitriao(d?.redirect_uri))}) pede para <b>ler</b> os dados da app de rega:</p>
-    <ul><li>regas, equipas, campos, dias sem rega, recontagens, manutenção, chuva e monitoria;</li>
+    <p><b>${esc(d?.client?.name || d?.client?.client_name || 'Uma aplicação')}</b> (${esc(anfitriao(d?.redirect_uri))}) pede para <b>ler</b> os dados da app Agrotecnia:</p>
+    <ul><li>histórico da rega, equipas, campos, dias sem rega, recontagens, manutenção, chuva e monitoria;</li>
     <li>as fotografias e o Excel desses dados.</li></ul>
     <p class="pequeno">Só leitura: não pode mudar nada na app nem no servidor. Telefones, utilizadores e senhas ficam de fora. Cada pedido fica registado.</p>
     <div class="botoes"><button id="nao">Recusar</button><button class="principal" id="sim" style="margin-top:0">✓ Autorizar</button></div>`;
@@ -129,7 +129,7 @@ async function recusar() {
 function ecraSemAcesso() {
   caixa.innerHTML = `
     <h1>Esta conta não tem acesso aos dados</h1>
-    <p>A sua conta da app de rega não está autorizada a ligar o Claude aos dados. Fale com o gestor.</p>
+    <p>A sua conta da app Agrotecnia não está autorizada a ligar o Claude aos dados. Fale com o gestor.</p>
     <button class="principal" id="v">Voltar ao Claude</button>`;
   document.getElementById('v').onclick = recusar;
 }
@@ -137,7 +137,7 @@ function ecraSemAcesso() {
 function ecraFim(msg) { caixa.innerHTML = `<p>${esc(msg)}</p>`; }
 
 if (!sb) ecraFim('Não foi possível carregar a página. Verifique a rede e abra-a outra vez.');
-else if (!idPedido) ecraFim('Esta página abre-se a partir do Claude, quando se liga o conector «Rega Coco — dados da rega».');
+else if (!idPedido) ecraFim('Esta página abre-se a partir do Claude, quando se liga o conector «Agrotecnia — dados».');
 else ecraEntrar();
 </script>
 </body>

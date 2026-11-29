@@ -2,7 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as XLSX from "npm:xlsx@0.18.5";
 
-// Endereço SÓ DE LEITURA dos dados da Rega Coco e conector (MCP) para o Claude (13/11/2026, Valdo).
+// Endereço SÓ DE LEITURA dos dados da app Agrotecnia (ex-Rega Coco) e conector (MCP) para o Claude (13/11/2026, Valdo).
+//   v2.4 (29/11/2026, Valdo: «continua a chamar de dados de rega»): nome e textos passam a «Agrotecnia»; os dados não mudam.
 // Entrada por utilizador e senha da app (OAuth 2.1 do Supabase Auth, página autorizar.html no GitHub Pages);
 // só lêem as pessoas da lista api_utilizadores (o Valdo dá o acesso no SQL Editor: select api_autorizar('dalmar');).
 // Não escreve nada nos dados da rega. Só lê pela função api_dados, regista cada pedido em api_acessos e
@@ -25,7 +26,7 @@ const TIPOS = [...TIPOS_API, ...TIPOS_PAINEL];
 const SEM_PERIODO = ["campos", "limites", "planos"];
 const BUCKETS = ["rega-fotos", "recontagem-fotos", "manutencao-fotos", "chuva-fotos", "monitoria-fotos"];
 const MAX_DIAS = 92;
-const VERSAO = "2.3";
+const VERSAO = "2.4";
 const MAX_LOTE = 20; // v2.2: pedidos num lote MCP
 
 function encodeBase64(u: Uint8Array) {
@@ -244,7 +245,7 @@ async function excel(de: string | undefined, ate: string | undefined, comunidade
   const p = periodo("regas", de, ate);
   const res = await dados("resumo", p.de!, p.ate!, undefined, undefined, perfil);
   const leia = [
-    ["Rega Coco — dados da app (só leitura)"],
+    ["Agrotecnia — dados da app (só leitura; inclui o histórico da rega)"],
     ["Período", `${p.de} a ${p.ate}`], ["Gerado em (Maputo)", new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 16).replace("T", " ")],
     comunidade ? ["Comunidade", comunidade] : [], equipa ? ["Equipa", equipa] : [],
     [], ["Notas"],
@@ -292,7 +293,7 @@ async function excel(de: string | undefined, ate: string | undefined, comunidade
     folha(rows, "Percursos GPS (resumo)");
   } else folha([], "Percursos GPS (resumo)", `Só para períodos até ${MAX_DIAS_PERC_EXCEL} dias: use ler_dados tipo percursos, um dia de cada vez`);
   const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
-  return { buf, linhas, nome: `Rega_Coco_dados_${p.de!.replaceAll("-", "")}_a_${p.ate!.replaceAll("-", "")}.xlsx` };
+  return { buf, linhas, nome: `Agrotecnia_dados_${p.de!.replaceAll("-", "")}_a_${p.ate!.replaceAll("-", "")}.xlsx` };
 }
 
 function csv(rows: any[]) {
@@ -332,7 +333,7 @@ async function bytesFoto(ref: string) {
 async function geojson(tipo: string, dia: string | undefined, comunidade: string | undefined, equipa: string | undefined, perfil: string) {
   if (tipo === "limites") {
     const r = await dados("limites", undefined, undefined, comunidade, equipa, perfil);
-    return { fc: { type: "FeatureCollection", name: "Rega Coco — limites dos campos", features: r.dados }, nome: "Rega_Coco_limites_campos.geojson", n: r.dados.length };
+    return { fc: { type: "FeatureCollection", name: "Agrotecnia — limites dos campos", features: r.dados }, nome: "Agrotecnia_limites_campos.geojson", n: r.dados.length };
   }
   if (tipo === "percursos") {
     const p = periodo("percursos", dia, dia);
@@ -345,7 +346,7 @@ async function geojson(tipo: string, dia: string | undefined, comunidade: string
       return { type: "Feature", properties: { ...props, data: p.de, regas: linha.regas.join("; ") },
         geometry: tracos.length ? { type: "MultiLineString", coordinates: tracos } : pontos.length ? { type: "Point", coordinates: pontos[0].slice(0, 2) } : null };
     }), comunidade, equipa);
-    return { fc: { type: "FeatureCollection", name: `Rega Coco — percursos ${p.de}`, features }, nome: `Rega_Coco_percursos_${p.de!.replaceAll("-", "")}.geojson`, n: features.length };
+    return { fc: { type: "FeatureCollection", name: `Agrotecnia — percursos ${p.de}`, features }, nome: `Agrotecnia_percursos_${p.de!.replaceAll("-", "")}.geojson`, n: features.length };
   }
   throw new Erro(400, "GeoJSON: tipo limites ou percursos");
 }
@@ -405,7 +406,7 @@ Mapa e planeamento:
 const FERRAMENTAS = [
   {
     name: "ler_dados",
-    description: "Lê os dados da app de rega Rega Coco (Projeto de Desenvolvimento da Cadeia de Valor do Coco, Palma). Só leitura. " +
+    description: "Lê os dados da app Agrotecnia — apoio às actividades de campo (ex-Rega Coco; Projeto de Desenvolvimento da Cadeia de Valor do Coco, Palma). Só leitura. A rega de emergência acabou a 30/11/2026: os tipos da rega são o histórico. " +
       "Datas e horas de Maputo; regas de teste não entram. Período até 92 dias (sem período = hoje). Respostas em páginas: use 'pagina' e 'colunas' para ler menos. " +
       "Para muitos dados de uma vez use link_excel; para mapas use link_geojson.\n" + DESC_TIPOS,
     inputSchema: {
@@ -452,7 +453,7 @@ const FERRAMENTAS = [
   },
 ];
 
-const INSTRUCOES = "Dados da app de rega Rega Coco (só leitura). Comece por ler_dados com tipo 'resumo' para o período pedido; " +
+const INSTRUCOES = "Dados da app Agrotecnia (ex-Rega Coco; só leitura; a rega de emergência acabou a 30/11/2026 e os seus dados ficam como histórico). Comece por ler_dados com tipo 'resumo' para o período pedido; " +
   "use 'equipas' para o dia de cada equipa e 'regas' para o detalhe; para o painel use rondas, cumprimento, meta, tempos, chegadas, nunca_agua, plantas_vivas, constrangimentos e tuktuks; " +
   "para o mapa use limites e percursos (ou link_geojson) e para o planeamento planos. Não invente números: se um dado não vem nas respostas, diga que falta.";
 
@@ -498,7 +499,7 @@ async function mcp(msg: any, base: string, chave: any, reg: (accao: string, para
     return ok({
       protocolVersion: params?.protocolVersion || "2025-06-18",
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "rega-coco-dados", title: "Rega Coco — dados da rega (só leitura)", version: VERSAO },
+      serverInfo: { name: "agrotecnia-dados", title: "Agrotecnia — dados (só leitura)", version: VERSAO },
       instructions: INSTRUCOES,
     });
   }
@@ -566,7 +567,7 @@ Deno.serve(async (req) => {
       resource: recurso,
       authorization_servers: [`${url}/auth/v1`],
       bearer_methods_supported: ["header"],
-      resource_name: "Rega Coco — dados da rega (só leitura)",
+      resource_name: "Agrotecnia — dados (só leitura)",
     });
   }
 
@@ -650,7 +651,7 @@ Deno.serve(async (req) => {
       await reg("dados/" + tipo, Object.fromEntries(u.searchParams), n, 200);
       if (q("formato") === "csv" && Array.isArray(r.dados)) {
         return new Response(csv(r.dados as any[]), { headers: { ...cors, "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="Rega_Coco_${tipo}_${(r.periodo.de || hojeMaputo()).replaceAll("-", "")}.csv"` } });
+          "Content-Disposition": `attachment; filename="Agrotecnia_${tipo}_${(r.periodo.de || hojeMaputo()).replaceAll("-", "")}.csv"` } });
       }
       if (q("formato") === "geojson" && (tipo === "limites" || tipo === "percursos")) {
         const g = await geojson(tipo, q("de") || q("ate"), q("comunidade"), q("equipa"), w.uid);

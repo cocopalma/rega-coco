@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600)
     bts = pg.evaluate("[...document.querySelectorAll('#ver-lista button')].map(b => b.dataset.v)")
     passo("1 quatro vistas no seletor da lista", bts == ["campos", "man", "morb", "exp"], str(bts))
-    passo("2 seletor também no mapa", pg.evaluate("document.querySelectorAll('#ver-mapa option').length") == 4)
+    passo("2 seletor também no mapa", pg.evaluate("document.querySelectorAll('#ver-mapa button').length") == 4)
     passo("3 começa em «Campos»", pg.evaluate("verAct()") == "campos" and pg.evaluate("S.areas.some(a => situacao(a).cod === 'campo') && S.areas.some(a => situacao(a).cod === 'sem')"))
     passo("3b sem as áreas de expansão no mapa fora da vista delas", pg.evaluate("document.querySelectorAll('.ic-exp').length") == 0)
     pg.evaluate("setVerAct('man')"); pg.wait_for_timeout(400)

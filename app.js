@@ -285,9 +285,12 @@ function mostrarVerAct() {
   const L = regaOn() ? [] : actsVisiveis(), v = verAct();
   { const d = $('#ver-lista'); if (d) { d.style.display = L.length > 1 ? '' : 'none';
     d.innerHTML = L.map(([k, t]) => `<button data-v="${k}" class="${k === v ? 'on' : ''}" onclick="setVerAct('${k}')">${t}</button>`).join(''); } }
-  { const d = $('#ver-mapa'); if (d) { d.style.display = L.length > 1 ? '' : 'none';   // no mapa uma lista curta, para não tapar os botões
+  { const d = $('#ver-mapa'); if (d) { const vis = L.length > 1; d.style.display = vis ? '' : 'none';   // v290: no mapa os mesmos botões da lista, numa barra no topo
+    const e = $('#e-mapa'); if (e) e.classList.toggle('com-ver', vis);
     if (d.dataset.k !== L.map((x) => x[0]).join() + v) { d.dataset.k = L.map((x) => x[0]).join() + v;
-      d.innerHTML = `<select aria-label="Ver por actividade" onchange="setVerAct(this.value)">${L.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`; } } }
+      d.innerHTML = L.map(([k, t]) => `<button data-v="${k}" class="${k === v ? 'on' : ''}" onclick="setVerAct('${k}')">${t}</button>`).join('');
+      }
+    if (!d._ro && window.ResizeObserver) { d._ro = new ResizeObserver(() => { if (d.offsetHeight && e) e.style.setProperty('--ver-h', d.offsetHeight + 'px'); }); d._ro.observe(d); } } }
   const on = (c, x) => document.querySelectorAll(c).forEach((e) => { e.style.display = x ? '' : 'none'; });
   if (!regaOn()) { on('.leg-cr', v === 'man'); on('.leg-mb', v === 'morb'); on('.leg-ex', false);   /* no mapa da vista das áreas não há campos */ on('.leg-cp', v === 'campos'); }
   else { on('.leg-mb', false); on('.leg-ex', false); on('.leg-cp', false); }
