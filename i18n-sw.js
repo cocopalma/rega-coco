@@ -8,6 +8,15 @@ window.I18N_SW_D = {
     "Chuva e painel geral": "Mvua na dashibodi kuu",
     "A cava-roda, o mulching e as outras actividades de hoje estão no painel geral (escolha «Hoje»).": "Kupalilia duara, matandazo na shughuli nyingine za leo ziko kwenye dashibodi kuu (chagua «Leo»).",
     "Painel geral": "Dashibodi kuu", "Regas de hoje": "Umwagiliaji wa leo", "🌧 Pluviómetro": "🌧 Kipimo cha mvua",
+    // v281 (percentagens da Agrotecnia no painel)
+    'das plantas vivas já têm cava-roda': 'ya mimea hai tayari ina palizi ya duara',
+    'das plantas vivas já têm mulching': 'ya mimea hai tayari ina matandazo',
+    'dos campos activos concluídos': 'ya mashamba hai yamekamilika',
+    'dos campos activos com inventário': 'ya mashamba hai yenye hesabu',
+    'dos campos activos com o limite medido': 'ya mashamba hai yenye mpaka uliopimwa',
+    '(hoje)': '(leo)',
+    'validadas': 'zimethibitishwa',
+    'dos dias de equipa desde 30/11/2026': 'ya siku za timu tangu 30/11/2026',
     // v278 (Equipa de campo sem rega)
     "Hoje não é dia de trabalho.": "Leo si siku ya kazi.", "Sem actividade nem motivo:": "Hakuna shughuli wala sababu:", "Acompanhamentos:": "Ufuatiliaji:", "Acompanhamentos hoje:": "Ufuatiliaji leo:", "Regas antigas com ⚠️ por tratar (não contam)": "Umwagiliaji wa zamani wenye ⚠️ wa kushughulikiwa (hauhesabiwi)",
     // v277 (Agrotecnia, fase 1)

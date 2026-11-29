@@ -409,6 +409,14 @@
     // v279: estado da cava-roda por campo (lista e mapa sem rega) e medições da área no painel
     cavaroda_por_campo: () => { const m = new Map(); for (const x of (DB.act || []).filter((y) => !y.removido)) { const o = m.get(x.area_id) || { area_id: x.area_id, cavaroda: 0, mulching: 0, ultima: null, concluido: false }; o.cavaroda += x.cavaroda || 0; o.mulching += x.mulching || 0; if (!o.ultima || x.data > o.ultima) o.ultima = x.data; m.set(x.area_id, o); }
       for (const k of (DB.conc || []).filter((y) => !y.removido)) { const o = m.get(k.area_id) || { area_id: k.area_id, cavaroda: 0, mulching: 0, ultima: null }; o.concluido = true; m.set(k.area_id, o); } return [...m.values()]; },
+    // v281: estado de hoje das actividades nos campos activos (percentagens dos cartões da Agrotecnia)
+    painel_agro_progresso: () => { if (['activista', 'oficial_me'].includes(papel)) return null; const A = (DB.areas || []).filter((x) => x.activa !== false), m = new Map();
+      for (const x of (DB.act || []).filter((y) => !y.removido)) { const o = m.get(x.area_id) || { c: 0, u: 0 }; o.c += x.cavaroda || 0; o.u += x.mulching || 0; m.set(x.area_id, o); }
+      const conc = new Set((DB.conc || []).filter((y) => !y.removido).map((y) => y.area_id)), viv = (x) => Math.max(0, x.vivas || 0);
+      return { campos: A.length, vivas: A.reduce((t, x) => t + viv(x), 0), cavaroda: A.reduce((t, x) => t + (conc.has(x.id) ? viv(x) : Math.min((m.get(x.id) || {}).c || 0, viv(x))), 0),
+        mulching: A.reduce((t, x) => t + (conc.has(x.id) ? viv(x) : Math.min((m.get(x.id) || {}).u || 0, viv(x))), 0), campos_cavaroda: A.filter((x) => m.has(x.id) || conc.has(x.id)).length,
+        concluidos: A.filter((x) => conc.has(x.id)).length, com_inventario: new Set((DB.morb || []).filter((y) => !y.removido).map((y) => y.area_id)).size,
+        com_limite: A.filter((x) => x.poligono).length, por_aprovar: A.filter((x) => x.poligono_proposto).length }; },
     painel_medicoes_area: () => (['activista', 'oficial_me'].includes(papel) ? null : { eventos: [], por_aprovar: (DB.areas || []).filter((x) => x.poligono_proposto).map((x) => ({ area_id: x.id, pr: x.pr, area_n: x.area_n, produtor: x.produtor, comunidade: x.comunidade, m2: Math.round(x.area_m2_proposta || 0), em: x.proposta_em, quem: 'Activista' })) }),
     painel_actividades: (a) => (['activista', 'oficial_me'].includes(papel) ? null : (DB.act || []).filter((x) => !x.removido && (!a?.p_de || x.data >= a.p_de) && (!a?.p_ate || x.data <= a.p_ate)).map((x) => { const ar = area(x.area_id) || {}; return { ...x, produtor: ar.produtor, comunidade: ar.comunidade, zona: ar.zona, excedente: 0, manutencao: false }; }).reverse()),
     // v251: inventário de plantas mórbidas

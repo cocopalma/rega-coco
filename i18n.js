@@ -45,6 +45,15 @@ document.addEventListener('DOMContentLoaded', () => {
     "Chuva e painel geral": "Rain and overall dashboard",
     "A cava-roda, o mulching e as outras actividades de hoje estão no painel geral (escolha «Hoje»).": "Today's ring weeding, mulching and other activities are in the overall dashboard (choose «Today»).",
     "Regas de hoje": "Today's waterings", "🌧 Pluviómetro": "🌧 Rain gauge",
+    // v281 (percentagens da Agrotecnia no painel)
+    'das plantas vivas já têm cava-roda': 'of the live plants already have ring weeding',
+    'das plantas vivas já têm mulching': 'of the live plants already have mulching',
+    'dos campos activos concluídos': 'of the active fields completed',
+    'dos campos activos com inventário': 'of the active fields with an inventory',
+    'dos campos activos com o limite medido': 'of the active fields with the boundary measured',
+    '(hoje)': '(today)',
+    'validadas': 'validated',
+    'dos dias de equipa desde 30/11/2026': 'of the team-days since 30/11/2026',
     // v278 (Equipa de campo sem rega)
     "Hoje não é dia de trabalho.": "Today is not a working day.", "Sem actividade nem motivo:": "No activity or reason:", "Acompanhamentos:": "Follow-ups:", "Acompanhamentos hoje:": "Follow-ups today:", "Regas antigas com ⚠️ por tratar (não contam)": "Old watering visits with ⚠️ to handle (do not count)",
     // v277 (Agrotecnia, fase 1)
