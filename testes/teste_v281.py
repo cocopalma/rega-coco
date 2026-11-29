@@ -62,7 +62,7 @@ with sync_playwright() as p:
             verif("16 %" in cards[0]["t"] and "14 230 / 88 598" in cards[0]["t"].replace("\u202f", " ").replace("\xa0", " ").replace(".", " "), "6 texto da cava-roda com % e N / M")
             verif("84 %" in cards[4]["t"] and "581 / 691" in cards[4]["t"], "7 texto das medições: 84 % e 581 / 691")
         if LING == "en":
-            verif("of the live plants already have ring weeding" in cards[0]["t"] and "(today)" in cards[0]["t"], "6 inglês")
+            verif("of the live plants already have ring weeding" in cards[0]["t"] and "(today · all 2025 and 2026 fields)" in cards[0]["t"], "6 inglês")
     verif(not erros, "sem erros JS " + str(erros[:2]))
     b.close()
 srv.kill()

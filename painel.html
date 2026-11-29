@@ -315,10 +315,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=282"></script>
-<script src="i18n.js?v=282"></script>
+<script src="i18n-sw.js?v=283"></script>
+<script src="i18n.js?v=283"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=282"></script>
+<script src="demo.js?v=283"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1171,7 +1171,7 @@ function desenharMedArea() {
 }
 // v279: resumo do separador Agrotecnia com o que já vem das secções
 // v281 (29/11/2026, Valdo: «O painel deve mostrar o progresso das actividades também em percentagem»): cada cartão mostra também a
-// percentagem, com barra. Cava-roda, mulching, campos concluídos, inventários e medições: estado de hoje nos campos activos (DAQ);
+// percentagem, com barra. Cava-roda, mulching, campos concluídos, inventários e medições: estado de hoje em todos os campos de 2025 e 2026 da base, menos os que não existem (DAQ; v283);
 // recontagens e dias sem actividade: no período.
 const AGRO_INICIO = '2026-11-30';   // fim da rega: os dias de equipa contam daqui
 function desenharAgroKpis() {
@@ -1180,7 +1180,7 @@ function desenharAgroKpis() {
   const pc = (a, b) => (b ? (100 * a) / b : null);
   const pct1 = (v) => v == null ? '—' : v.toLocaleString(LOC, { maximumFractionDigits: v > 0 && v < 10 ? 1 : (v >= 99 && v < 100 ? 1 : 0) }) + ' %';
   const Q = DAQ && typeof DAQ === 'object' && DAQ.campos != null ? DAQ : null;
-  const hoje = (a, b, txt) => Q ? `<br><b>${pct1(pc(a, b))}</b> ${txt} · ${num(a)} / ${num(b)} <span>(hoje)</span>` : '';
+  const hoje = (a, b, txt) => Q ? `<br><b>${pct1(pc(a, b))}</b> ${txt} · ${num(a)} / ${num(b)} <span>(hoje · todos os campos de 2025 e 2026)</span>` : '';
   const bar = (a, b) => (Q ? pc(a, b) ?? 0 : null);
   const out = [];
   if (Array.isArray(DAC)) { const soma = (k) => DAC.reduce((n, x) => n + (x[k] || 0), 0);
@@ -1189,13 +1189,13 @@ function desenharAgroKpis() {
     out.push(kpi('Plantas com mulching', num(soma('mulching')), '<span>no período</span>' + hoje(Q?.mulching, Q?.vivas, '<span>das plantas vivas já têm mulching</span>'), bar(Q?.mulching, Q?.vivas))); }
   if ((DSO && Array.isArray(DSO.campos)) || Q) { const L = DSO && Array.isArray(DSO.campos) ? DSO.campos : [], inst = L.reduce((s, c) => s + (c.instaladas || 0), 0), cav = L.reduce((s, c) => s + Math.min(c.cavaroda || 0, c.instaladas || 0), 0);
     out.push(kpi('Campos concluídos', num(L.length), `<span>sobrevivência indicativa</span> ${inst ? (Math.round(1000 * cav / inst) / 10).toLocaleString(LOC) + ' %' : '—'}` +
-      hoje(Q?.concluidos, Q?.campos, '<span>dos campos activos concluídos</span>'), bar(Q?.concluidos, Q?.campos))); }
+      hoje(Q?.concluidos, Q?.campos, '<span>dos campos concluídos</span>'), bar(Q?.concluidos, Q?.campos))); }
   if (Array.isArray(DMB)) { const n = DMB.reduce((t, x) => t + (x.amostra || 0), 0), m = DMB.reduce((t, x) => t + (x.morbidas || 0), 0);
     out.push(kpi('Inventários de plantas mórbidas', num(DMB.length), `${n ? Math.round(100 * m / n) + ' %' : '—'} <span>de plantas mórbidas</span>` +
-      hoje(Q?.com_inventario, Q?.campos, '<span>dos campos activos com inventário</span>'), bar(Q?.com_inventario, Q?.campos))); }
+      hoje(Q?.com_inventario, Q?.campos, '<span>dos campos com inventário</span>'), bar(Q?.com_inventario, Q?.campos))); }
   if (DMA && Array.isArray(DMA.eventos)) { const E = DMA.eventos;
     out.push(kpi('Medições da área', num(E.filter((e) => e.tipo === 'proposta' || e.tipo === 'medida').length), `${num((DMA.por_aprovar || []).length)} <span>por aprovar hoje</span>` +
-      hoje(Q?.com_limite, Q?.campos, '<span>dos campos activos com o limite medido</span>'), bar(Q?.com_limite, Q?.campos))); }
+      hoje(Q?.com_limite, Q?.campos, '<span>dos campos com o limite medido</span>'), bar(Q?.com_limite, Q?.campos))); }
   if (Array.isArray(DR)) { const L = linhasRec(), v = L.filter((r) => r.estado === 'validada').length;
     out.push(kpi('Recontagens das plantas', num(L.length), `<b>${pct1(pc(v, L.length))}</b> <span>validadas</span> · ${num(v)} / ${num(L.length)}`, pc(v, L.length) ?? 0)); }
   if (Array.isArray(DSR)) { const sem = DSR.filter((x) => x.todo_dia !== false), semA = sem.filter((x) => (x.data || '') >= AGRO_INICIO);

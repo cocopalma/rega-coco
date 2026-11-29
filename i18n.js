@@ -48,10 +48,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // v281 (percentagens da Agrotecnia no painel)
     'das plantas vivas já têm cava-roda': 'of the live plants already have ring weeding',
     'das plantas vivas já têm mulching': 'of the live plants already have mulching',
-    'dos campos activos concluídos': 'of the active fields completed',
-    'dos campos activos com inventário': 'of the active fields with an inventory',
-    'dos campos activos com o limite medido': 'of the active fields with the boundary measured',
-    '(hoje)': '(today)',
+    'dos campos concluídos': 'of the fields completed',
+    'dos campos com inventário': 'of the fields with an inventory',
+    'dos campos com o limite medido': 'of the fields with the boundary measured',
+    '(hoje · todos os campos de 2025 e 2026)': '(today · all 2025 and 2026 fields)',
     'validadas': 'validated',
     'dos dias de equipa desde 30/11/2026': 'of the team-days since 30/11/2026',
     // v278 (Equipa de campo sem rega)

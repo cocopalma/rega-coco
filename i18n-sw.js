@@ -11,10 +11,10 @@ window.I18N_SW_D = {
     // v281 (percentagens da Agrotecnia no painel)
     'das plantas vivas já têm cava-roda': 'ya mimea hai tayari ina palizi ya duara',
     'das plantas vivas já têm mulching': 'ya mimea hai tayari ina matandazo',
-    'dos campos activos concluídos': 'ya mashamba hai yamekamilika',
-    'dos campos activos com inventário': 'ya mashamba hai yenye hesabu',
-    'dos campos activos com o limite medido': 'ya mashamba hai yenye mpaka uliopimwa',
-    '(hoje)': '(leo)',
+    'dos campos concluídos': 'ya mashamba yamekamilika',
+    'dos campos com inventário': 'ya mashamba yenye hesabu',
+    'dos campos com o limite medido': 'ya mashamba yenye mpaka uliopimwa',
+    '(hoje · todos os campos de 2025 e 2026)': '(leo · mashamba yote ya 2025 na 2026)',
     'validadas': 'zimethibitishwa',
     'dos dias de equipa desde 30/11/2026': 'ya siku za timu tangu 30/11/2026',
     // v278 (Equipa de campo sem rega)
