@@ -1195,7 +1195,7 @@ window.I18N_SW_D = {
 "Por aprovar por si": "Inasubiri idhini yako",
 "À espera do supervisor": "Inamsubiri msimamizi",
 "À espera do gestor": "Inamsubiri meneja",
-"Aprovado": "Imeidhinishwa",
+"Aprovados": "Zilizoidhinishwa", "Nenhum plano por aprovar.": "Hakuna mipango ya kuidhinisha.", "Aprovado": "Imeidhinishwa",
 "Recusado": "Imekataliwa",
 "Plano da equipa": "Mpango wa timu",
 "Supervisor:": "Msimamizi:",

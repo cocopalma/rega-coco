@@ -2493,9 +2493,14 @@ function cartaoPlanos() {
   if (souActivista() || !['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(S.perfil?.papel)) return '';
   const l = planosVisiveis().filter((p) => p.estado !== 'recusado' || Date.now() - new Date(p.recusado_em) < 7 * 864e5); if (!l.length) return '';
   const meus = l.filter(esperaPorMim);
+  const lin = (p) => `<div class="lin" style="flex-wrap:wrap"><span><span class="sem-trad">${esc(p.activista)}</span> · <span>ronda ${p.ronda}</span> · <span>${(p.dias || []).length} dias</span></span>
+      <span>${esperaPorMim(p) ? '<b style="color:var(--aviso,#b26b00)">Por aprovar por si</b>' : `<span>${ESTADO_PLANO[p.estado] || esc(p.estado)}</span>`} <button class="chip" onclick="ecraPlano('${esc(p.id)}')">Ver</button></span></div>`;
+  // v276 (29/11/2026, Valdo: "Porque que os planos depois de aprovados continuam visiveis desta forma?" → opção 1):
+  // em cima só os planos que ainda não estão aprovados; os aprovados numa linha fechada que abre ao tocar
+  const apr = l.filter((p) => p.estado === 'aprovado'), out = l.filter((p) => p.estado !== 'aprovado');
   return `<div class="cartao" id="hoje-planos"><h2>🗺 <span>Planos das equipas</span>${meus.length ? ` · <span>${meus.length} por aprovar</span>` : ''}</h2>
-    ${l.map((p) => `<div class="lin" style="flex-wrap:wrap"><span><span class="sem-trad">${esc(p.activista)}</span> · <span>ronda ${p.ronda}</span> · <span>${(p.dias || []).length} dias</span></span>
-      <span>${esperaPorMim(p) ? '<b style="color:var(--aviso,#b26b00)">Por aprovar por si</b>' : `<span>${ESTADO_PLANO[p.estado] || esc(p.estado)}</span>`} <button class="chip" onclick="ecraPlano('${esc(p.id)}')">Ver</button></span></div>`).join('')}</div>`;
+    ${out.length ? out.map(lin).join('') : '<p class="pequeno" id="pl-nada">Nenhum plano por aprovar.</p>'}
+    ${apr.length ? `<details class="pl-apr" id="pl-apr"${S.plApr || window.__TAR_ABERTAS ? ' open' : ''} ontoggle="S.plApr=this.open"><summary><span>Aprovados</span> (${apr.length})</summary>${apr.map(lin).join('')}</details>` : ''}</div>`;
 }
 function ecraPlano(id) {
   const p = planos().find((x) => x.id === id); if (!p) return;
