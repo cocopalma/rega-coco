@@ -2999,7 +2999,7 @@ async function carregarManut() {
 }
 function mostrarModo() {
   const tem = temManut(); if (!tem && S.modo === 'manut') S.modo = 'rega';
-  document.querySelectorAll('.modo-sw').forEach((d) => { d.style.display = tem ? '' : 'none'; d.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.m === (S.modo || 'rega')); if (b.dataset.m === 'rega') b.textContent = regaOn() ? '💧 Rega' : '🥥 Campos'; }); });
+  document.querySelectorAll('.modo-sw').forEach((d) => { d.style.display = tem ? '' : 'none'; d.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.m === (S.modo || 'rega')); if (b.dataset.m === 'rega') b.textContent = regaOn() ? '💧 Rega' : '🥥 Campos'; if (b.dataset.m === 'manut') b.textContent = '🌱 Manutenção Quiwia e Farol'; });   /* v287 (Valdo): diz de onde é a manutenção */ });
   const m = modoManut();
   if ($('#leg-rega')) { $('#leg-rega').style.display = m ? 'none' : ''; $('#leg-man').style.display = m ? '' : 'none'; }
   const fl = $('#e-lista .filtros'); if (fl) fl.style.display = m ? 'none' : '';

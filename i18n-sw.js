@@ -37,6 +37,7 @@ window.I18N_SW_D = {
     'Os dias fechados a tempo e as equipas sem actividade nem motivo contam no cumprimento de cada técnico e supervisor (painel).': 'Siku zilizofungwa kwa wakati na timu zisizo na shughuli wala sababu zinahesabiwa katika utekelezaji wa kila fundi na msimamizi (dashibodi).',
     'Os campos fora da lista activa são só para ver: não se regista nada neles.': 'Mashamba yaliyo nje ya orodha hai ni ya kuangalia tu: hakuna kinachorekodiwa ndani yake.',
     '🗂 Campos fora da lista activa': '🗂 Mashamba nje ya orodha hai',
+    '🌱 Manutenção Quiwia e Farol': '🌱 Matengenezo Quiwia na Farol',
     // v278 (Equipa de campo sem rega)
     "Hoje não é dia de trabalho.": "Leo si siku ya kazi.", "Sem actividade nem motivo:": "Hakuna shughuli wala sababu:", "Acompanhamentos:": "Ufuatiliaji:", "Acompanhamentos hoje:": "Ufuatiliaji leo:", "Regas antigas com ⚠️ por tratar (não contam)": "Umwagiliaji wa zamani wenye ⚠️ wa kushughulikiwa (hauhesabiwi)",
     // v277 (Agrotecnia, fase 1)

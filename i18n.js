@@ -74,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
     "Os dias fechados a tempo e as equipas sem actividade nem motivo contam no cumprimento de cada técnico e supervisor (painel).": "Days closed on time and teams with no activity and no reason count in each technician's and supervisor's compliance (dashboard).",
     'Os campos fora da lista activa são só para ver: não se regista nada neles.': 'The fields outside the active list are only for viewing: nothing is recorded in them.',
     '🗂 Campos fora da lista activa': '🗂 Fields outside the active list',
+    '🌱 Manutenção Quiwia e Farol': '🌱 Maintenance Quiwia and Farol',
     // v278 (Equipa de campo sem rega)
     "Hoje não é dia de trabalho.": "Today is not a working day.", "Sem actividade nem motivo:": "No activity or reason:", "Acompanhamentos:": "Follow-ups:", "Acompanhamentos hoje:": "Follow-ups today:", "Regas antigas com ⚠️ por tratar (não contam)": "Old watering visits with ⚠️ to handle (do not count)",
     // v277 (Agrotecnia, fase 1)

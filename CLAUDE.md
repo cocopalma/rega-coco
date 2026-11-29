@@ -1137,3 +1137,7 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 
 ## Filtros rápidos sem botão marcado (v286, 29/11/2026, Valdo: «Quando nenhum filtro está seleccionado, não pode aparecer nenhuma função» → «Nenhum botão a verde»)
 - Campos › filtros rápidos: «Todos N» nunca fica a verde; só o filtro escolhido; tocar de novo no botão escolhido tira o filtro. Só app. Teste: `testes/teste_v286.py` (LING=en / sw).
+
+## «Manutenção Quiwia e Farol» e o separador Campos (v287, 29/11/2026, Valdo)
+- Interruptor do mapa e da lista: «🥥 Campos / 🌱 Manutenção Quiwia e Farol» (Valdo: «Nesta manutenção devemos especificar que é de Quiwia e Farol»; texto posto em `mostrarModo`).
+- Direcção dada pelo Valdo (29/11/2026, por fazer): «Devem aparecer todos os campos, pois já não estamos a falar de rega» (hoje a lista e o mapa só têm os 691 campos activos; 1 221 desligados, 12 «não existe») e «Nessa aba Campos vão aparecer as diferentes situações de cada actividade da Agrotecnia» (hoje só a cava-roda e o mulching). [FALTA: quem vê os campos desligados e se se regista trabalho neles.]
