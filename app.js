@@ -281,6 +281,8 @@ const VER_ACT = [['campos', '🥥 Campos'], ['man', '🌱 Manutenção'], ['morb
 const actsVisiveis = () => VER_ACT.filter(([k]) => k === 'man' || (k === 'campos' && !souActivista()) || (k === 'morb' && verMorb()) || (k === 'exp' && verExpansao()));
 function verAct() { const L = actsVisiveis(), v = S.verAct || LS.get('verAct', L[0][0]); return L.some(([k]) => k === v) ? v : L[0][0]; }
 function setVerAct(v) { S.verAct = v; LS.set('verAct', v); const fs = $('#f-sit'); if (fs) fs.value = ''; mostrarVerAct(); desenharMapa(v === 'exp'); desenharLista(); }
+// v292 (29/11/2026, Valdo): o 🩺 e a sua linha na legenda só nas vistas «Campos» e «Plantas mórbidas»
+function verMorbMapa() { return regaOn() || ['campos', 'morb'].includes(verAct()); }
 function mostrarVerAct() {
   const L = regaOn() ? [] : actsVisiveis(), v = verAct();
   { const d = $('#ver-lista'); if (d) { d.style.display = L.length > 1 ? '' : 'none';
@@ -292,7 +294,7 @@ function mostrarVerAct() {
       }
     if (!d._ro && window.ResizeObserver) { d._ro = new ResizeObserver(() => { if (d.offsetHeight && e) e.style.setProperty('--ver-h', d.offsetHeight + 'px'); }); d._ro.observe(d); } } }
   const on = (c, x) => document.querySelectorAll(c).forEach((e) => { e.style.display = x ? '' : 'none'; });
-  { const lg = $('#legenda'); if (lg) { lg.classList.toggle('so-exp', !regaOn() && v === 'exp' && !S.planoIds); lg.classList.toggle('nao-campos', !regaOn() && v !== 'campos'); } }   // v291: a legenda segue a vista
+  { const lg = $('#legenda'); if (lg) { lg.classList.toggle('so-exp', !regaOn() && v === 'exp' && !S.planoIds); lg.classList.toggle('nao-campos', !regaOn() && v !== 'campos'); lg.classList.toggle('sem-morb', !verMorbMapa()); } }   // v291: a legenda segue a vista
   if (!regaOn()) { on('.leg-cr', v === 'man'); on('.leg-mb', v === 'morb'); on('.leg-ex', false);   /* no mapa da vista das áreas não há campos */ on('.leg-cp', v === 'campos'); }
   else { on('.leg-mb', false); on('.leg-ex', false); on('.leg-cp', false); }
 }
@@ -1311,7 +1313,7 @@ function desenharMapa(enquadrar = false) {
     if (verPlantas() && nPlantas(a.id)) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🌴', iconSize: [22, 22], iconAnchor: [-4, 26] }) })
       .on('click', (e) => clicarCampo(e, a)).addTo(camada);
     // v252: 🩺 = campo com inventário de plantas mórbidas (por baixo do ponto)
-    if (infoMorb(a.id)) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🩺', iconSize: [22, 22], iconAnchor: [11, -4] }) })
+    if (infoMorb(a.id) && verMorbMapa()) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🩺', iconSize: [22, 22], iconAnchor: [11, -4] }) })
       .on('click', (e) => clicarCampo(e, a)).addTo(camada);
     pts.push([a.latitude, a.longitude]);
   }

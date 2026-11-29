@@ -1,6 +1,15 @@
 export const LOG: any[] = [];
 (globalThis as any).LOG = LOG;
 const P: any = {
+  // v2.5 Agrotecnia
+  cavaroda: [{ id: "a1", data: "2026-11-30", area_id: "PR1-1", produtor: "A", comunidade: "Quiwia", zona: null, equipa: "Alafo", activista_id: "x", tecnico: "Guidion", supervisor: "Raul",
+    motivo: "rega_desligada", entrada_em: "2026-11-30T05:10:00Z", saida_em: "2026-11-30T07:00:00Z", pessoas: 4, cavaroda: 50, mulching: 40, plantas_campo: 90, excedente: 0, manutencao: true, quem: "Alafo",
+    foto_entrada: "u/act-a1-entrada.jpg", foto_durante: "u/act-a1-durante.jpg", foto_saida: null }],
+  cavaroda_campos: [{ campo: "PR1-1", comunidade: "Quiwia", equipa: "Alafo", vivas: 90, cavaroda: 50, mulching: 40, concluido: false }, { campo: "PR2-1", comunidade: "Senga", equipa: null, vivas: 60, cavaroda: 0, mulching: 0, concluido: false }],
+  sobrevivencia: { campos: [{ area_id: "PR3-1", pct: 80 }], feitos_antigos: 52 },
+  morbidas: [{ id: "m1", area_id: "PR1-1", comunidade: "Quiwia", amostra: 40, morbidas: 10, metodo: "W", feito_em: "2026-11-30T08:00:00Z", foto_campo: "u/morb-m1-campo.jpg", foto_equipa: "u/morb-m1-equipa.jpg" }],
+  medicoes_area: { eventos: [{ area_id: "PR1-1", comunidade: "Quiwia", tipo: "aprovada", m2: 5000 }], por_aprovar: [{ area_id: "PR2-1" }] },
+  agro_progresso: { campos: 1900, vivas: 186002, cavaroda: 16486, mulching: 15983, concluidos: 52, com_limite: 706, com_inventario: 1, por_aprovar: 0 },
   cumprimento: { de: "2026-11-12", ate: "2026-11-12", inicio: "2026-10-29", pessoas: [{ nome: "Essumaila", papel: "tecnico", equipas: 8, dias: 3, fechados_a_tempo: 1, fechados_tarde: 1, alertas: 3, alertas_tratados: 3 }] },
   meta: { limiar: 70, espera_min: 60, mortas_pct: 20, hora_chegada: "06:30", motivo_inicio: "2026-11-10", dias: [
     { activista_id: "x", equipa: "Azize Abdala Selemane", comunidade: "Macala", data: "2026-11-12", pct: 16.4, causas: ["espera"] },

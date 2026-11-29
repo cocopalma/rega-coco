@@ -42,3 +42,19 @@ console.log("tuktuks filtro senga:", JSON.parse((await call("ler_dados", { tipo:
 console.log("folha Tuk-tuks:", JSON.stringify(XLSX.utils.sheet_to_json(wb.Sheets["Tuk-tuks"]).slice(0, 2)));
 const ok = tk.total === 4 && tk.extra.viagens === 2 && tk.extra.viagens_por_tuk_tuk["VGB1"] === 1 && tk.linhas[0].hora === "07:10" && wb.SheetNames.includes("Tuk-tuks");
 console.log(ok ? "V2.3 OK" : "V2.3 FALHOU");
+
+// v2.5: Agrotecnia
+const cr = JSON.parse((await call("ler_dados", { tipo: "cavaroda", de: "2026-11-30", ate: "2026-11-30" })).content[0].text);
+const crc = JSON.parse((await call("ler_dados", { tipo: "cavaroda_campos" })).content[0].text);
+const mb = JSON.parse((await call("ler_dados", { tipo: "morbidas", de: "2026-11-30" })).content[0].text);
+const ma = JSON.parse((await call("ler_dados", { tipo: "medicoes_area", de: "2026-11-30" })).content[0].text);
+const pg = JSON.parse((await call("ler_dados", { tipo: "agro_progresso" })).content[0].text);
+const so = JSON.parse((await call("ler_dados", { tipo: "sobrevivencia", de: "2026-11-30" })).content[0].text);
+console.log("cavaroda:", JSON.stringify(cr.linhas[0]));
+console.log("cavaroda_campos:", JSON.stringify(crc.extra), "morbidas:", JSON.stringify(mb.linhas[0]), "progresso:", JSON.stringify(pg.linhas[0]));
+const lst25 = (await (await fetch(B + "/mcp", { method: "POST", headers: H, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) })).json()).result.tools[0].inputSchema.properties.tipo.enum;
+const ok25 = cr.linhas[0].entrada === "07:10" && cr.linhas[0].fotos.entrada === "rega-fotos/u/act-a1-entrada.jpg" && cr.linhas[0].fotos.saida === null && !("activista_id" in cr.linhas[0])
+  && crc.extra.com_trabalho === 1 && crc.periodo.de === null && mb.linhas[0].pct_morbidas === 25 && mb.linhas[0].fotos.equipa === "rega-fotos/u/morb-m1-equipa.jpg"
+  && ma.total === 1 && ma.extra.por_aprovar_hoje.length === 1 && pg.linhas[0].pct_cavaroda === 8.9 && so.total === 1 && so.extra.feitos_antigos === 52
+  && ["cavaroda","cavaroda_campos","sobrevivencia","morbidas","medicoes_area","agro_progresso"].every((t) => lst25.includes(t));
+console.log(ok25 ? "V2.5 OK" : "V2.5 FALHOU");
