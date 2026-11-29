@@ -16,7 +16,8 @@ with sync_playwright() as p:
     entrar(pg, "tecnico", "segredo12"); pg.wait_for_selector("#app", state="visible"); pg.wait_for_timeout(2500); pg.evaluate(f"fecharFolha(); escolherLingua('{LG}')"); pg.wait_for_timeout(800)
     PEDIDOS["contar"] = True; PEDIDOS["n"] = 0
     demo(pg, "tecnico"); pg.evaluate("fecharFolha(); mudar('lista')"); pg.wait_for_timeout(900)
-    passo("1 sem o interruptor Campos/Manutenção", pg.evaluate("[...document.querySelectorAll('.modo-sw')].every(d => d.style.display === 'none')"))
+    passo("1 sem o interruptor Campos/Manutenção", pg.evaluate("['#modo-mapa', '#modo-lista'].every(i => document.querySelector(i).style.display === 'none')"))
+    pg.evaluate("setVerAct('man')")   # v289: a vista de partida é «Campos»
     sem = pg.evaluate("(S.areas.find((a) => !a.activista_id && podeSemEquipa(a)) || {}).id")
     passo("2 há um campo sem activista onde o técnico pode registar", bool(sem), str(sem))
     cod = pg.evaluate(f"situacao(S.areas.find(a=>a.id==='{sem}'))")

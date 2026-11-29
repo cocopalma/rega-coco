@@ -275,6 +275,34 @@ function crCache() {
   const n = Date.now(); if (!S._crC || n - S._crC.t > 500) S._crC = { t: n, cl: LS.get('conclusoes', {}) || {}, cc: LS.get('crConc', {}) || {}, tot: LS.get('actTot', {}) || {}, fila: filaAct(), cur: actCurso() };
   return S._crC;
 }
+// v289 (29/11/2026, Valdo: «a aba Campos vai ter todas as actividades»): «Ver por actividade» muda a situação, as cores, os filtros e o mapa
+// Valdo (29/11/2026): «neste mapa proponho colocarmos campos, manutenção, expansão, etc.»: «Campos» (os campos e as equipas) é a vista de partida
+const VER_ACT = [['campos', '🥥 Campos'], ['man', '🌱 Manutenção'], ['morb', '🩺 Plantas mórbidas'], ['exp', '🗺 Áreas de expansão']];
+const actsVisiveis = () => VER_ACT.filter(([k]) => k === 'man' || (k === 'campos' && !souActivista()) || (k === 'morb' && verMorb()) || (k === 'exp' && verExpansao()));
+function verAct() { const L = actsVisiveis(), v = S.verAct || LS.get('verAct', L[0][0]); return L.some(([k]) => k === v) ? v : L[0][0]; }
+function setVerAct(v) { S.verAct = v; LS.set('verAct', v); const fs = $('#f-sit'); if (fs) fs.value = ''; mostrarVerAct(); desenharMapa(v === 'exp'); desenharLista(); }
+function mostrarVerAct() {
+  const L = regaOn() ? [] : actsVisiveis(), v = verAct();
+  { const d = $('#ver-lista'); if (d) { d.style.display = L.length > 1 ? '' : 'none';
+    d.innerHTML = L.map(([k, t]) => `<button data-v="${k}" class="${k === v ? 'on' : ''}" onclick="setVerAct('${k}')">${t}</button>`).join(''); } }
+  { const d = $('#ver-mapa'); if (d) { d.style.display = L.length > 1 ? '' : 'none';   // no mapa uma lista curta, para não tapar os botões
+    if (d.dataset.k !== L.map((x) => x[0]).join() + v) { d.dataset.k = L.map((x) => x[0]).join() + v;
+      d.innerHTML = `<select aria-label="Ver por actividade" onchange="setVerAct(this.value)">${L.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`; } } }
+  const on = (c, x) => document.querySelectorAll(c).forEach((e) => { e.style.display = x ? '' : 'none'; });
+  if (!regaOn()) { on('.leg-cr', v === 'man'); on('.leg-mb', v === 'morb'); on('.leg-ex', false);   /* no mapa da vista das áreas não há campos */ on('.leg-cp', v === 'campos'); }
+  else { on('.leg-mb', false); on('.leg-ex', false); on('.leg-cp', false); }
+}
+function expDe(id) {
+  if (!S._expIdx || S._expIdx.src !== S.expansao) { const m = {}; for (const e of S.expansao || []) for (const c of e.campos || []) if (!m[c.id]) m[c.id] = e.nome; S._expIdx = { src: S.expansao, m }; }
+  return S._expIdx.m[id] || null;
+}
+function situacaoMorb(a) {
+  const m = infoMorb(a.id);
+  return m ? { cod: 'mbfeito', txt: `Inventário: ${m.pct} % mórbidas · ${fmtData(m.ultima)}` } : { cod: 'mbsem', txt: 'Sem inventário de plantas mórbidas' };
+}
+const situacaoCampo = (a) => (a.activista_id ? { cod: 'campo', txt: `Equipa de ${nomeAct(a.activista_id)}` } : { cod: 'sem', txt: 'Sem activista' });
+const soExpMapa = () => !regaOn() && verAct() === 'exp' && !S.planoIds;
+function situacaoExp(a) { const e = expDe(a.id); return e ? { cod: 'exdentro', txt: `Na área de expansão: ${e}` } : { cod: 'exfora', txt: 'Fora da expansão' }; }
 function situacaoCr(a) {
   const C = crCache(), t0 = C.tot[a.id] || { c: 0, m: 0 };
   const t = C.fila.filter((y) => y.area_id === a.id).reduce((r, y) => ({ c: r.c + (y.cavaroda || 0), m: r.m + (y.mulching || 0) }), { c: t0.c || 0, m: t0.m || 0 });
@@ -300,7 +328,7 @@ async function carregarCr() {
 }
 function situacao(a) {
   if (a._proj) return a._proj === 'ret' ? { cod: 'ret', txt: regaOn() ? (a.nao_existe ? 'Retirado da rega · não existe' : 'Retirado da rega') : (a.nao_existe ? 'Retirado do projecto · não existe' : 'Retirado do projecto') } : { cod: 'fora', txt: regaOn() ? 'Fora do plano de rega' : 'Fora da lista activa' };   // v268
-  if (!regaOn()) return situacaoCr(a);
+  if (!regaOn()) { const v = verAct(); return v === 'campos' ? situacaoCampo(a) : v === 'morb' ? situacaoMorb(a) : v === 'exp' ? situacaoExp(a) : situacaoCr(a); }   // v289
   const u = ultimaRega(a);
   if (!a.activista_id) return { cod: 'sem', txt: 'Sem activista', u };
   let feita, n;
@@ -324,7 +352,7 @@ function testeEm(id) {
 // técnico, supervisor, gestor e director; campos que a pessoa vê. Também a roxo no mapa. Guardado no telefone (rega.testesEquipa).
 const VER_TESTES_EQ = ['tecnico', 'supervisor', 'gestor', 'director'];
 const testeEquipa = (id) => (VER_TESTES_EQ.includes(S.perfil?.papel) ? (S.testesEq || {})[id] || null : null);
-const COR = { por: '#d84315', feita: '#2e7d32', sem: '#8a8f8b', teste: '#6a1b9a', terminar: '#f9a825', ret: '#6d4c41', fora: '#9e9e9e', crpor: '#d84315', crcurso: '#f9a825', crfeito: '#2e7d32' };
+const COR = { por: '#d84315', feita: '#2e7d32', sem: '#8a8f8b', teste: '#6a1b9a', terminar: '#f9a825', ret: '#6d4c41', fora: '#9e9e9e', crpor: '#d84315', crcurso: '#f9a825', crfeito: '#2e7d32', mbfeito: '#1565c0', mbsem: '#9e9e9e', campo: '#558b2f', exdentro: '#ad1457', exfora: '#bdbdbd' };
 // borda do campo no mapa (16/10/2026, Dalmar via Valdo): azul = já recebeu rega nesta ronda, vermelho = ainda não (ver bordaAzul)
 const BORDA = { regado: '#1e5bd8', nunca: '#c62828' };
 // v288 (29/11/2026): com todos os campos de 2025 e 2026 activos (1 900), os campos ficam no telefone sem as colunas vazias (menos espaço)
@@ -934,6 +962,7 @@ const centroCampo = (a) => {
 };
 function desenharRotulos() {
   if (!rotulos) return;
+  if (typeof soExpMapa === 'function' && soExpMapa()) { rotulos.eachLayer((t) => { const e = t.getElement && t.getElement(); if (e) e.remove(); }); rotulos.clearLayers(); return; }   // v289
   // o Leaflet apaga as etiquetas com 200 ms de atraso (desvanecer); entretanto a antiga, invisível, ainda apanhava toques: sai já
   rotulos.eachLayer((t) => { const e = t.getElement && t.getElement(); if (e) e.remove(); }); rotulos.clearLayers();
   const man = modoManut(), fa = $('#f-act')?.value;
@@ -1248,7 +1277,7 @@ function desenharMapa(enquadrar = false) {
   const pts = [];
   const fa = $('#f-act')?.value;
   const pvm = verProj() ? S.projVer : 'rega';   // v268: retirados / fora do plano: só esses; todos: os da rega e os outros
-  for (const a of pvm === 'ret' || pvm === 'fora' ? [] : visiveis()) {
+  for (const a of pvm === 'ret' || pvm === 'fora' || soExpMapa() ? [] : visiveis()) {   // v289: vista «Áreas de expansão» = só as áreas
     // v139 (29/10/2026, Valdo): a área medida pelo activista aparece a tracejado enquanto não é aprovada (também nos campos sem coordenada)
     const prop = Array.isArray(a.poligono_proposto) && a.poligono_proposto.length >= 3 ? a.poligono_proposto : null;
     if (a.latitude == null && !prop) continue;
@@ -1290,12 +1319,13 @@ function desenharMapa(enquadrar = false) {
       .on('click', () => { if (pontoRegua([q.lat, q.lon], q.codigo)) setTimeout(() => mapa.closePopup(), 0); }).addTo(camada);
   }
   // pluviómetros (v219, 08/11/2026, Valdo): os 20 do sistema de chuva da JFS; a chuva regista-se junto deles
-  for (const q of S.planoIds ? [] : S.pluvs || []) {
+  for (const q of S.planoIds || soExpMapa() ? [] : S.pluvs || []) {
     L.marker([q.lat, q.lon], { icon: L.divIcon({ className: 'ic-poco', html: '🌧', iconSize: [20, 20], iconAnchor: [10, 10] }) })
       .bindPopup(`<b><span>Pluviómetro</span> <span class="sem-trad">${esc(q.nome)}</span></b><br><span class="sem-trad">${esc(nomeLocal(q.comunidade, q.zona))}</span>${q.ultima_leitura_origem ? `<br><span class="pequeno"><span>Última leitura no sistema de chuva:</span> ${fmtData(q.ultima_leitura_origem)}</span>` : ''}`)
       .on('click', () => { if (pontoRegua([q.lat, q.lon], q.nome)) setTimeout(() => mapa.closePopup(), 0); }).addTo(camada);
   }
   if (!S.planoIds) desenharExpansao();
+  if (enquadrar && soExpMapa()) (S.expansao || []).forEach((e) => (e.poligono || []).forEach(([x, y]) => pts.push([y, x])));
   if (enquadrar && pts.length) mapa.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
   marcasItinerario();
   desenharRotulos();
@@ -1307,6 +1337,7 @@ function desenharMapa(enquadrar = false) {
   { const b = $('#b-proj'); if (b) { b.style.display = verProj() ? '' : 'none'; b.classList.toggle('on', pvm !== 'rega'); } }
   { const l = $('#leg-proj'); if (l) l.style.display = pvm !== 'rega' ? '' : 'none'; }
   document.querySelectorAll('.leg-so-rega').forEach((e) => { e.style.display = regaOn() ? '' : 'none'; }); document.querySelectorAll('.leg-cr').forEach((e) => { e.style.display = regaOn() ? 'none' : ''; });   // v279
+  mostrarVerAct();   // v289
   $('#b-coq').style.display = temCoq() && !LS.get('escondeCoq', false) ? '' : 'none';
   { const l = $('#leg-coq'); if (l) l.style.display = temCoq() && LS.get('escondeCoq', false) ? '' : 'none'; }
   const ri = $('#ronda-info');
@@ -1797,17 +1828,20 @@ const verExpansao = () => veExpansao() && !!(S.expansao || []).length;
 const centroPol = (P) => { const ll = P.map(([x, y]) => [y, x]); return [ll.reduce((t, p) => t + p[0], 0) / ll.length, ll.reduce((t, p) => t + p[1], 0) / ll.length]; };
 const haExp = (e) => ((+e.area_m2 || areaPontos(e.poligono)) / 10000).toLocaleString(LOC, { maximumFractionDigits: 1 });
 function desenharExpansao() {
-  const l = $('#leg-exp'); if (l) l.style.display = verExpansao() ? '' : 'none';
-  const l2 = $('#leg-exp2'); if (l2) l2.style.display = verExpansao() && S.expansao.some((e) => (e.campos || []).some((c) => !c.activa && c.lat != null)) ? '' : 'none';
+  const vx = () => verExpansao() && (regaOn() || verAct() === 'exp');   // v289 (Valdo): sem rega, as áreas de expansão só na vista «Áreas de expansão»
+  const l = $('#leg-exp'); if (l) l.style.display = vx() ? '' : 'none';
+  const l2 = $('#leg-exp2'); if (l2) l2.style.display = vx() && S.expansao.some((e) => (e.campos || []).some((c) => !c.activa && c.lat != null)) ? '' : 'none';
   if (expPts) expPts.clearLayers();
-  if (!verExpansao() || modoManut()) return;
+  if (!vx() || modoManut()) return;
   for (const e of S.expansao) {
     if (!Array.isArray(e.poligono) || e.poligono.length < 3) continue;
     const clique = (ev) => { if (S.regua) { L.DomEvent.stopPropagation(ev); pontoRegua([ev.latlng.lat, ev.latlng.lng], e.nome); return; } fichaExpansao(e.id); };
     // v266 (26/11/2026, Valdo: "Quero poder clicar nos campos dentro do poligono de expansao… sem me abrir a area grande"): o limite não
     // responde ao toque (o toque vai para o campo que está por baixo); a ficha da área abre-se pela etiqueta
-    L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: '#ad1457', weight: 3, dashArray: '10 6', opacity: S.modoPerc ? .5 : .95, fillColor: '#ad1457', fillOpacity: .05, interactive: false })
-      .addTo(camada);
+    // v289: na vista «Áreas de expansão» não há campos por baixo: o limite abre a ficha da área
+    { const pg = L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: '#ad1457', weight: 3, dashArray: '10 6', opacity: S.modoPerc ? .5 : .95, fillColor: '#ad1457', fillOpacity: soExpMapa() ? .15 : .05, interactive: soExpMapa() });
+      if (soExpMapa()) pg.on('click', clique); pg.addTo(camada); }
+    if (soExpMapa()) { L.marker(centroPol(e.poligono), { icon: L.divIcon({ className: '', html: `<span class="ic-exp"><span>${esc(e.nome)}</span> · ${haExp(e)} ha</span>`, iconSize: null, iconAnchor: [70, 10] }) }).on('click', clique).addTo(camada); continue; }
     // os campos dentro da área que não estão no mapa (fora do plano de rega, ou de outra lista) ficam como pontos cinzentos que abrem uma ficha curta;
     // v267: só com o mapa aproximado (zoom ≥ ZOOM_EXP_PTS), para não encher a área de pontos
     for (const c of e.campos || []) {
@@ -3271,7 +3305,7 @@ function ecraAccoesLista() {
     ${podeVoltarRega() ? `<button class="btn sec" onclick="ecraVoltarRega()">${regaOn() ? '➕ Voltar a pôr um campo na rega' : '➕ Voltar a pôr um campo no projecto'}</button>` : ''}
     ${podeRetirarVarios() ? `<button class="btn sec" onclick="fecharFolha();retirarVarios(true)">🗑 ${regaOn() ? 'Retirar vários campos da rega' : 'Retirar vários campos do projecto'}</button>` : ''}`);
 }
-const RAPIDOS = ['por', 'nunca', 'terminar', 'nolim', 'crpor', 'crcurso', 'crfeito'];
+const RAPIDOS = ['por', 'nunca', 'terminar', 'nolim', 'crpor', 'crcurso', 'crfeito', 'mbfeito', 'mbsem', 'exdentro', 'sem'];
 function filtroRapido(v) { $('#f-sit').value = v; desenharLista(); }
 // avisos da lista: medições por aprovar, campos sem limite, campos por atribuir
 function avisosLista(sit) {
@@ -3345,7 +3379,9 @@ function desenharLista() {
   rotulosProj();
   if (modoManut()) return desenharListaManut();
   { const on = regaOn(), fs = $('#f-sit');   // v279: as situações da rega só com a rega ligada; sem rega, as da cava-roda
-    if (fs) { fs.querySelectorAll('.op-rega').forEach((o) => { o.hidden = !on; }); fs.querySelectorAll('.op-cr').forEach((o) => { o.hidden = on; });
+    const va = verAct();   // v289
+    if (fs) { fs.querySelectorAll('.op-rega').forEach((o) => { o.hidden = !on; }); fs.querySelectorAll('.op-cr').forEach((o) => { o.hidden = on || va !== 'man'; });
+      fs.querySelectorAll('.op-mb').forEach((o) => { o.hidden = on || va !== 'morb'; }); fs.querySelectorAll('.op-ex').forEach((o) => { o.hidden = on || va !== 'exp'; });
       if (fs.selectedOptions[0]?.hidden) fs.value = ''; } }
   const amb = $('#f-ambito').value, com = $('#f-com').value, sit = $('#f-sit').value, txt = $('#f-txt').value.trim().toLowerCase();
   let L2 = (amb === 'meus' && S.perfil?.papel === 'activista') ? minhas() : (amb === 'meus' && listaPropria()) ? meusCampos() : S.areas;
@@ -3365,13 +3401,13 @@ function desenharLista() {
   // v204: primeiro os que nunca receberam água, depois os por terminar (v154), depois os há mais tempo sem água; regados no fim
   for (const x of linhas) { x.nun = regaOn() && !x.a._proj && x.s.cod !== 'feita' && nuncaAgua(x.a); x.ua = x.nun ? '' : ultimaAgua(x.a) || ''; }
   // v279: sem rega, primeiro a cava-roda em curso, depois a por fazer; concluídos no fim
-  const ordem = (x) => (x.a._proj ? 4 : !regaOn() ? ({ crcurso: 0, crpor: 1, sem: 2, crfeito: 3 }[x.s.cod] ?? 2) : x.nun ? 0 : x.s.cod === 'terminar' ? 1 : x.s.cod === 'feita' ? 3 : 2);
+  const ordem = (x) => (x.a._proj ? 4 : !regaOn() ? ({ crcurso: 0, crpor: 1, sem: 2, crfeito: 3, mbfeito: 0, mbsem: 1, exdentro: 0, exfora: 1 }[x.s.cod] ?? 2) : x.nun ? 0 : x.s.cod === 'terminar' ? 1 : x.s.cod === 'feita' ? 3 : 2);
   linhas.sort((x, y) => ordem(x) - ordem(y) || (regaOn() && ordem(x) === 2 ? x.ua.localeCompare(y.ua) : 0) || (x.d ?? 1e12) - (y.d ?? 1e12));
   if (S.selRet) S.ultLista = linhas.slice(0, 300).map((x) => x.a).filter(podeRetirar).map((a) => a.id);
   S.nLista = linhas.length; actVerFiltros();
   // C2: filtros rápidos com o número (o número conta com a procura e os outros filtros)
   // v286 (29/11/2026, Valdo): sem filtro nenhum botão fica a verde («Todos» não se marca); tocar de novo no botão escolhido tira o filtro
-  const rap = [['', 'Todos']].concat(regaOn() ? [['por', 'Por regar'], ['nunca', 'Nunca recebeu água'], ['terminar', 'Por terminar']] : [['crcurso', 'Cava-roda em curso'], ['crpor', 'Por fazer'], ['crfeito', 'Concluídos']]).concat(verLimites() ? [['nolim', 'Sem limite']] : []);   // v277: sem os filtros da rega com a rega desligada
+  const rap = [['', 'Todos']].concat(regaOn() ? [['por', 'Por regar'], ['nunca', 'Nunca recebeu água'], ['terminar', 'Por terminar']] : { campos: [['sem', 'Sem activista']], man: [['crcurso', 'Cava-roda em curso'], ['crpor', 'Por fazer'], ['crfeito', 'Concluídos']], morb: [['mbfeito', 'Com inventário'], ['mbsem', 'Sem inventário']], exp: [['exdentro', 'Dentro de uma área de expansão']] }[verAct()]).concat(verLimites() ? [['nolim', 'Sem limite']] : []);   // v277: sem os filtros da rega com a rega desligada
   let hr = rap.map(([v, t]) => { const n = filtra(v, todas).length; return (!v || n || sit === v) ? `<button class="${v && sit === v ? 'on' : ''}" onclick="filtroRapido('${v && sit === v ? '' : v}')"><span>${t}</span><b>${num(n)}</b></button>` : ''; }).join('');
   if (sit && !RAPIDOS.includes(sit)) hr += `<button class="on" onclick="filtroRapido('')"><span class="sem-trad">${esc($('#f-sit').selectedOptions[0]?.textContent || '')}</span> ✕</button>`;
   $('#f-rap').innerHTML = hr;
@@ -3386,7 +3422,7 @@ function desenharLista() {
       <b>${S.selRet.size}</b> <span>campos escolhidos</span>
       <div class="chips" style="margin-top:6px"><button class="chip" onclick="retirarTodosMostrados()">Escolher todos os da lista</button>${S.selRet.size ? '<button class="chip" onclick="S.selRet=new Set();desenharLista()">Limpar</button>' : ''}</div>
       <button class="btn aviso" ${S.selRet.size ? '' : 'disabled'} onclick="ecraRetirar([...S.selRet])">Continuar</button><button class="btn sec" onclick="retirarVarios(false)">Cancelar</button></div>` : '') +
-    res.html + (res.linhas ? `<p class="pequeno">${linhas.length} <span>campos</span> · <span>${regaOn() ? 'primeiro os que nunca receberam água, depois os que estão há mais tempo sem água' : 'primeiro a cava-roda em curso, depois a por fazer; os concluídos no fim'}</span></p>` +
+    res.html + (res.linhas ? `<p class="pequeno">${linhas.length} <span>campos</span> · <span>${regaOn() ? 'primeiro os que nunca receberam água, depois os que estão há mais tempo sem água' : ({ campos: 'os mais perto primeiro', man: 'primeiro a cava-roda em curso, depois a por fazer; os concluídos no fim', morb: 'primeiro os campos com inventário de plantas mórbidas', exp: 'primeiro os campos dentro das áreas de expansão' }[verAct()])}</span></p>` +
     linhas.slice(0, 300).map(({ a, s, d, nun }) => `<div class="item${S.selRet && S.selRet.has(a.id) ? ' sel-ret' : ''}" data-id="${esc(a.id)}">${S.selRet ? (podeRetirar(a) ? `<input type="checkbox" class="cx-ret" ${S.selRet.has(a.id) ? 'checked' : ''} tabindex="-1">` : '<span class="cx-ret-no" title="Fora da sua lista">—</span>') : ''}<div class="it-c">
       <div class="it-cab"><div class="nome">${esc(a.produtor)}</div><span class="tag t-${s.cod}">${s.txt}</span></div>
       <div class="sub">${esc(a.pr)} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''} · ${plantasTxt(a)}${d != null ? ' · ' + (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') : ''}</div>

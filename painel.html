@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=288">
+<link rel="icon" href="icon-192.png?v=289">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -272,13 +272,18 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   <section class="card sec" id="s-act" hidden><h2>🌱 Manutenção (cava-roda e mulching)</h2>
     <p class="desc">Cava-roda e mulching feitos nos campos, pelas equipas ou, nos campos sem activista, pelo técnico ou pelo supervisor. Cada registo tem o GPS no campo e três fotografias (início, durante, fim). Os números são as plantas feitas nesse dia. Em Quiwia e Farol somam-se também ao total da manutenção desses campos (em baixo). A fertilização e a pulverização entram aqui quando começarem.</p>
     <div class="grelha kpis" id="k-act"></div>
-    <div class="tabela" id="t-act" style="max-height:none"></div>
+    <details id="d-act"><summary id="s-act-n">Ver os registos</summary><div class="tabela" id="t-act" style="max-height:none"></div></details>
     <div id="act-man" hidden><h3 style="margin:14px 0 6px">Quiwia e Farol: total da manutenção por campo</h3>
       <p class="desc">Todos os campos das duas comunidades. Um campo está a 100% quando todas as plantas têm cava-roda e mulching; "Feito" é confirmado pelo supervisor. A situação por comunidade é a actual; a tabela por dia segue o período escolhido.</p>
       <div class="grelha kpis" id="k-man"></div>
       <div class="tabela" id="t-man-com" style="max-height:none"></div>
       <h3 style="margin:14px 0 6px">Quiwia e Farol: trabalho por dia</h3>
       <div class="tabela" id="t-man-dia" style="max-height:none"></div></div></section>
+
+  <section class="card sec" id="s-act-rega" hidden><h2>🌱 Cava-roda e mulching nos dias sem rega</h2>
+    <p class="desc">Até 29/11/2026, quando não havia rega (o tuk-tuk não chegou, avaria, sem água…), as equipas faziam cava-roda e mulching nos campos. Cada registo tem o GPS no campo e três fotografias (início, durante, fim).</p>
+    <div class="grelha kpis" id="k-act-rega"></div>
+    <details><summary id="s-act-rega-n">Ver os registos</summary><div class="tabela" id="t-act-rega" style="max-height:none"></div></details></section>
 
   <section class="card sec" id="s-dsr" hidden><h2>⚠️ Dias sem actividade (constrangimentos)</h2>
     <p class="desc">Registados pelo activista, técnico ou supervisor quando a equipa não pôde trabalhar (o tuk-tuk não chegou, sem água, avaria…). "Parte do dia" = o trabalho parou a meio. Regas no dia = regas reais que a equipa fez nesse dia.</p>
@@ -314,10 +319,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=288"></script>
-<script src="i18n.js?v=288"></script>
+<script src="i18n-sw.js?v=289"></script>
+<script src="i18n.js?v=289"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=288"></script>
+<script src="demo.js?v=289"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1275,20 +1280,30 @@ function desenharAgua() {
       !x.viagens ? '<span>Sem viagens registadas</span>' : x.litros_declarados > x.litros_viagens_max ? '<span class="falta">Declarada acima das viagens</span>' : x.litros_declarados < x.litros_viagens_min ? '<span>Declarada abaixo das viagens</span>' : '<span>Dentro do que as viagens dão</span>']));
 }
 // cava-roda e mulching quando não há rega (ramo cc-manutencao)
+// v289 (29/11/2026, Valdo): os registos até 29/11 (dias sem rega) passam para o histórico da rega; na Agrotecnia só os desde 30/11,
+// e as tabelas abrem ao tocar (crescem com o tempo)
 function desenharActividades() {
-  const el = $('#s-act'); if (!el) return;
-  const L = Array.isArray(DAC) ? DAC : null; el.hidden = !L; if (!L) return;
+  const A = Array.isArray(DAC) ? DAC : null;
+  const Lr = A ? A.filter((x) => (x.data || '') < AGRO_INICIO) : null;
+  desenharActividadesEm(A ? A.filter((x) => (x.data || '') >= AGRO_INICIO) : null, '#s-act', '#k-act', '#t-act', '#s-act-n', false);
+  desenharActividadesEm(Lr && Lr.length ? Lr : null, '#s-act-rega', '#k-act-rega', '#t-act-rega', '#s-act-rega-n', true);
+}
+function desenharActividadesEm(L, sec, kEl, tEl, nEl, comMotivo) {
+  const el = $(sec); if (!el) return;
+  el.hidden = !L; if (!L) return;
+  if ($(nEl)) $(nEl).innerHTML = `<span>Ver os registos</span> (${num(L.length)})`;
   const kpi = (rot, v, sub) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`;
   const dias = new Set(L.filter((x) => x.activista_id).map((x) => x.activista_id + '|' + x.data)).size, soma = (k) => L.reduce((n, x) => n + (x[k] || 0), 0);
-  $('#k-act').innerHTML = kpi('Dias de equipa com cava-roda e mulching', num(dias), `${num(new Set(L.map((x) => x.area_id)).size)} <span>campos</span>${L.some((x) => !x.activista_id) ? ` · ${num(L.filter((x) => !x.activista_id).length)} <span>registos sem equipa</span>` : ''}`) +
+  $(kEl).innerHTML = kpi('Dias de equipa com cava-roda e mulching', num(dias), `${num(new Set(L.map((x) => x.area_id)).size)} <span>campos</span>${L.some((x) => !x.activista_id) ? ` · ${num(L.filter((x) => !x.activista_id).length)} <span>registos sem equipa</span>` : ''}`) +
     kpi('Plantas com cava-roda', num(soma('cavaroda')), 'feitas nesses dias') + kpi('Plantas com mulching', num(soma('mulching')), 'feitas nesses dias');
-  if (!L.length) { $('#t-act').innerHTML = '<div class="vazio">Nenhuma cava-roda nem mulching registados no período.</div>'; return; }
+  if (!L.length) { $(tEl).innerHTML = '<div class="vazio">Nenhuma cava-roda nem mulching registados no período.</div>'; return; }
   const h = (t) => t ? new Date(t).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '';
   const f = (c, k, t) => c[k] ? `<button class="foto-btn" type="button" onclick="verFotoBalde('rega-fotos', '${esc(c[k])}')">📷 ${t}</button>` : '';
-  tabela('#t-act', [['Data'], ['Equipa (activista)'], ['Comunidade'], ['Produtor'], ['Horas'], ['Motivo'], ['Pessoas', 1], ['Cava-roda', 1], ['Mulching', 1], ['Registado por'], ['Fotografias']],
+  const mot = (x) => (MOT_DSR[x.motivo] || esc(x.motivo)) + (x.motivo_texto ? ` · <span class="sem-trad">${esc(x.motivo_texto)}</span>` : '');
+  tabela(tEl, [['Data'], ['Equipa (activista)'], ['Comunidade'], ['Produtor'], ['Horas']].concat(comMotivo ? [['Motivo']] : []).concat([['Pessoas', 1], ['Cava-roda', 1], ['Mulching', 1], ['Registado por'], ['Fotografias']]),
     L.map((x) => [fmtData(x.data), x.activista_id ? esc(x.equipa || '') : '<span>Sem equipa</span>', esc(x.comunidade || '') + (x.zona ? ' › ' + esc(x.zona) : ''), `<span class="sem-trad">${esc(x.produtor || '')}</span> · ${esc(x.area_id || '')}`,
-      `${h(x.entrada_em)}–${h(x.saida_em)}`, (MOT_DSR[x.motivo] || esc(x.motivo)) + (x.motivo_texto ? ` · <span class="sem-trad">${esc(x.motivo_texto)}</span>` : ''), num(x.pessoas || 0), num(x.cavaroda || 0), num(x.mulching || 0),
-      esc(x.quem || '') + (x.motivo_tecnico ? ' 🤝' : ''), (f(x, 'foto_entrada', 'Início') + f(x, 'foto_durante', 'Durante') + f(x, 'foto_saida', 'Fim')) || '—']));
+      `${h(x.entrada_em)}–${h(x.saida_em)}`].concat(comMotivo ? [mot(x)] : []).concat([num(x.pessoas || 0), num(x.cavaroda || 0), num(x.mulching || 0),
+      esc(x.quem || '') + (x.motivo_tecnico ? ' 🤝' : ''), (f(x, 'foto_entrada', 'Início') + f(x, 'foto_durante', 'Durante') + f(x, 'foto_saida', 'Fim')) || '—'])));
 }
 function desenharDiasSemRega() {
   const el = $('#s-dsr'); if (!el) return;
