@@ -90,6 +90,7 @@ with sync_playwright() as p:
     print("A1 ecrã:", pg.inner_text("#folha-c").replace(chr(10), " | ")[:500])
     pg.click("#ac-gravar"); pg.wait_for_timeout(300); print("A2 diálogos:", dialogos[-1:])
     pg.fill("#ac-obs", "Ajudei o activista com a fotografia")
+    pg.click("#ac-act .chip[data-k=rega]")   # v277: escolher a actividade acompanhada
     pg.set_input_files("#ac-foto", "/home/claude/rega-test/foto_teste.jpg"); pg.wait_for_timeout(800)
     pg.screenshot(path="/home/claude/rega-test/v146_ecra_%s.png" % L)
     pg.click("#ac-gravar"); pg.wait_for_timeout(4000)

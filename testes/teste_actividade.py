@@ -1,4 +1,5 @@
 # Cava-roda e mulching quando não há rega (ramo cc-manutencao, decisões do Valdo de 13–14/11/2026). Servidor simulado.
+# v277 (29/11/2026): o limite passou das 15:30 para as 15:00 (Valdo).
 # PAPEL=activista (por defeito), tecnico ou gestor (registam pela equipa; o gestor activa as horas extras na ficha); LING=en / sw.
 # 17 «O meu dia» (técnico): equipa sem nada a cinzento até às 15:30 («pode começar até às 15:30»), a vermelho depois.
 # Passos: 1 motivo obrigatório; 2 início do dia (activista); 3 entrada com GPS e fotografia do início; 4 rega bloqueada com a
@@ -116,7 +117,7 @@ with sync_playwright() as p:
     passo("12d ficha depois: feitas 40 · faltam 10 / 25 · faltam 25", "40" in tt and "10" in tt and "25" in tt, tt.replace("\n", " | "))
     # 9: 15:31 — o botão desaparece
     pg.clock.set_system_time("2026-11-16T15:31:00+02:00"); pg.evaluate("abrirFicha('PR6-1')"); pg.wait_for_timeout(300)
-    passo("9 depois das 15:30 não se começa", not pg.is_visible("#b-act") and "15:30" in folha())
+    passo("9 depois das 15:30 não se começa", not pg.is_visible("#b-act") and "15:00" in folha())
     # 10: rega em curso às 15:31 continua (nada muda na rega)
     pg.evaluate("localStorage.setItem('rega.emCurso', JSON.stringify({area_id:'PR6-1', produtor:'Produtor Seis', entrada_em:'2026-11-16T13:10:00Z', reg_id:'rz'}))")
     pg.evaluate("abrirFicha('PR6-1')"); pg.wait_for_timeout(300)
@@ -150,14 +151,14 @@ with sync_playwright() as p:
     if PAPEL == "activista": passo("16b com horas extras: «Cheguei» e quem activou", pg.locator("#folha-c button.principal").count() == 1 and "15:40" in folha())
     pg.evaluate("S.motTec = {id:'PR6-1', m:'O telemóvel do activista está avariado ou sem bateria'}; marcarEntrada('PR6-1')"); pg.wait_for_timeout(1500)
     # (o GPS falso do teste pode falhar depois de mexer no relógio; aqui só interessa que a regra das 15:30 já não recusa)
-    passo("16c entrada da rega já não é recusada pela hora", pg.locator("#msg-depois").count() == 0 and "15:30" not in folha())
+    passo("16c entrada da rega já não é recusada pela hora", pg.locator("#msg-depois").count() == 0 and "15:00" not in folha())
     if PAPEL == "tecnico":
         # 17: «O meu dia» às 15:00 e às 15:40
-        pg.clock.set_system_time("2026-11-16T15:00:00+02:00"); pg.evaluate("fecharFolha(); mudar('hoje')"); pg.wait_for_timeout(1500)
+        pg.clock.set_system_time("2026-11-16T14:40:00+02:00"); pg.evaluate("fecharFolha(); mudar('hoje')"); pg.wait_for_timeout(1500)
         t1 = pg.inner_text("#meu-dia")
         pg.clock.set_system_time("2026-11-16T15:40:00+02:00"); pg.evaluate("desenharHoje()"); pg.wait_for_timeout(1500)
         t2 = pg.inner_text("#meu-dia")
-        passo("17 equipa sem rega: 15:30 a cinzento, depois falta o motivo", "15:30" in t1 and "18:00" not in t1.split("Equipa Parada")[1][:80] and "15:30" not in t2.split("Equipa Parada")[1][:60],
+        passo("17 equipa sem rega: 15:30 a cinzento, depois falta o motivo", "15:00" in t1 and "18:00" not in t1.split("Equipa Parada")[1][:80] and "15:00" not in t2.split("Equipa Parada")[1][:60],
               (t1.split("Equipa Parada")[1][:60] + " || " + t2.split("Equipa Parada")[1][:60]).replace("\n", " "))
     if PAPEL == "tecnico":
         pg.evaluate("fecharFolha(); mudar('hoje')"); pg.wait_for_timeout(1500)

@@ -9,6 +9,7 @@ def _nc(self, *a, **k):
     # (os testes da regra das 15:30 usam o relógio do Playwright e apagam esta marca: «delete window.__HORA_TESTE»)
     ctx.add_init_script("window.__HORA_TESTE = '09:00';")
     ctx.add_init_script("window.__P20_TESTE = 0;")   # v245: as plantas a 20 L na saída (os testes antigos não as escrevem)
+    ctx.add_init_script("window.__REGA_ON = true;")   # v277: os testes antigos são da rega (a rega desliga-se a 30/11/2026)
     return ctx
 Browser.new_context = _nc
 _sel = Page.select_option
