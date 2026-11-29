@@ -87,7 +87,7 @@ label{display:block;margin-top:12px;font-weight:600}
 #demo-faixa{background:#6a1b9a;color:#fff;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}#demo-faixa b{font-weight:700}#demo-faixa button{background:#fff;color:#6a1b9a;border:0;border-radius:14px;padding:4px 10px;font-size:13px;font-weight:600}
 .chip.op{display:block;width:100%;text-align:left;border-radius:12px;padding:8px 12px}.chip.op b{display:block;font-size:15px}.chip.op span{display:block;font-size:13px;color:#555;font-weight:400;margin-top:2px}.chip.op.on span{color:var(--verde)}
 .tag{display:inline-block;border-radius:6px;padding:2px 8px;color:#fff;font-size:13px;font-weight:700}
-.t-alerta{background:#f6c9c4}.t-feita{background:var(--feita)}.t-por{background:var(--por)}.t-terminar{background:#f9a825;color:#222}.t-nunca{background:#c62828;color:#fff;margin-right:4px}.t-sem{background:var(--sem)}.t-ret{background:#6d4c41;color:#fff}.t-fora{background:#9e9e9e;color:#fff}.t-teste{background:#6a1b9a;color:#fff}.t-novo{background:#0b6e8a;color:#fff;margin-right:4px}.t-outra{background:#e0e0e0;color:#333;margin-left:4px}
+.t-alerta{background:#f6c9c4}.t-crpor{background:#d84315;color:#fff}.t-crcurso{background:#f9a825;color:#222}.t-crfeito{background:#2e7d32;color:#fff}.t-feita{background:var(--feita)}.t-por{background:var(--por)}.t-terminar{background:#f9a825;color:#222}.t-nunca{background:#c62828;color:#fff;margin-right:4px}.t-sem{background:var(--sem)}.t-ret{background:#6d4c41;color:#fff}.t-fora{background:#9e9e9e;color:#fff}.t-teste{background:#6a1b9a;color:#fff}.t-novo{background:#0b6e8a;color:#fff;margin-right:4px}.t-outra{background:#e0e0e0;color:#333;margin-left:4px}
 .modo-sw{position:absolute;z-index:600;top:10px;left:50%;transform:translateX(-50%);display:flex;background:#fff;border-radius:20px;box-shadow:0 1px 4px rgba(0,0,0,.25);overflow:hidden}
 .modo-sw button{border:0;background:#fff;padding:5px 10px;font-size:12px;font-weight:700;color:var(--verde)}.modo-sw button.on{background:var(--verde);color:#fff}
 .modo-sw.lista button{padding:8px 14px;font-size:14px}.modo-sw.lista{position:static;transform:none;margin:10px 14px 0;width:max-content;max-width:calc(100% - 28px)}
@@ -322,14 +322,17 @@ td.n,th.n{text-align:right}
         <div>Etiquetas: CR = cava-roda, M = mulching</div>
         </div>
         <div id="leg-rega">
-        <div><i style="background:var(--por)"></i>Por regar nesta ronda (na app)</div>
-        <div><i style="background:var(--feita)"></i>Regado nesta ronda (na app)</div>
-        <div><i style="background:#f9a825"></i>Por terminar: rega a meio por falta de água ou avaria</div>
+        <div class="leg-cr" style="display:none"><i style="background:#d84315"></i>Cava-roda e mulching por fazer</div>
+        <div class="leg-cr" style="display:none"><i style="background:#f9a825"></i>Cava-roda e mulching em curso</div>
+        <div class="leg-cr" style="display:none"><i style="background:#2e7d32"></i>Cava-roda e mulching concluídos</div>
+        <div class="leg-so-rega"><i style="background:var(--por)"></i>Por regar nesta ronda (na app)</div>
+        <div class="leg-so-rega"><i style="background:var(--feita)"></i>Regado nesta ronda (na app)</div>
+        <div class="leg-so-rega"><i style="background:#f9a825"></i>Por terminar: rega a meio por falta de água ou avaria</div>
         <div><i style="background:var(--sem)"></i>Sem activista</div>
-        <div id="leg-teste" style="display:none"><i style="background:#6a1b9a"></i>Regado em teste (últimos 14 dias)</div>
-        <div><i class="b" style="border-color:#1e5bd8"></i>Borda azul: já recebeu água nesta ronda, contando as regas de antes da app</div>
-        <div><i class="b" style="border-color:#c62828"></i>Borda vermelha: não recebeu água nesta ronda, nem na app nem antes</div>
-        <div>🚱 Nunca recebeu água (nem na app nem no WhatsApp)</div>
+        <div class="leg-so-rega"><div id="leg-teste" style="display:none"><i style="background:#6a1b9a"></i>Regado em teste (últimos 14 dias)</div></div>
+        <div class="leg-so-rega"><i class="b" style="border-color:#1e5bd8"></i>Borda azul: já recebeu água nesta ronda, contando as regas de antes da app</div>
+        <div class="leg-so-rega"><i class="b" style="border-color:#c62828"></i>Borda vermelha: não recebeu água nesta ronda, nem na app nem antes</div>
+        <div class="leg-so-rega">🚱 Nunca recebeu água (nem na app nem no WhatsApp)</div>
         <div>🔥 Queimada</div>
         <div class="leg-plantas">🌴 Campo com plantas marcadas</div>
         <div class="leg-morb">🩺 Campo com inventário de plantas mórbidas</div>
@@ -359,7 +362,7 @@ td.n,th.n{text-align:right}
         <div class="f-camp"><label for="f-ambito">Campos</label><select id="f-ambito"><option value="meus">As minhas áreas</option><option value="todas">Todas as áreas</option></select></div>
         <div class="f-camp"><label for="f-com">Comunidade</label><select id="f-com"><option value="">Todas as comunidades</option></select></div>
         <div class="f-camp"><label for="f-act">Activista</label><select id="f-act" style="display:none"><option value="">Todos os activistas</option></select></div>
-        <div class="f-camp"><label for="f-sit">Situação</label><select id="f-sit"><option value="">Todas as situações</option><option value="por">Por regar nesta ronda</option><option value="terminar">⏳ Por terminar (rega a meio)</option><option value="feita">Regada nesta ronda</option><option value="sem">Por atribuir (sem activista)</option><option value="teste">Regado em teste (por si)</option><option value="testeq">Regado em teste (equipa)</option><option value="nunca">💧 Nunca recebeu água</option><option value="queimada">Com queimada</option><option value="nolim" class="op-coord">📐 Sem limite medido</option><option value="semcoord" class="op-coord">📍 Sem coordenada (nem limite)</option><option value="semlimite" class="op-coord">📐 Com ponto, sem limite</option><option value="plantas">🌴 Com plantas marcadas</option><option value="morb">🩺 Com inventário de plantas mórbidas</option></select></div>
+        <div class="f-camp"><label for="f-sit">Situação</label><select id="f-sit"><option value="">Todas as situações</option><option value="por" class="op-rega">Por regar nesta ronda</option><option value="terminar" class="op-rega">⏳ Por terminar (rega a meio)</option><option value="feita" class="op-rega">Regada nesta ronda</option><option value="crcurso" class="op-cr" hidden>🌱 Cava-roda e mulching em curso</option><option value="crpor" class="op-cr" hidden>Cava-roda e mulching por fazer</option><option value="crfeito" class="op-cr" hidden>✓ Cava-roda e mulching concluídos</option><option value="sem">Por atribuir (sem activista)</option><option value="teste" class="op-rega">Regado em teste (por si)</option><option value="testeq" class="op-rega">Regado em teste (equipa)</option><option value="nunca" class="op-rega">💧 Nunca recebeu água</option><option value="queimada">Com queimada</option><option value="nolim" class="op-coord">📐 Sem limite medido</option><option value="semcoord" class="op-coord">📍 Sem coordenada (nem limite)</option><option value="semlimite" class="op-coord">📐 Com ponto, sem limite</option><option value="plantas">🌴 Com plantas marcadas</option><option value="morb">🩺 Com inventário de plantas mórbidas</option></select></div>
       </div></div>
       <div class="pad" id="lista"></div>
     </section>
@@ -378,12 +381,12 @@ td.n,th.n{text-align:right}
 
 <div class="folha" id="folha"><button class="fechar" id="folha-x">✕</button><div id="folha-c"></div></div>
 
-<script src="i18n-sw.js?v=278"></script>
-<script src="i18n.js?v=278"></script>
+<script src="i18n-sw.js?v=279"></script>
+<script src="i18n.js?v=279"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=278"></script>
-<script src="app.js?v=278"></script>
+<script src="demo.js?v=279"></script>
+<script src="app.js?v=279"></script>
 </body>
 </html>

@@ -406,7 +406,11 @@
       DB.itF.push({ plano_id: a.p_plano, dia_n: a.p_dia, data: a.p_data });
       for (const f of a.p_falhas || []) DB.itX.push({ plano_id: a.p_plano, dia_n: a.p_dia, data: a.p_data, area_id: f.area_id, motivo: f.motivo, texto: f.texto || null, quem: NOMES[papel] || 'Eu' });
       return { ok: true, falhas: (a.p_falhas || []).length }; },
-    painel_actividades: () => (['activista', 'oficial_me'].includes(papel) ? null : (DB.act || []).filter((x) => !x.removido).map((x) => { const ar = area(x.area_id) || {}; return { ...x, produtor: ar.produtor, comunidade: ar.comunidade, zona: ar.zona, excedente: 0, manutencao: false }; }).reverse()),
+    // v279: estado da cava-roda por campo (lista e mapa sem rega) e medições da área no painel
+    cavaroda_por_campo: () => { const m = new Map(); for (const x of (DB.act || []).filter((y) => !y.removido)) { const o = m.get(x.area_id) || { area_id: x.area_id, cavaroda: 0, mulching: 0, ultima: null, concluido: false }; o.cavaroda += x.cavaroda || 0; o.mulching += x.mulching || 0; if (!o.ultima || x.data > o.ultima) o.ultima = x.data; m.set(x.area_id, o); }
+      for (const k of (DB.conc || []).filter((y) => !y.removido)) { const o = m.get(k.area_id) || { area_id: k.area_id, cavaroda: 0, mulching: 0, ultima: null }; o.concluido = true; m.set(k.area_id, o); } return [...m.values()]; },
+    painel_medicoes_area: () => (['activista', 'oficial_me'].includes(papel) ? null : { eventos: [], por_aprovar: (DB.areas || []).filter((x) => x.poligono_proposto).map((x) => ({ area_id: x.id, pr: x.pr, area_n: x.area_n, produtor: x.produtor, comunidade: x.comunidade, m2: Math.round(x.area_m2_proposta || 0), em: x.proposta_em, quem: 'Activista' })) }),
+    painel_actividades: (a) => (['activista', 'oficial_me'].includes(papel) ? null : (DB.act || []).filter((x) => !x.removido && (!a?.p_de || x.data >= a.p_de) && (!a?.p_ate || x.data <= a.p_ate)).map((x) => { const ar = area(x.area_id) || {}; return { ...x, produtor: ar.produtor, comunidade: ar.comunidade, zona: ar.zona, excedente: 0, manutencao: false }; }).reverse()),
     // v251: inventário de plantas mórbidas
     gravar_inventario_morbidas: (a) => { DB.morb ||= []; if (DB.morb.some((x) => x.id === a.p_id)) return { id: a.p_id, repetido: true }; const ar = area(a.p_area);
       DB.morb.push({ id: a.p_id, area_id: a.p_area, activista_id: ar.activista_id || null, data: String(a.p_feito_em || new Date().toISOString()).slice(0, 10), feito_em: a.p_feito_em, amostra: a.p_amostra, morbidas: a.p_morbidas,
