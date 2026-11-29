@@ -23,7 +23,7 @@ with sync_playwright() as p:
     ficha(pg, a1); t = pg.inner_text("#folha-c")
     passo("2 ficha sem «Cheguei — marcar entrada»", pg.locator("button[onclick^=marcarEntrada]").count() == 0, t[:120].replace("\n", " | "))
     bt = pg.locator("#b-act")
-    passo("3 botão «Cava-roda e mulching» sem «(sem rega)»", bt.count() == 1 and "(" not in bt.inner_text(), bt.inner_text() if bt.count() else "")
+    passo("3 botão da manutenção sem «(sem rega)» (v288: «Manutenção (cava-roda e mulching)»)", bt.count() == 1 and "sem rega" not in bt.inner_text() and "no watering" not in bt.inner_text(), bt.inner_text() if bt.count() else "")
     pg.screenshot(path=f"/home/claude/rega-test/v277_a_{LG}.png")
     bt.click(); pg.wait_for_timeout(800)
     passo("4 o activista não escolhe «porque não há rega»", pg.locator("#ac-mot").count() == 0, pg.inner_text("#folha-c")[:120].replace("\n", " | "))

@@ -242,6 +242,10 @@ const semTelefone = (id) => !!(id && (S.activistas || []).find((t) => t.id === i
 // com motivo obrigatório (registos_rega.motivo_tecnico); escolhe-o antes da entrada (S.motTec) e fica na entrada em curso.
 const tecPelaEquipa = (a) => !!a && (S.motTec?.id === a.id || (() => { const e = LS.get('emCurso'); return !!(e && e.area_id === a.id && e.motivo_tecnico); })());
 const podeTecEquipa = (a) => !!(a && a.activista_id && !souActivista() && !S.perfil?.so_teste && ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel) && meuCampo(a));
+// v288 (29/11/2026, Valdo: uma só manutenção para todos os campos): num campo sem activista, o técnico, o supervisor ou o gestor
+// regista a cava-roda e o mulching sem equipa (campo da sua lista, ou da manutenção de Quiwia e Farol a que tem acesso)
+const podeSemEquipa = (a) => !!(a && !a.activista_id && !souActivista() && !S.perfil?.so_teste && ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel)
+  && (meuCampo(a) || (temManut() && MANUT_COM_ACT.includes(a.comunidade))));
 const porEquipa = (a) => podeTecEquipa(a) && (semTelefone(a.activista_id) || tecPelaEquipa(a));
 // o que cada função pode fazer na app
 const FUNCOES = {
@@ -272,7 +276,6 @@ function crCache() {
   return S._crC;
 }
 function situacaoCr(a) {
-  if (!a.activista_id) return { cod: 'sem', txt: 'Sem activista' };
   const C = crCache(), t0 = C.tot[a.id] || { c: 0, m: 0 };
   const t = C.fila.filter((y) => y.area_id === a.id).reduce((r, y) => ({ c: r.c + (y.cavaroda || 0), m: r.m + (y.mulching || 0) }), { c: t0.c || 0, m: t0.m || 0 });
   const n = plantasN(a), cl = C.cl[a.id];
@@ -280,7 +283,7 @@ function situacaoCr(a) {
   if (conc) return { cod: 'crfeito', txt: 'Cava-roda e mulching concluídos' };
   const x = C.cur;
   if (t.c || t.m || (x && x.area_id === a.id)) return { cod: 'crcurso', txt: n ? `Cava-roda ${num(Math.min(t.c, n))} de ${num(n)} · mulching ${num(Math.min(t.m, n))}` : `Cava-roda ${num(t.c)} · mulching ${num(t.m)}` };
-  return { cod: 'crpor', txt: 'Cava-roda e mulching por fazer' };
+  return { cod: 'crpor', txt: a.activista_id ? 'Cava-roda e mulching por fazer' : 'Cava-roda e mulching por fazer · sem activista' };   // v288: todos os campos
 }
 // v279: ficha sem rega: cava-roda e mulching do campo no lugar da última rega
 function linhaCrFicha(a) {
@@ -1429,7 +1432,9 @@ function textoRonda() {
 const COR_COQ = { viva: '#2e7d32', seca: '#ef8f00', morta: '#c62828', retirado: '#c62828' }, TXT_COQ = { viva: 'Vivo', seca: 'Seco', morta: 'Morto', retirado: 'Retirado' };
 const EST_COQ = ['viva', 'seca', 'morta', 'retirado'], RAIO_COQ = 2.5, MAX_FOTOS_COQ = 3;
 // v103 (23/10/2026, Valdo): no ACE só marcam ele e o Dalmar (gestores); v111: e quem tiver perfis.marca_coqueiros (Bafana)
-const temCoq = () => ['gestor', 'director'].includes(S.perfil?.papel) || !!S.perfil?.marca_coqueiros, escreveCoq = () => S.perfil?.papel === 'gestor' || !!S.perfil?.marca_coqueiros;
+// v288 (29/11/2026, Valdo: «Isto deve sair também»): os coqueiros fora de campo saem da app (o que estiver por enviar continua a ser enviado)
+const COQ_APP = false;
+const temCoq = () => COQ_APP && (['gestor', 'director'].includes(S.perfil?.papel) || !!S.perfil?.marca_coqueiros), escreveCoq = () => S.perfil?.papel === 'gestor' || !!S.perfil?.marca_coqueiros;
 const mexeCoq = (c) => escreveCoq() && (S.perfil?.papel === 'gestor' || c.meu || c.porEnviar);
 let camadaCoq = null;
 const filaCoq = () => LS.get('filaCoq', []);
@@ -3007,7 +3012,7 @@ async function carregarManut() {
   if (modoManut()) { desenharMapa(); if ($('#e-lista')?.classList.contains('on')) desenharLista(); }
 }
 function mostrarModo() {
-  const tem = temManut(); if (!tem && S.modo === 'manut') S.modo = 'rega';
+  const tem = temManut() && regaOn(); if (!tem && S.modo === 'manut') S.modo = 'rega';   // v288: sem rega, uma só manutenção na ficha de cada campo
   document.querySelectorAll('.modo-sw').forEach((d) => { d.style.display = tem ? '' : 'none'; d.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.m === (S.modo || 'rega')); if (b.dataset.m === 'rega') b.textContent = regaOn() ? '💧 Rega' : '🥥 Campos'; if (b.dataset.m === 'manut') b.textContent = '🌱 Manutenção Quiwia e Farol'; });   /* v287 (Valdo): diz de onde é a manutenção */ });
   const m = modoManut();
   if ($('#leg-rega')) { $('#leg-rega').style.display = m ? 'none' : ''; $('#leg-man').style.display = m ? '' : 'none'; }
@@ -3188,7 +3193,7 @@ async function enviarManut() {
 }
 // Hoje: resumo da manutenção (quem tem acesso)
 function cartaoManutHoje() {
-  if (!temManut()) return '';
+  if (!temManut() || !regaOn()) return '';   // v288
   const L0 = camposManut(), h = hojeISO(), coms = S.manut.comunidades || [];
   const hoje = L0.filter((c) => c.ultima === h).length;
   return `<div class="cartao"><h2>🌱 <span>Manutenção</span> · ${coms.map(esc).join(', ')}</h2>${avisoTesteManut()}` + coms.map((k) => {
@@ -3354,6 +3359,7 @@ function desenharLista() {
     : v === 'queimada' ? L.filter((x) => queimadaDe(x.a.id)) : v === 'plantas' ? L.filter((x) => nPlantas(x.a.id)) : v === 'morb' ? L.filter((x) => infoMorb(x.a.id))
     : v === 'semcoord' ? L.filter((x) => semCoord(x.a)) : v === 'semlimite' ? L.filter((x) => soPonto(x.a)) : v === 'nolim' ? L.filter((x) => semCoord(x.a) || soPonto(x.a))
     : v === 'teste' ? L.filter((x) => testeEm(x.a.id)) : v === 'testeq' ? L.filter((x) => testeEm(x.a.id) || testeEquipa(x.a.id))
+    : v === 'sem' ? L.filter((x) => !x.a.activista_id && !x.a._proj)   // v288: sem rega, a situação é a da manutenção
     : v ? L.filter((x) => x.s.cod === v) : L;
   let linhas = filtra(sit, todas);
   // v204: primeiro os que nunca receberam água, depois os por terminar (v154), depois os há mais tempo sem água; regados no fim
@@ -4143,7 +4149,7 @@ function abrirFicha(id, nota = '') {
      <button class="btn sec" onclick="ecraNaoRegou()">🚫 Não houve rega neste campo</button>` +
     (!emCurso.fotos?.rega && Date.now() - new Date(emCurso.entrada_em) < 3600e3 ? `<button class="btn sec" onclick="entradaEngano()">↩️ Marquei a entrada no campo errado</button>` : '');
   else if (emCurso) acc = `<div class="msg info">Tem a rega de outro campo em curso. Termine-a primeiro.</div><button class="btn sec" onclick="abrirFicha('${esc(emCurso.area_id)}')">Abrir o campo em curso</button>`;
-  else if (podeRegar && meuCampo(a) && !regaOn()) {             // v277: rega desligada: só a cava-roda e o mulching
+  else if (!regaOn() && ((podeRegar && meuCampo(a)) || podeSemEquipa(a))) {   // v288: também nos campos sem activista             // v277: rega desligada: só a cava-roda e o mulching
     S.motTec = null;
     acc = (podeAct(a) && !dentroHora() && horasExtras(actDe(a)) ? `<p class="pequeno" style="margin:4px 0 0;text-align:center">${textoHorasExtras(horasExtras(actDe(a)))}</p>` : '') + botaoAct(a);
   }
@@ -6552,12 +6558,12 @@ const linhaHorasExtras = (e) => { const h = horasExtras(e.id);
 function podeAct(a) {
   if (!a || S.perfil?.so_teste) return false;
   if (souActivista()) return !!S.perfil.activista_id && (a.activista_id === S.perfil.activista_id || !!apoioMeu(a.id));
-  return podeTecEquipa(a);
+  return podeTecEquipa(a) || podeSemEquipa(a);
 }
 function botaoAct(a) {
   if (!podeAct(a)) return '';
   if (!podeComecar(actDe(a))) return `<p class="pequeno" style="margin:6px 0;text-align:center">🌱 <span>Cava-roda e mulching: depois das 15:00 só com horas extras.</span></p>`;
-  return `<button class="btn ${regaOn() ? 'sec' : 'principal'}" id="b-act" onclick="ecraActMotivo('${esc(a.id)}')">🌱 <span>${regaOn() ? 'Cava-roda e mulching (sem rega)' : 'Cava-roda e mulching'}</span></button>`;
+  return `<button class="btn ${regaOn() ? 'sec' : 'principal'}" id="b-act" onclick="ecraActMotivo('${esc(a.id)}')">🌱 <span>${regaOn() ? 'Cava-roda e mulching (sem rega)' : 'Manutenção (cava-roda e mulching)'}</span></button>${regaOn() || a.activista_id ? '' : '<p class="pequeno" style="margin:4px 0;text-align:center">Campo sem activista: fica registado sem equipa, como feito por si.</p>'}`;
 }
 // 1. motivo (constrangimento), sempre; e, para o técnico/supervisor, porque regista pela equipa
 function ecraActMotivo(id) {
@@ -6565,7 +6571,7 @@ function ecraActMotivo(id) {
   if (LS.get('emCurso')) return abrirFicha(id, '<div class="msg erro">Tem uma rega em curso. Marque primeiro a saída da rega.</div>');
   if (actCurso()) return abrirFicha(actCurso().area_id);
   if (!podeComecar(actDe(a))) return abrirFicha(id, `<div class="msg erro">${MSG_DEPOIS}</div>`);
-  const tec = !souActivista();
+  const tec = !souActivista() && !!a.activista_id;   // v288: campo sem activista = sem equipa, não se pergunta porque regista pela equipa
   // v277: com a rega desligada não se pergunta porque não há rega (motivo «rega_desligada»); o activista passa logo à entrada
   if (!regaOn() && !tec) { S.actPend = { id, motivo: 'rega_desligada', motivo_texto: null, motivo_tecnico: null }; return actEntrada(id); }
   const sr = !regaOn();
@@ -6749,7 +6755,7 @@ async function enviarAct() {
 }
 // ficha: actividades deste campo (servidor + as que ainda estão no telefone)
 async function actividadesDoCampo(id) {
-  const loc = filaAct().filter((x) => x.area_id === id).map((x) => ({ ...x, quem: S.perfil?.nome, equipa: nomeAct(x.activista_id), local: true }));
+  const loc = filaAct().filter((x) => x.area_id === id).map((x) => ({ ...x, quem: S.perfil?.nome, equipa: x.activista_id ? nomeAct(x.activista_id) : null, local: true }));
   let serv = [];
   if (navigator.onLine) { try { const r = await sb.rpc('actividades_campo_lista', { p_area: id });
     if (!r.error && r.data && Array.isArray(r.data.lista)) { serv = r.data.lista; const o = LS.get('actTot', {}) || {}; o[id] = { c: r.data.cavaroda || 0, m: r.data.mulching || 0 }; LS.set('actTot', o); } } catch {} }
@@ -6760,7 +6766,7 @@ async function actividadesDoCampo(id) {
   const foto = (c, t) => c[`foto_${t}`] ? `<button class="chip" onclick="verFoto('rega-fotos', '${esc(c['foto_' + t])}', '${esc(FOTOS_ACT[t])}')">📷 <span>${{ entrada: 'Início', durante: 'Durante', saida: 'Fim' }[t]}</span></button>` : '';
   el.innerHTML = `<div class="cartao" style="margin-top:10px"><h3 style="font-size:14px;margin:0 0 4px">🌱 <span>Cava-roda e mulching deste campo</span></h3>${res}` + l.map((c) => `<div style="padding:4px 0;border-bottom:1px solid var(--linha,#e5e5e5)">
     <div><b>${fmtData(c.data)}</b> · ${fmtHora(c.entrada_em)}–${fmtHora(c.saida_em)} · <span>cava-roda</span> ${num(c.cavaroda)} · <span>mulching</span> ${num(c.mulching)}${c.pessoas ? ` · ${num(c.pessoas)} <span>pessoas</span>` : ''}</div>
-    <div class="pequeno"><span>${esc(nomeMotivoAct(c.motivo))}</span>${c.motivo_texto ? ` · <span class="sem-trad">${esc(c.motivo_texto)}</span>` : ''} · <span class="sem-trad">${esc(c.equipa || '')}</span>${c.motivo_tecnico ? ` · 🤝 <span>registado por</span> <span class="sem-trad">${esc(c.quem || '')}</span>` : ''}${c.local ? ' · <span>no telefone (por enviar)</span>' : ''}${c.excedente ? ` · <span>a mais no total da manutenção:</span> ${num(c.excedente)}` : ''}</div>
+    <div class="pequeno"><span>${esc(nomeMotivoAct(c.motivo))}</span>${c.motivo_texto ? ` · <span class="sem-trad">${esc(c.motivo_texto)}</span>` : ''} · ${c.equipa ? `<span class="sem-trad">${esc(c.equipa)}</span>` : `<span>sem equipa</span> · <span>registado por</span> <span class="sem-trad">${esc(c.quem || '')}</span>`}${c.equipa && c.motivo_tecnico ? ` · 🤝 <span>registado por</span> <span class="sem-trad">${esc(c.quem || '')}</span>` : ''}${c.local ? ' · <span>no telefone (por enviar)</span>' : ''}${c.excedente ? ` · <span>a mais no total da manutenção:</span> ${num(c.excedente)}` : ''}</div>
     ${c.observacao ? `<div class="pequeno sem-trad">${esc(c.observacao)}</div>` : ''}${c.local ? '' : `<div class="chips" style="margin-top:4px">${foto(c, 'entrada')}${foto(c, 'durante')}${foto(c, 'saida')}</div>`}</div>`).join('') + '</div>';
   blocoConclusao(id, '#f-conc');
 }

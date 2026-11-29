@@ -378,8 +378,8 @@
     cancelar_horas_extras: (a) => { DB.he = (DB.he || []).filter((h) => h.id !== a.p_id); return { ok: true }; },
     // cava-roda e mulching quando não há rega (ramo cc-manutencao): guardados na base de exemplo
     gravar_actividade: (a) => { const x = a.p || {}; DB.act ||= []; if (DB.act.some((y) => y.id === x.id)) return { id: x.id, ja: true };
-      DB.act.push({ ...x, data: dia(0), equipa: nomeAct(x.activista_id), quem: NOMES[papel] || 'Eu', removido: false });
-      if (papel !== 'activista' && !DB.jornadas.some((j) => j.activista_id === x.activista_id && j.data === dia(0))) DB.jornadas.push({ id: uid(), activista_id: x.activista_id, data: dia(0), pessoas: x.pessoas || 1, inicio_em: x.entrada_em });
+      DB.act.push({ ...x, data: dia(0), equipa: x.activista_id ? nomeAct(x.activista_id) : null, quem: NOMES[papel] || 'Eu', removido: false });
+      if (papel !== 'activista' && x.activista_id && !DB.jornadas.some((j) => j.activista_id === x.activista_id && j.data === dia(0))) DB.jornadas.push({ id: uid(), activista_id: x.activista_id, data: dia(0), pessoas: x.pessoas || 1, inicio_em: x.entrada_em });
       return { id: x.id, manutencao: false, excedente: { cavaroda: 0, mulching: 0 } }; },
     actividades_campo_lista: (a) => { const l = (DB.act || []).filter((x) => x.area_id === a.p_area && !x.removido);
       return { lista: l.map((x) => ({ ...x, excedente: 0 })).reverse(), cavaroda: l.reduce((n, x) => n + (x.cavaroda || 0), 0), mulching: l.reduce((n, x) => n + (x.mulching || 0), 0) }; },
