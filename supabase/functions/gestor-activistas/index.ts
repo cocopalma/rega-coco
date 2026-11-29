@@ -49,7 +49,9 @@ Deno.serve(async (req) => {
     const email = new Map((lista?.users || []).map((u) => [u.id, String(u.email || "")]));
     const porAct = new Map((perfis || []).filter((p) => p.activista_id).map((p) => [p.activista_id, p]));
     // o gestor sem gestão de acessos (Dalmar) também aparece, para o gestor principal lhe poder dar uma senha nova (20/10/2026, Valdo)
-    const outros = (perfis || []).filter((p) => PAPEIS_OUTROS.includes(p.papel) || (p.papel === "gestor" && p.gere_acessos === false && p.id !== quem.user.id))
+    // o próprio gestor principal também aparece, para se dar uma senha provisória noutro aparelho onde ainda tem a sessão aberta (29/11/2026, Valdo)
+    const outros = (perfis || []).filter((p) => PAPEIS_OUTROS.includes(p.papel) || (p.papel === "gestor" && p.gere_acessos === false && p.id !== quem.user.id)
+        || (p.id === quem.user.id && perfil?.gere_acessos !== false))
       .map((p) => ({ id: p.id, nome: p.nome, papel: p.papel, utilizador: nomeUtilizador(email.get(p.id) || "") }));
     return resp(200, {
       activistas: (acts || []).map((a) => {
@@ -92,7 +94,8 @@ Deno.serve(async (req) => {
     if (senha.length < 8) return resp(400, { erro: "A senha tem de ter pelo menos 8 caracteres" });
     const { data: p } = await admin.from("perfis").select("id,papel,gere_acessos").eq("id", id).maybeSingle();
     const gestorSemAcessos = p?.papel === "gestor" && p?.gere_acessos === false && p?.id !== quem.user.id;
-    if (!p || !(PAPEIS_OUTROS.includes(p.papel) || gestorSemAcessos)) return resp(404, { erro: "Utilizador não encontrado" });
+    const proprio = p?.id === quem.user.id;   // o gestor principal a dar-se uma senha provisória (só chega aqui com gere_acessos)
+    if (!p || !(PAPEIS_OUTROS.includes(p.papel) || gestorSemAcessos || proprio)) return resp(404, { erro: "Utilizador não encontrado" });
     const { error } = await admin.auth.admin.updateUserById(p.id, { password: senha });
     if (error) return resp(400, { erro: error.message });
     await admin.from("perfis").update({ trocar_senha: true }).eq("id", p.id);

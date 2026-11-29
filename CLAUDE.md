@@ -1121,3 +1121,16 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 - Teste: `testes/teste_v281.py` (NULO=1; LING=en / sw).
 - Universo das percentagens (v283, 29/11/2026, Valdo: «sim» a contar todos os campos de 2025 e 2026): `painel_agro_progresso` conta todos os campos da base (activos e desligados), menos os que não existem (`areas.nao_existe`); textos «(hoje · todos os campos de 2025 e 2026)». A 29/11: 1 900 campos, 186 002 vivas (as dos campos desligados vêm do ficheiro do Dalmar de 09/10), cava-roda 16 486 (8,9 %), mulching 15 983, 52 concluídos (inclui os «Feito» da manutenção de Quiwia e Farol fora da rega), 706 com limite (37 %). Migração `v283_agro_progresso_toda_base`.
 - Ícone no iPhone: um atalho já posto no ecrã principal nunca muda o ícone nem o nome (fica «Rega Coco» com a gota); é preciso apagá-lo e voltar a adicioná-lo pelo Safari. No Android o Chrome actualiza sozinho (pode levar dias). Desde a v284 o ícone vai com `?v=` (páginas, `manifest.webmanifest` e `BASE` do `sw.js`), como os outros ficheiros: o Safari e o Chrome do computador mostram o ícone novo ao recarregar a página. Ao mudar o ícone, subir esse `?v=` (é o número da VERSAO nas páginas e no sw; no manifest escrito à mão).
+
+## Revisão da app sem rega (v285, 29/11/2026, Valdo: «Continuo a ver coisas sobre rega… revisão na app, para veres se tudo da rega já saiu»)
+- Revisão automática na simulação (todas as funções: Hoje, Campos, filtros, ⋯, fichas, mapa, ferramentas, Gestão, Definições) à procura de rega, regar, ronda, água, tuk-tuk, itinerário, meta, chuva, poço. Com a rega desligada (`regaOn()` false) saiu ou mudou:
+  - funções em Gestão › Acessos sem rega (`descFuncao`, `FUNCOES_SEM_REGA`: técnico e director);
+  - campos fora: «Retirado do projecto», «Fora da lista activa», «Só os campos activos» (`PROJ_TXT` passa a depender de `regaOn()`; `rotulosProj` muda o filtro «Campos do projecto» e «🗂 Campos fora da lista activa» nas Ferramentas);
+  - «➕ Voltar a pôr um campo no projecto» (botão, título e textos);
+  - ficha: «Ver todos os dados (técnico, supervisor, plantas, área…)» sem última rega, regas recebidas, água, registo do WhatsApp e «Na rega desde»; «Regas deste campo» não se carrega (ficam só os acompanhamentos);
+  - Hoje: botão «Hoje» em vez de «Rega hoje»; texto do «Fechar o dia» sem monitoria nem regas ⚠️;
+  - apoio entre equipas: «N campos» em vez de «x / N campos regados»;
+  - monitoria: não pede a escolha do dia ao abrir; secção escondida em Gestão › Configurações («Rega (desligada), coberturas e quem viu o painel»; o subtítulo dos cartões da Gestão aceita uma função);
+  - mapa: sem os poços (nem na legenda); interruptor «🥥 Campos / 🌱 Manutenção» em vez de «💧 Rega».
+- Fica de propósito: Percursos (o desenho numera as regas antigas), o interruptor «💧 Rega» em Configurações e o painel «Rega (histórico)».
+- Conta principal na lista de acessos (29/11/2026, Valdo: «Pode ser a conta principal… se estiver na lista de utilizadores, através do telefone consigo ter uma senha provisória»): função `gestor-activistas` versão 12: o gestor principal vê-se a si próprio em Gestão › Acessos › Outros acessos e pode dar-se «Nova senha» (provisória, `trocar_senha = true`), a partir de um aparelho onde ainda tem a sessão aberta.

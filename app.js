@@ -252,6 +252,11 @@ const FUNCOES = {
   cliente: { nome: 'Só painel (cliente / administração)', desc: 'vê o painel geral, o mapa e as fichas dos campos com as fotografias; não regista nada.' },
   oficial_me: { nome: 'Oficial de M&E (recontagens)', desc: 'vê só os campos que o M&E lhe encaminha para recontagem e regista as plantas vivas e mortas, com a fotografia no campo (com o produtor e o oficial) e a da declaração. Sem recontagens, a app fica vazia.' },
 };
+// v285 (29/11/2026, Valdo: «tudo da rega já saiu?»): com a rega desligada, as descrições das funções não falam de rega
+const FUNCOES_SEM_REGA = {
+  tecnico: 'vê os campos das equipas dos seus activistas (e das que cobre) e o painel geral; grava coordenadas, atribui campos, mede áreas e regista o trabalho no campo pela equipa.',
+  director: 'vê todos os campos, o trabalho do dia e o painel; não regista nada.' };
+const descFuncao = (k) => (!regaOn() && FUNCOES_SEM_REGA[k]) || FUNCOES[k].desc;
 const PODE_REGAR = ['activista', 'tecnico', 'supervisor', 'gestor'];
 // v277 (29/11/2026, Valdo: «Sim» à fase 1 da Agrotecnia): a rega acaba a 30/11/2026. Interruptor «Rega» (config rega_activa; só o gestor
 // principal o muda, em Gestão › Configurações). Desligado: sai tudo o que é de regar (entrada de rega, planos, itinerário, meta, sugestão
@@ -284,7 +289,7 @@ async function carregarCr() {
   if (!regaOn()) { if ($('#e-lista')?.classList.contains('on')) desenharLista(); desenharMapa(); }
 }
 function situacao(a) {
-  if (a._proj) return a._proj === 'ret' ? { cod: 'ret', txt: a.nao_existe ? 'Retirado da rega · não existe' : 'Retirado da rega' } : { cod: 'fora', txt: 'Fora do plano de rega' };   // v268
+  if (a._proj) return a._proj === 'ret' ? { cod: 'ret', txt: regaOn() ? (a.nao_existe ? 'Retirado da rega · não existe' : 'Retirado da rega') : (a.nao_existe ? 'Retirado do projecto · não existe' : 'Retirado do projecto') } : { cod: 'fora', txt: regaOn() ? 'Fora do plano de rega' : 'Fora da lista activa' };   // v268
   if (!regaOn()) return situacaoCr(a);
   const u = ultimaRega(a);
   if (!a.activista_id) return { cod: 'sem', txt: 'Sem activista', u };
@@ -1267,7 +1272,7 @@ function desenharMapa(enquadrar = false) {
   }
   if (pvm !== 'rega' && !S.planoIds) desenharProj(pvm, fa, pts);
   // poços de água (18/10/2026, Valdo): em princípio estão em campos de produtores que regam sozinhos (fora do plano)
-  for (const q of S.planoIds ? [] : S.pocos || []) {
+  for (const q of S.planoIds || !regaOn() ? [] : S.pocos || []) {   // v285: os poços eram da rega
     L.marker([q.lat, q.lon], { icon: L.divIcon({ className: 'ic-poco', html: '💧', iconSize: [20, 20], iconAnchor: [10, 10] }) })
       .bindPopup(`<b>Poço ${esc(q.codigo)}</b><br>${esc(q.comunidade || '')}${q.fonte ? ' · ' + esc(q.fonte) : ''}${q.observacao ? '<br>' + esc(q.observacao) : ''}`)
       .on('click', () => { if (pontoRegua([q.lat, q.lon], q.codigo)) setTimeout(() => mapa.closePopup(), 0); }).addTo(camada);
@@ -1294,7 +1299,7 @@ function desenharMapa(enquadrar = false) {
   { const l = $('#leg-coq'); if (l) l.style.display = temCoq() && LS.get('escondeCoq', false) ? '' : 'none'; }
   const ri = $('#ronda-info');
   if (souActivista() && S.perfil.activista_id && regaOn()) { ri.style.display = ''; ri.innerHTML = textoRonda(); }
-  else if (pvm !== 'rega') { ri.style.display = ''; ri.innerHTML = `🗂 <span>${PROJ_TXT[pvm]}</span> (${num(projLista(pvm).length)}) · <button class="chip" onclick="setProj('rega')">Só os campos na rega</button>`; }
+  else if (pvm !== 'rega') { ri.style.display = ''; ri.innerHTML = `🗂 <span>${PROJ_TXT[pvm]}</span> (${num(projLista(pvm).length)}) · <button class="chip" onclick="setProj('rega')">${PROJ_TXT.rega}</button>`; }
   else if (S.soMorb) { ri.style.display = ''; ri.innerHTML = `🩺 <span>Só os campos com inventário de plantas mórbidas</span> (${num(visiveis().filter((a) => infoMorb(a.id)).length)}) · <button class="chip" onclick="alternarMorb(false)">Mostrar todos</button>`; }
   // O filtro do activista escolhido na lista também vale no mapa. Mostra-o (v112, 26/10/2026: o Manuel e o Nuro não viam
   // o polígono de um campo de Olumbe; com um activista escolhido na lista, os campos dos outros não aparecem no mapa).
@@ -1315,7 +1320,9 @@ function alternarMorb(v = !S.soMorb) {
 // só os dá a quem tem perfis.ve_campos_projecto (Valdo, Dalmar, Paulo e Luciano; o gestor principal muda-o por SQL). Ficam no telefone (IndexedDB «camposProj») e actualizam-se no máximo de 30 em 30 min.
 const verProj = () => !!S.perfil?.ve_campos_projecto && !window.DEMO;
 S.projVer = 'rega';
-const PROJ_TXT = { rega: 'Só os campos na rega', ret: 'Retirados da rega', fora: 'Fora do plano de rega', proj: 'Todos os campos do projecto' };
+const PROJ_TXT_REGA = { rega: 'Só os campos na rega', ret: 'Retirados da rega', fora: 'Fora do plano de rega', proj: 'Todos os campos do projecto' };
+const PROJ_TXT_SEM = { rega: 'Só os campos activos', ret: 'Retirados do projecto', fora: 'Fora da lista activa', proj: 'Todos os campos do projecto' };   // v285: rega desligada
+const PROJ_TXT = new Proxy({}, { get: (_, k) => (regaOn() ? PROJ_TXT_REGA : PROJ_TXT_SEM)[k] });
 const projCampo = (id) => (verProj() && (S.proj || []).find((x) => x.id === id)) || null;
 const campoQualquer = (id) => S.areas.find((x) => x.id === id) || projCampo(id);
 function projLista(v = S.projVer) {
@@ -1344,7 +1351,7 @@ function ecraProjVer() {
   if (!verProj()) return;
   const n = { rega: S.areas.length, ret: projLista('ret').length, fora: projLista('fora').length, proj: S.areas.length + projLista('proj').length };
   const em = +LS.get('projEm', 0) || 0;
-  folha(`<h2>🗂 Campos do projecto</h2><p class="pequeno">Os campos fora da rega são só para ver: não se regista nada neles.</p>
+  folha(`<h2>🗂 Campos do projecto</h2><p class="pequeno">${regaOn() ? 'Os campos fora da rega são só para ver: não se regista nada neles.' : 'Os campos fora da lista activa são só para ver: não se regista nada neles.'}</p>
     ${['rega', 'ret', 'fora', 'proj'].map((k) => `<button class="btn ${S.projVer === k ? '' : 'sec'}" id="pj-${k}" onclick="fecharFolha();setProj('${k}')"><span>${PROJ_TXT[k]}</span> (${num(n[k])})</button>`).join('')}
     <p class="pequeno">${em ? `<span>Actualizado a</span> ${fmtData(new Date(em).toISOString().slice(0, 10))} ${fmtHora(new Date(em).toISOString())}` : '<span>Ainda não carregado.</span>'}</p>
     <button class="btn sec" onclick="fecharFolha();carregarProj(true).then(()=>{ecraProjVer();})">🔄 Actualizar a lista</button>
@@ -1352,7 +1359,7 @@ function ecraProjVer() {
 }
 function avisoProj(pv) {
   const n = pv === 'proj' ? S.areas.length + projLista('proj').length : projLista(pv).length;
-  return `<div class="msg info" id="proj-msg">🗂 <b>${PROJ_TXT[pv]}</b> · ${num(n)} <span>campos</span> · <span>só para ver</span><br><button class="chip" onclick="setProj('rega')">Só os campos na rega</button></div>`;
+  return `<div class="msg info" id="proj-msg">🗂 <b>${PROJ_TXT[pv]}</b> · ${num(n)} <span>campos</span> · <span>só para ver</span><br><button class="chip" onclick="setProj('rega')">${PROJ_TXT.rega}</button></div>`;
 }
 function tagProj(a) {
   if (a._proj === 'ret') return `<span class="tag t-outra">🗑 <span>Retirado a</span> ${a.retirado_em ? fmtData(String(a.retirado_em).slice(0, 10)) : '—'}${a.retirado_por ? ` · <span class="sem-trad">${esc(a.retirado_por)}</span>` : ''}</span>${a.nao_existe ? '<span class="tag t-outra">❓ <span>Não existe</span></span>' : ''}`;
@@ -1392,7 +1399,7 @@ function fichaCampoProj(id) {
       ${a.data_plantio ? lin('Plantio', fmtData(a.data_plantio)) : ''}
     </div>
     ${c ? `<div class="fi-par"><button class="btn sec" onclick="verNoMapaCampo('${esc(a.id)}')">📍 Ver no mapa</button><button class="btn sec" onclick="navegarPonto(${c[0]},${c[1]},'${esc(String(a.produtor || '').replace(/'/g, ' '))}','${esc(a.id)}')">🧭 Navegar até ao campo</button></div>` : '<p class="pequeno">Sem coordenada nem limite.</p>'}
-    <p class="pequeno">Para o pôr de volta na rega: Campos › ⋯ › «➕ Voltar a pôr um campo na rega».</p>
+    <p class="pequeno">${regaOn() ? 'Para o pôr de volta na rega: Campos › ⋯ › «➕ Voltar a pôr um campo na rega».' : 'Para o pôr de volta: Campos › ⋯ › «➕ Voltar a pôr um campo no projecto».'}</p>
     <div id="f-regas"></div>
     <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
   if (navigator.onLine) regasDoCampo(id).catch(() => {});
@@ -2992,7 +2999,7 @@ async function carregarManut() {
 }
 function mostrarModo() {
   const tem = temManut(); if (!tem && S.modo === 'manut') S.modo = 'rega';
-  document.querySelectorAll('.modo-sw').forEach((d) => { d.style.display = tem ? '' : 'none'; d.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === (S.modo || 'rega'))); });
+  document.querySelectorAll('.modo-sw').forEach((d) => { d.style.display = tem ? '' : 'none'; d.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.m === (S.modo || 'rega')); if (b.dataset.m === 'rega') b.textContent = regaOn() ? '💧 Rega' : '🥥 Campos'; }); });
   const m = modoManut();
   if ($('#leg-rega')) { $('#leg-rega').style.display = m ? 'none' : ''; $('#leg-man').style.display = m ? '' : 'none'; }
   const fl = $('#e-lista .filtros'); if (fl) fl.style.display = m ? 'none' : '';
@@ -3247,7 +3254,7 @@ function limparFiltros() {
 const podeVoltarRega = () => ['supervisor', 'gestor', 'tecnico'].includes(S.perfil?.papel);
 function ecraAccoesLista() {
   folha(`<h2>Campos · mais acções</h2>
-    ${podeVoltarRega() ? `<button class="btn sec" onclick="ecraVoltarRega()">➕ Voltar a pôr um campo na rega</button>` : ''}
+    ${podeVoltarRega() ? `<button class="btn sec" onclick="ecraVoltarRega()">${regaOn() ? '➕ Voltar a pôr um campo na rega' : '➕ Voltar a pôr um campo no projecto'}</button>` : ''}
     ${podeRetirarVarios() ? `<button class="btn sec" onclick="fecharFolha();retirarVarios(true)">🗑 ${regaOn() ? 'Retirar vários campos da rega' : 'Retirar vários campos do projecto'}</button>` : ''}`);
 }
 const RAPIDOS = ['por', 'nunca', 'terminar', 'nolim', 'crpor', 'crcurso', 'crfeito'];
@@ -3315,7 +3322,13 @@ function resumoLista(linhas) {
   }).join('') + (G.length ? '' : '<p class="pequeno">Sem campos com estes filtros.</p>');
   return { html, linhas: null };
 }
+// v285: nomes das listas de campos sem a palavra «rega» quando a rega está desligada
+function rotulosProj() {
+  const f = $('#f-proj'); if (f) [...f.options].forEach((o) => { o.textContent = (o.value === 'rega' ? '' : '🗂 ') + PROJ_TXT[o.value]; });
+  const b = $('#b-proj'); if (b) b.textContent = regaOn() ? '🗂 Campos fora da rega' : '🗂 Campos fora da lista activa';
+}
 function desenharLista() {
+  rotulosProj();
   if (modoManut()) return desenharListaManut();
   { const on = regaOn(), fs = $('#f-sit');   // v279: as situações da rega só com a rega ligada; sem rega, as da cava-roda
     if (fs) { fs.querySelectorAll('.op-rega').forEach((o) => { o.hidden = !on; }); fs.querySelectorAll('.op-cr').forEach((o) => { o.hidden = on; });
@@ -3700,7 +3713,7 @@ function gravarMedicao() {
 // Não vêm para o telefone: só se procuram quando o supervisor, o gestor ou o técnico (v136) abre este ecrã (precisa de rede).
 const eNovo = (a) => a.reactivada_em && Date.now() - new Date(a.reactivada_em) < 14 * 864e5;
 function ecraVoltarRega() {
-  folha(`<h2>Voltar a pôr um campo na rega</h2>
+  folha(`<h2>${regaOn() ? 'Voltar a pôr um campo na rega' : 'Voltar a pôr um campo no projecto'}</h2>
     <p class="pequeno">Procure pelo nome do produtor ou pelo PR (pelo menos 3 letras). Aparecem os campos fora do plano de rega e também os que já estão na rega. Os campos fora do plano precisam de rede.</p>
     <input id="vr-txt" type="search" placeholder="Nome do produtor ou PR" autocomplete="off">
     <div id="vr-res" style="margin-top:8px"></div>
@@ -3835,7 +3848,7 @@ function ecraRetirar(id) {
     <label>Justificação (obrigatória)<textarea id="rt-obs" rows="2" placeholder="Ex.: o caminho ficou cortado; as mudas secaram todas"></textarea></label>
     <p class="pequeno">Diga o que viu no campo, para o supervisor e o gestor perceberem porque o campo saiu da rega.</p>
     <p class="pequeno" id="rt-nx" style="display:none">«O campo não existe»: o campo não volta à rega sem o gestor, e o pagamento de incentivo é avisado para confirmar se o campo existe na base de incentivo.</p>
-    <p class="pequeno">Para voltar a pôr o campo na rega: Campos › «➕ Voltar a pôr um campo na rega».</p>
+    <p class="pequeno">${regaOn() ? 'Para voltar a pôr o campo na rega: Campos › «➕ Voltar a pôr um campo na rega».' : 'Para o voltar a pôr: Campos › ⋯ › «➕ Voltar a pôr um campo no projecto».'}</p>
     <div id="rt-msg"></div>
     <button class="btn aviso" id="rt-ok">🗑 ${um ? (regaOn() ? 'Retirar da rega' : 'Retirar do projecto') : `Retirar os ${L.length} campos da rega`}</button><button class="btn sec" onclick="${um ? `abrirFicha('${esc(a.id)}')` : 'fecharFolha()'}">Cancelar</button>`);
   document.querySelectorAll('#rt-mot .chip').forEach((b) => (b.onclick = () => { mot = b.dataset.k; document.querySelectorAll('#rt-mot .chip').forEach((c) => c.classList.toggle('on', c === b)); $('#rt-nx').style.display = mot === 'nao_existe' ? '' : 'none'; }));
@@ -4153,16 +4166,15 @@ function abrirFicha(id, nota = '') {
     <div class="lin"><span>Plantas vivas</span><b>${a.vivas != null ? num(a.vivas) : '—'}${a.instaladas != null ? ` <span>de</span> ${num(a.instaladas)}` : ''}</b></div>
     ${regaOn() ? `<div class="lin"><span>Última rega</span><b>${fmtData(ultimaAgua(a) || s.u)}</b></div>` : linhaCrFicha(a)}
     ${d != null ? `<div class="lin"><span>Distância${temPoligono(a) ? ' (à borda)' : ''}</span><b>${d === 0 ? 'dentro do campo' : (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') + (a.latitude != null ? ' · ' + rumo(S.pos, [a.latitude, a.longitude]) : '')}</b></div>` : ''}
-    <details class="fi-mais" ${window.__TAR_ABERTAS ? 'open' : ''}><summary><span>Ver todos os dados (técnico, supervisor, área, regas…)</span></summary>
-    ${regaOn() ? '' : `<div class="lin"><span>Última rega</span><b>${fmtData(ultimaAgua(a))}</b></div>`}
+    <details class="fi-mais" ${window.__TAR_ABERTAS ? 'open' : ''}><summary><span>${regaOn() ? 'Ver todos os dados (técnico, supervisor, área, regas…)' : 'Ver todos os dados (técnico, supervisor, plantas, área…)'}</span></summary>
     <div class="lin"><span>PR · área</span><b>${esc(a.pr)} · ${a.area_n ?? '—'}</b></div>
     <div class="lin"><span>Comunidade</span><b>${esc(a.comunidade)}</b></div>
     ${zonasDe(a.comunidade).length ? `<div class="lin"><span>Zona</span><b>${a.zona ? esc(a.zona) : '<span class="pequeno">por definir</span>'}</b></div>` : ''}
     ${a.activista_id ? `<div class="lin"><span>Técnico</span><b class="sem-trad">${esc(tecDe(a) || '—')}</b></div><div class="lin"><span>Supervisor</span><b class="sem-trad">${esc(supDe(a) || '—')}</b></div>` : ''}
     ${a.instaladas != null ? `<div class="lin"><span>Plantas instaladas</span><b>${num(a.instaladas)}</b></div>` : ''}<div class="lin"><span>Plantas vivas</span><b>${a.vivas != null ? num(a.vivas) : '—'}</b></div>${a.instaladas != null && a.vivas != null && a.instaladas >= a.vivas ? `<div class="lin"><span>Plantas mortas</span><b>${num(a.instaladas - a.vivas)}</b></div>` : ''}
-    ${a.wa_ultima ? `<div class="lin"><span>Registo do WhatsApp</span><b>${a.wa_por_pr ? '<span>só por produtor (não diz o campo)</span>' : `${fmtData(a.wa_ultima)} · ${a.wa_n || 1} ${a.wa_n > 1 ? '<span>regas</span>' : '<span>rega</span>'}`}</b></div>` : ''}
-    ${linhasRegasCampo(a)}
-    ${eNovo(a) ? `<div class="lin"><span>Na rega desde</span><b>${fmtData(a.reactivada_em.slice(0, 10))} <span class="tag t-novo">Novo na rega</span></b></div>` : ''}
+    ${a.wa_ultima && regaOn() ? `<div class="lin"><span>Registo do WhatsApp</span><b>${a.wa_por_pr ? '<span>só por produtor (não diz o campo)</span>' : `${fmtData(a.wa_ultima)} · ${a.wa_n || 1} ${a.wa_n > 1 ? '<span>regas</span>' : '<span>rega</span>'}`}</b></div>` : ''}
+    ${regaOn() ? linhasRegasCampo(a) : ''}
+    ${eNovo(a) && regaOn() ? `<div class="lin"><span>Na rega desde</span><b>${fmtData(a.reactivada_em.slice(0, 10))} <span class="tag t-novo">Novo na rega</span></b></div>` : ''}
     <div class="lin"><span>Limite do campo</span><b>${temPoligono(a) ? 'polígono' : '<span class="pequeno">só ponto (sem polígono)</span>'}</b></div>
     ${temPoligono(a) ? `<div class="lin"><span>Área</span><b>${textoArea(a.area_m2 || areaPontos(a.poligono))}${a.area_m2 ? ' <span class="pequeno">(medida no campo)</span>' : ''}</b></div>` : ''}
     </details>
@@ -4800,7 +4812,7 @@ function cartaoApoio() {                                     // técnico, superv
   const l = apoiosAct(), sg = LS.get('apoioSug', []) || [];
   let h = `<div class="cartao"><h2>🤝 Apoio entre equipas</h2>${regaOn() ? '<p class="pequeno">Uma equipa que já fechou a ronda pode ajudar outra equipa a menos de 5 km. Quem activa é o técnico ou o supervisor; a app sugere.</p>' : ''}<p class="pequeno">Uma equipa sem campos pode ajudar outra equipa da mesma comunidade, só na cava-roda e no mulching: use «Activar outro apoio».</p>`;
   if (l.length) h += '<h3 style="font-size:14px;margin:8px 0 4px">Em curso</h3>' + l.map((p) => `<div class="item" style="display:block"><div class="nome"><span class="sem-trad">${esc(p.ajuda_nome)}</span> → <span class="sem-trad">${esc(p.para_nome)}</span></div>
-      <div class="sub">${p.so_actividade ? `🌱 <span>Só cava-roda e mulching:</span> ${num(p.campos_actividade || 0)} / ${num((p.area_ids || []).length)} <span>campos com trabalho registado</span>` : `${num(p.feitas || 0)} / ${num((p.area_ids || []).length)} <span>campos regados</span>`} · <span>desde</span> ${fmtData(p.inicio)}${p.criado_por_nome ? ` · <span>activado por</span> <span class="sem-trad">${esc(p.criado_por_nome)}</span>` : ''}</div>
+      <div class="sub">${p.so_actividade ? `🌱 <span>Só cava-roda e mulching:</span> ${num(p.campos_actividade || 0)} / ${num((p.area_ids || []).length)} <span>campos com trabalho registado</span>` : (regaOn() ? `${num(p.feitas || 0)} / ${num((p.area_ids || []).length)} <span>campos regados</span>` : `${num((p.area_ids || []).length)} <span>campos</span>`)} · <span>desde</span> ${fmtData(p.inicio)}${p.criado_por_nome ? ` · <span>activado por</span> <span class="sem-trad">${esc(p.criado_por_nome)}</span>` : ''}</div>
       <button class="chip" onclick="terminarApoio('${esc(p.id)}')">Terminar o apoio</button></div>`).join('');
   if (sg.length && regaOn()) h += '<h3 style="font-size:14px;margin:10px 0 4px">💡 Sugestões da app</h3>' + sg.slice(0, 6).map(itemSugApoio).join('');   // v279: sugestões pela ronda da rega
   else if (!l.length && regaOn()) h += '<p class="pequeno">Sem sugestões: nenhuma equipa da sua lista fechou a ronda com outra equipa por perto.</p>';
@@ -6040,7 +6052,7 @@ function aplicarMembrosPendentes() { for (const x of LS.get('filaAlt', [])) if (
 // Os botões "Rega hoje" / "Recontagens das plantas" mudam logo (18/10/2026, Valdo: demorava ~3 s): mostram o que está
 // no telefone e actualizam com o servidor por trás.
 const abasHoje = (vista) => { const n = contaRecHoje();
-  return `<div class="chips" id="hoje-abas" style="margin:0 0 10px"><button class="chip${vista === 'rega' ? ' on' : ''}" data-v="rega" onclick="vistaHoje('rega')">Rega hoje</button><button class="chip${vista === 'rec' ? ' on' : ''}" data-v="rec" onclick="vistaHoje('rec')">${n ? `Recontagens das plantas (${n})` : 'Recontagens das plantas'}</button></div>`; };
+  return `<div class="chips" id="hoje-abas" style="margin:0 0 10px"><button class="chip${vista === 'rega' ? ' on' : ''}" data-v="rega" onclick="vistaHoje('rega')">${regaOn() ? 'Rega hoje' : 'Hoje'}</button><button class="chip${vista === 'rec' ? ' on' : ''}" data-v="rec" onclick="vistaHoje('rec')">${n ? `Recontagens das plantas (${n})` : 'Recontagens das plantas'}</button></div>`; };
 const vistaActual = () => (LS.get('vistaHoje', 'rega') === 'rec' ? 'rec' : 'rega');
 function vistaHoje(v) {
   LS.set('vistaHoje', v);
@@ -6204,7 +6216,7 @@ async function verFoto(balde, caminho, legenda = '') {
 // Corrigir as plantas regadas (v84, 20/10/2026, Nuro/Valdo): técnico, supervisor e gestor; o activista não ("editar é onde começa a batota").
 const PODE_CORRIGIR_PLANTAS = ['tecnico', 'supervisor', 'gestor'];
 async function regasDoCampo(id) {
-  const [r, ac] = await Promise.all([sb.rpc('regas_campo', { p_area: id }), sb.rpc('acompanhamentos_campo', { p_area: id })]); const el = $('#f-regas');
+  const [r, ac] = await Promise.all([regaOn() ? sb.rpc('regas_campo', { p_area: id }) : Promise.resolve({ data: [] }), sb.rpc('acompanhamentos_campo', { p_area: id })]); const el = $('#f-regas');
   const acs = [...acompLocais(id), ...((!ac.error && Array.isArray(ac.data)) ? ac.data : [])];
   if (el && acs.length && (r.error || !Array.isArray(r.data) || !r.data.length)) { el.innerHTML = `<div class="cartao" style="margin-top:10px">${blocoAcomp(acs, null)}</div>`; return; }
   if (r.error || !el || !Array.isArray(r.data) || !r.data.length) return;
@@ -7519,7 +7531,7 @@ async function carregarMonitoria() {
 // vê o ecrã da escolha ao abrir a app e no Hoje, sem ✕ nem Cancelar, até gravar (precisa de rede).
 function escalaObrigatoria() {
   const e = LS.get('escalaMon', null);
-  if (!e || !e.eu_monitor || e.meus || !navigator.onLine || S.trocaObrig || $('#folha').classList.contains('on')) return;
+  if (!e || !e.eu_monitor || e.meus || !navigator.onLine || S.trocaObrig || $('#folha').classList.contains('on') || !regaOn()) return;   // v285: a monitoria verifica regas
   ecraEscalaMon(true);
 }
 // v142 (29/10/2026, Valdo, a partir da sugestão do Gelson: "monitoria… organizada por escala… para nos restantes dias… recolha de dados das
@@ -7930,7 +7942,7 @@ function cartaoMeuDia() {
   h += d.fechado_em ? '' : falta.length ? `<button class="btn" disabled style="opacity:.45">🔒 Fechar o dia</button><p class="pequeno" style="text-align:center;color:#8a4b00;margin:6px 0 0"><span>Para fechar o dia, todas as equipas têm de ter actividade registada ou motivo. Faltam:</span> ${falta.length}</p>`
     : porConf ? `<button class="btn" disabled style="opacity:.45">🔒 Fechar o dia</button><p class="pequeno" style="text-align:center;color:#8a4b00;margin:6px 0 0"><span>Para fechar o dia, confirme os motivos dos activistas. Faltam:</span> ${porConf}</p>`
     : `<button class="btn" id="md-fechar" style="margin-top:12px" onclick="fecharDia()">🔒 Fechar o dia</button>`;
-  h += `<div class="pequeno" style="margin-top:8px"><span>Feche o dia até às 18:00.</span> ${info('Os dias fechados a tempo, a monitoria no prazo, as regas com ⚠️ confirmadas e as equipas sem motivo contam no cumprimento de cada técnico e supervisor (painel).')}</div>${c.em && !navigator.onLine ? `<p class="pequeno"><span>Sem rede: dados de</span> ${fmtHora(c.em)}</p>` : ''}</div>`;
+  h += `<div class="pequeno" style="margin-top:8px"><span>Feche o dia até às 18:00.</span> ${info(regaOn() ? 'Os dias fechados a tempo, a monitoria no prazo, as regas com ⚠️ confirmadas e as equipas sem motivo contam no cumprimento de cada técnico e supervisor (painel).' : 'Os dias fechados a tempo e as equipas sem actividade nem motivo contam no cumprimento de cada técnico e supervisor (painel).')}</div>${c.em && !navigator.onLine ? `<p class="pequeno"><span>Sem rede: dados de</span> ${fmtHora(c.em)}</p>` : ''}</div>`;
   return h;
 }
 // «Mais» (H4): o que não é tarefa do dia fica fechado numa lista; abre ao tocar
@@ -8195,7 +8207,7 @@ const GAC = [
   ['msg', '✉️ Mensagens', 'Escrever a uma pessoa e ver as respostas', () => enviaMensagens(), true],
   ['sug', '💡 Sugestões e problemas', 'Sugestões da equipa e problemas registados pela app', () => S.perfil?.gere_acessos !== false, true],
   ['acessos', '🔑 Acessos', 'Logins de activistas e outros acessos', () => true, false],
-  ['conf', '⚙️ Configurações', 'Rega, coberturas, monitoria e quem viu o painel', () => true, false],
+  ['conf', '⚙️ Configurações', () => regaOn() ? 'Rega, coberturas, monitoria e quem viu o painel' : 'Rega (desligada), coberturas e quem viu o painel', () => true, false],
   ['sim', '🎬 Modo simulação', 'Mostrar a app como outra função a vê', () => !!cartaoDemo(), true],
 ];
 function montarAcordeao() {
@@ -8205,7 +8217,7 @@ function montarAcordeao() {
   const guardado = LS.get('gestaoAberto'), aberto = guardado === undefined || guardado === null ? (vis[0] || [])[0] : guardado;
   el.dataset.k = chave;
   el.innerHTML = vis.map(([k, t, sub, , so1]) => `<details class="gac" data-k="${k}" id="gac-${k}"${k === aberto || window.__TAR_ABERTAS ? ' open' : ''} ontoggle="abrirGac(this)">
-    <summary><span class="tt"><span>${t}</span><small>${sub}</small></span><span class="nb" id="gac-n-${k}"></span>${CHEV}</summary>
+    <summary><span class="tt"><span>${t}</span><small>${typeof sub === 'function' ? sub() : sub}</small></span><span class="nb" id="gac-n-${k}"></span>${CHEV}</summary>
     <div class="gac-c${so1 ? ' so1' : ''}" id="gac-c-${k}">${k === 'eq' ? '<div id="gestao-eq"></div>' : k === 'sim' ? '<div id="gestao-demo"></div>' : '<p class="pequeno">A carregar…</p>'}</div></details>`).join('');
 }
 function abrirGac(el) {
@@ -8328,7 +8340,7 @@ async function montarGestao(d, msg = '') {
     <div class="cartao"><h2>Activistas com login (${com.length} de ${d.activistas.length})</h2>
     ${com.map((a) => `<div class="item"><div><div class="nome">${esc(a.nome)}</div><div class="sub">utilizador: <b>${esc(a.utilizador || '')}</b></div></div>${gere ? `<button class="chip" onclick="reporPin('${a.id}','${esc(a.nome)}')">Novo PIN</button>` : ''}</div>`).join('') || '<p class="pequeno">Ainda nenhum.</p>'}</div>
     ${gere ? `<div class="cartao"><h2>Outros acessos</h2>
-    <p class="pequeno">${Object.entries(FUNCOES).map(([k, f]) => `<b>${f.nome}</b>: ${f.desc}`).join('<br>')}</p>
+    <p class="pequeno">${Object.entries(FUNCOES).map(([k, f]) => `<b>${f.nome}</b>: ${descFuncao(k)}`).join('<br>')}</p>
     <div id="c-nada"></div>
     <label>Função<select id="c-papel"><option value="">— Escolha a função —</option>${Object.entries(FUNCOES).map(([k, f]) => `<option value="${k}">${f.nome}</option>`).join('')}</select></label>
     <label>Nome<span id="c-nome-caixa"></span></label>
@@ -8345,7 +8357,7 @@ async function montarGestao(d, msg = '') {
     <label>Até (vazio = até terminar)<input id="k-ate" type="date"></label>
     <button class="btn" id="k-gravar">Gravar cobertura</button>
     <div id="k-lista"><p class="pequeno">A carregar…</p></div></div>
-    <div class="cartao"><h2>Monitoria por amostragem</h2>
+    <div class="cartao" id="g-mon-c"${regaOn() ? '' : ' hidden'}><h2>Monitoria por amostragem</h2>
     <p class="pequeno">Cada técnico e supervisor escolhe o seu dia; na véspera, a partir das 18:00, recebe uma lista de campos regados nesse dia para verificar. Listas diferentes para cada pessoa, campos sorteados.</p>
     <div id="m-pausa"></div>
     <label>Campos no dia de monitoria, por pessoa<input id="m-n" type="number" inputmode="numeric" min="1" max="10"></label>
