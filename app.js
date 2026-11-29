@@ -292,6 +292,7 @@ function mostrarVerAct() {
       }
     if (!d._ro && window.ResizeObserver) { d._ro = new ResizeObserver(() => { if (d.offsetHeight && e) e.style.setProperty('--ver-h', d.offsetHeight + 'px'); }); d._ro.observe(d); } } }
   const on = (c, x) => document.querySelectorAll(c).forEach((e) => { e.style.display = x ? '' : 'none'; });
+  { const lg = $('#legenda'); if (lg) { lg.classList.toggle('so-exp', !regaOn() && v === 'exp' && !S.planoIds); lg.classList.toggle('nao-campos', !regaOn() && v !== 'campos'); } }   // v291: a legenda segue a vista
   if (!regaOn()) { on('.leg-cr', v === 'man'); on('.leg-mb', v === 'morb'); on('.leg-ex', false);   /* no mapa da vista das áreas não há campos */ on('.leg-cp', v === 'campos'); }
   else { on('.leg-mb', false); on('.leg-ex', false); on('.leg-cp', false); }
 }
