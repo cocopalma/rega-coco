@@ -46,7 +46,7 @@ const num = (n) => (n ?? 0).toLocaleString(LOC);
 const LS = {
   get(k, d = null) { try { const v = localStorage.getItem('rega.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   // espaço cheio (v168): apaga as cópias do painel e o que sobrou de apresentações, tenta de novo e só então avisa (no máximo 1 vez por minuto)
-  set(k, v) { const t = JSON.stringify(v); try { localStorage.setItem('rega.' + k, t); return true; } catch {}
+  set(k, v) { const t = JSON.stringify(v); if (typeof S !== 'undefined' && S) S._crC = null; try { localStorage.setItem('rega.' + k, t); return true; } catch {}
     try { window.regaLibertar?.(); localStorage.setItem('rega.' + k, t); return true; } catch {}
     if (Date.now() - (LS.avisoEm || 0) > 60e3) { LS.avisoEm = Date.now(); alert('O espaço da app neste aparelho está cheio e não foi possível guardar no aparelho. Não feche a app até ter rede e toque em 💡 para avisar o gestor.'); }
     return false; },
@@ -266,12 +266,19 @@ const REGA_FIM = '2026-11-30';
 const regaOn = () => { if (typeof window.__REGA_ON === 'boolean') return window.__REGA_ON; const v = LS.get('regaActiva'); return v == null ? hojeISO() < REGA_FIM : !!v; };
 const VER_PAINEL = ['tecnico', 'supervisor', 'gestor', 'director', 'me', 'cliente'];
 // v279 (29/11/2026, Valdo: «Sim»): com a rega desligada, a situação do campo é a da cava-roda e do mulching
+// v288: com 1 900 campos, o que vem do telefone lê-se uma vez por desenho (LS.set limpa a cópia)
+function crCache() {
+  const n = Date.now(); if (!S._crC || n - S._crC.t > 500) S._crC = { t: n, cl: LS.get('conclusoes', {}) || {}, cc: LS.get('crConc', {}) || {}, tot: LS.get('actTot', {}) || {}, fila: filaAct(), cur: actCurso() };
+  return S._crC;
+}
 function situacaoCr(a) {
   if (!a.activista_id) return { cod: 'sem', txt: 'Sem activista' };
-  const t = totaisAct(a.id), n = plantasN(a), cl = (LS.get('conclusoes', {}) || {})[a.id];
-  const conc = cl && typeof cl === 'object' && 'conclusao' in cl ? !!cl.conclusao : !!(LS.get('crConc', {}) || {})[a.id];
+  const C = crCache(), t0 = C.tot[a.id] || { c: 0, m: 0 };
+  const t = C.fila.filter((y) => y.area_id === a.id).reduce((r, y) => ({ c: r.c + (y.cavaroda || 0), m: r.m + (y.mulching || 0) }), { c: t0.c || 0, m: t0.m || 0 });
+  const n = plantasN(a), cl = C.cl[a.id];
+  const conc = cl && typeof cl === 'object' && 'conclusao' in cl ? !!cl.conclusao : !!C.cc[a.id];
   if (conc) return { cod: 'crfeito', txt: 'Cava-roda e mulching concluídos' };
-  const x = actCurso();
+  const x = C.cur;
   if (t.c || t.m || (x && x.area_id === a.id)) return { cod: 'crcurso', txt: n ? `Cava-roda ${num(Math.min(t.c, n))} de ${num(n)} · mulching ${num(Math.min(t.m, n))}` : `Cava-roda ${num(t.c)} · mulching ${num(t.m)}` };
   return { cod: 'crpor', txt: 'Cava-roda e mulching por fazer' };
 }
@@ -317,6 +324,8 @@ const testeEquipa = (id) => (VER_TESTES_EQ.includes(S.perfil?.papel) ? (S.testes
 const COR = { por: '#d84315', feita: '#2e7d32', sem: '#8a8f8b', teste: '#6a1b9a', terminar: '#f9a825', ret: '#6d4c41', fora: '#9e9e9e', crpor: '#d84315', crcurso: '#f9a825', crfeito: '#2e7d32' };
 // borda do campo no mapa (16/10/2026, Dalmar via Valdo): azul = já recebeu rega nesta ronda, vermelho = ainda não (ver bordaAzul)
 const BORDA = { regado: '#1e5bd8', nunca: '#c62828' };
+// v288 (29/11/2026): com todos os campos de 2025 e 2026 activos (1 900), os campos ficam no telefone sem as colunas vazias (menos espaço)
+const semNulos = (l) => (l || []).map((a) => { const o = {}; for (const k in a) if (a[k] != null) o[k] = a[k]; return o; });
 const COLS_AREAS = 'id,pr,area_n,comunidade,zona,produtor,instaladas,vivas,latitude,longitude,activista_id,activista_proposto,data_plantio,poligono,reactivada_em,area_m2,limites_abertos,poligono_proposto,area_m2_proposta,proposta_em,recusa_medicao_motivo,recusa_medicao_em,recusa_medicao_por,n_regas_origem,ultima_rega_origem,datas_rega_origem,plantas_regadas_origem,regas_origem_por_pr,wa_ultima,wa_n,wa_por_pr';
 // regas do campo: antes da app (ficheiro do Dalmar, dados até CFG.dataOrigem) + na app (servidor e as que ainda estão no telefone)
 function regasDoCampoInfo(a) {
@@ -571,7 +580,7 @@ async function carregarTudo() {
   if (p.error) throw new Error(p.error.message);
   if (!p.data) throw new Error('Este utilizador não tem perfil na app. Fale com o gestor.');
   if (ac.error || ar.error) throw new Error((ac.error || ar.error).message);
-  S.perfil = p.data; S.activistas = ac.data; S.areas = aplicarPendentes(ar.data);
+  S.perfil = p.data; S.activistas = ac.data; S.areas = aplicarPendentes(semNulos(ar.data));
   if (!zs.error) { S.zonas = zs.data; LS.set('zonas', S.zonas); }
   if (!lc.error && Array.isArray(lc.data)) { S.comunidades = lc.data; LS.set('comunidades', S.comunidades); }
   if (!po.error && Array.isArray(po.data)) { S.pocos = po.data; LS.set('pocos', S.pocos); }
@@ -4094,7 +4103,7 @@ function gravarAtribuicao(id) {
 async function recarregarAreas() {
   const ar = await sb.from('areas').select(COLS_AREAS).eq('activa', true).order('comunidade').range(0, 4999);
   if (ar.error) return;
-  S.areas = aplicarPendentes(ar.data); LS.set('areas', S.areas);
+  S.areas = aplicarPendentes(semNulos(ar.data)); LS.set('areas', S.areas);
 }
 function aplicarPendentes(lista) {                          // o que ainda não foi enviado continua a valer neste telefone
   for (const x of LS.get('filaAlt', [])) { const a = lista.find((y) => y.id === x.area_id); if (!a) continue; if (x.tipo === 'coord') { a.latitude = x.lat; a.longitude = x.lon; } else if (x.tipo === 'zona') a.zona = x.zona;
