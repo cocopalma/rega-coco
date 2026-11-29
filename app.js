@@ -8196,14 +8196,15 @@ function htmlEquipaCampo(d) {
     if (p.motivos.length) f.push([mFalta.length ? 'v' : 'a', 'Motivos por confirmar', mFalta.length, p.motivos.map((m) =>
       `<div class="sub"><span class="sem-trad">${esc(m.activista)}</span> · ${fmtData(m.data)} · <span>${esc(motivoDsrTxt(m.motivo))}</span>${m.registado && m.registado > m.data ? ` · <span>registado a</span> ${fmtData(m.registado)} <span>(não conta como falta)</span>` : ''}</div>`).join('')
       + '<p class="pequeno">Desde a versão 224 estes motivos aparecem no «O meu dia» › Motivos de dias anteriores por confirmar.</p>']);
-    if (p.alertas.length) f.push(['a', 'Regas com ⚠️ por tratar', p.alertas.length, p.alertas.map((a) =>
+    // v278: com a rega desligada, os avisos ⚠️ das regas antigas aparecem a azul e não contam como coisas por fazer
+    if (p.alertas.length) f.push([regaOn() ? 'a' : 'b', regaOn() ? 'Regas com ⚠️ por tratar' : 'Regas antigas com ⚠️ por tratar (não contam)', p.alertas.length, p.alertas.map((a) =>
       `<div class="sub"><span class="sem-trad">${esc(a.activista)}</span> · <b>${esc(a.pr)}</b> · ${fmtData(a.data)} · <span>${esc(TIPO_ALERTA[a.tipo] || a.tipo)}</span>${a.tipo === 'mais_que_base' ? ` (<b>${num(a.plantas)}</b> / <b>${num(a.base)}</b>)` : ''}</div>`).join('')]);
     if (p.medicoes.length) f.push(['a', 'Medições de área por aprovar', p.medicoes.length, p.medicoes.map((m) =>
       `<div class="sub"><span class="sem-trad">${esc(m.produtor || '')}</span> · <b>${esc(m.pr)}</b> · <span class="sem-trad">${esc(m.activista)}</span> · ${fmtDataHora(m.em)}</div>`).join('')]);
     if (p.sem_equipa) f.push(['a', 'Campos sem equipa nas comunidades das suas equipas', p.sem_equipa, '<p class="pequeno">Atribuir na app: Campos › Por atribuir.</p>']);
     if (dh && dh.monitoria && !d.monitoria_pausa) f.push(['v', 'Campos da monitoria por verificar', dh.monitoria, '']);
     if (dh && dh.fora) f.push(['v', 'Regas fora da lista sem motivo', dh.fora, '']);
-    const npend = f.reduce((t, x) => t + x[2], 0), ef = dh ? estadoFecho(hoje, dh.fecho, hoje, depois) : null;
+    const npend = f.reduce((t, x) => t + (x[0] === 'b' ? 0 : x[2]), 0), ef = dh ? estadoFecho(hoje, dh.fecho, hoje, depois) : null;
     return { p, dh, f, npend: npend + (ef && ef[0] === 'nao' ? 1 : 0), ef };
   }).sort((a, b) => b.npend - a.npend || a.p.nome.localeCompare(b.p.nome));
   const fecharam = pessoas.filter((x) => x.dh?.fecho).length, comPend = pessoas.filter((x) => x.npend).length;
@@ -8222,16 +8223,16 @@ function htmlEquipaCampo(d) {
     const anteriores = dias.filter((x) => x.data !== hoje).reverse().map((x) => { const e = estadoFecho(x.data, x.fecho, hoje, depois);
       return `<div class="item"><div><div class="nome">${DIAS_SEM[new Date(x.data + 'T12:00:00').getDay() - 1] ? `<span>${DIAS_SEM[new Date(x.data + 'T12:00:00').getDay() - 1]}</span> ` : ''}<b>${fmtData(x.data)}</b></div>
         <div class="sub">${e[1]} <span>${e[2]}</span>${e[3] ? ` <b>${esc(e[3])}</b>` : ''}</div>
-        ${x.sem_rega.length ? `<div class="sub erro-txt"><span>Sem rega, cava-roda nem motivo:</span> ${nomesSem(x.sem_rega)}</div>` : ''}
+        ${x.sem_rega.length ? `<div class="sub erro-txt"><span>Sem actividade nem motivo:</span> ${nomesSem(x.sem_rega)}</div>` : ''}
         ${x.chegadas.length ? `<div class="sub"><span>Chegaram depois das</span> <b>${esc(d.hora_chegada)}</b>: <span class="sem-trad">${esc(x.chegadas.map((c) => c.nome + ' ' + c.hora).join(', '))}</span></div>` : ''}
         ${x.monitoria && !d.monitoria_pausa ? `<div class="sub erro-txt"><span>Monitoria por verificar:</span> <b>${x.monitoria}</b></div>` : ''}
         ${x.fora ? `<div class="sub erro-txt"><span>Regas fora da lista sem motivo:</span> <b>${x.fora}</b></div>` : ''}
-        ${x.acomp ? `<div class="sub"><span>Regas acompanhadas:</span> <b>${x.acomp}</b></div>` : ''}</div></div>`; }).join('');
+        ${x.acomp ? `<div class="sub"><span>Acompanhamentos:</span> <b>${x.acomp}</b></div>` : ''}</div></div>`; }).join('');
     const info2 = dh ? [dh.chegadas.length ? `<div class="sub"><span>Chegaram ao 1.º campo depois das</span> <b>${esc(d.hora_chegada)}</b>: <span class="sem-trad">${esc(dh.chegadas.map((c) => c.nome + ' ' + c.hora).join(', '))}</span></div>` : '',
-      `<div class="sub"><span>Regas acompanhadas hoje:</span> <b>${dh.acomp}</b></div>`].join('') : '';
+      `<div class="sub"><span>Acompanhamentos hoje:</span> <b>${dh.acomp}</b></div>`].join('') : '';
     return `<div class="cartao eqc" data-p="${esc(p.id)}">
       <div class="eqc-cab"><div><div class="nome sem-trad">${esc(p.nome)}</div><div class="sub"><span>${p.papel === 'supervisor' ? 'Supervisor' : 'Técnico'}</span> · <b>${p.equipas.length}</b> <span>equipas</span></div></div>${npend ? `<span class="nb v">${npend}</span>` : '<span class="nb ok">✓</span>'}</div>
-      ${ef ? `<div class="msg ${ef[0] === 'ok' ? 'ok' : ef[0] === 'pend' ? 'info' : 'erro'}">${ef[1]} <span>${ef[2]}</span>${ef[3] ? ` <b>${esc(ef[3])}</b>` : ''}</div>` : '<div class="msg info"><span>Hoje não é dia de rega.</span></div>'}
+      ${ef ? `<div class="msg ${ef[0] === 'ok' ? 'ok' : ef[0] === 'pend' ? 'info' : 'erro'}">${ef[1]} <span>${ef[2]}</span>${ef[3] ? ` <b>${esc(ef[3])}</b>` : ''}</div>` : '<div class="msg info"><span>Hoje não é dia de trabalho.</span></div>'}
       ${f.length ? `<div class="fi-tit">O que falta</div>${f.map(([cor, t, n, c], i) => linhaTar(`eq-${p.id}-${i}`, t, n, cor, c || '<p class="pequeno">—</p>')).join('')}` : '<p class="ok-txt">✓ Nada por fazer hoje.</p>'}
       ${info2}
       <div class="fi-tit">Fecho do dia nos últimos dias</div><div class="faixa-eq">${faixa}</div>

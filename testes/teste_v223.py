@@ -68,7 +68,7 @@ with sync_playwright() as p:
         verif(cards.nth(0).locator(".faixa-eq .cel").count() == len(dias), "7 faixa com os dias da semana")
         verif("19:40" in c1, "8 dias anteriores com o fecho depois das 18:00")
         if LING == "pt":
-            verif("Ainda não fechou o dia" in c1 and "Equipas ainda sem rega, cava-roda nem motivo" in c1, "9 hoje antes das 18:00: pode fechar, equipas ainda sem rega")
+            verif("Ainda não fechou o dia" in c1 and "Equipas ainda sem actividade nem motivo" in c1, "9 hoje antes das 18:00: pode fechar, equipas ainda sem actividade (v277)")
         else:
             for pt in ["O que falta", "Fecho do dia", "Motivos por confirmar", "Regas com", "Ver os dias anteriores", "fecharam o dia", "Equipa de campo", "Não fechou o dia", "Ainda não fechou"]:
                 verif(pt not in t, f"9 traduzido: «{pt}»")
