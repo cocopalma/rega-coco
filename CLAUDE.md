@@ -1134,3 +1134,6 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
   - mapa: sem os poços (nem na legenda); interruptor «🥥 Campos / 🌱 Manutenção» em vez de «💧 Rega».
 - Fica de propósito: Percursos (o desenho numera as regas antigas), o interruptor «💧 Rega» em Configurações e o painel «Rega (histórico)».
 - Conta principal na lista de acessos (29/11/2026, Valdo: «Pode ser a conta principal… se estiver na lista de utilizadores, através do telefone consigo ter uma senha provisória»): função `gestor-activistas` versão 12: o gestor principal vê-se a si próprio em Gestão › Acessos › Outros acessos e pode dar-se «Nova senha» (provisória, `trocar_senha = true`), a partir de um aparelho onde ainda tem a sessão aberta.
+
+## Filtros rápidos sem botão marcado (v286, 29/11/2026, Valdo: «Quando nenhum filtro está seleccionado, não pode aparecer nenhuma função» → «Nenhum botão a verde»)
+- Campos › filtros rápidos: «Todos N» nunca fica a verde; só o filtro escolhido; tocar de novo no botão escolhido tira o filtro. Só app. Teste: `testes/teste_v286.py` (LING=en / sw).

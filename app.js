@@ -3355,8 +3355,9 @@ function desenharLista() {
   if (S.selRet) S.ultLista = linhas.slice(0, 300).map((x) => x.a).filter(podeRetirar).map((a) => a.id);
   S.nLista = linhas.length; actVerFiltros();
   // C2: filtros rápidos com o número (o número conta com a procura e os outros filtros)
+  // v286 (29/11/2026, Valdo): sem filtro nenhum botão fica a verde («Todos» não se marca); tocar de novo no botão escolhido tira o filtro
   const rap = [['', 'Todos']].concat(regaOn() ? [['por', 'Por regar'], ['nunca', 'Nunca recebeu água'], ['terminar', 'Por terminar']] : [['crcurso', 'Cava-roda em curso'], ['crpor', 'Por fazer'], ['crfeito', 'Concluídos']]).concat(verLimites() ? [['nolim', 'Sem limite']] : []);   // v277: sem os filtros da rega com a rega desligada
-  let hr = rap.map(([v, t]) => { const n = filtra(v, todas).length; return (!v || n || sit === v) ? `<button class="${sit === v ? 'on' : ''}" onclick="filtroRapido('${v}')"><span>${t}</span><b>${num(n)}</b></button>` : ''; }).join('');
+  let hr = rap.map(([v, t]) => { const n = filtra(v, todas).length; return (!v || n || sit === v) ? `<button class="${v && sit === v ? 'on' : ''}" onclick="filtroRapido('${v && sit === v ? '' : v}')"><span>${t}</span><b>${num(n)}</b></button>` : ''; }).join('');
   if (sit && !RAPIDOS.includes(sit)) hr += `<button class="on" onclick="filtroRapido('')"><span class="sem-trad">${esc($('#f-sit').selectedOptions[0]?.textContent || '')}</span> ✕</button>`;
   $('#f-rap').innerHTML = hr;
   const nf = nFiltros(); $('#f-n').textContent = nf ? String(nf) : '';
