@@ -315,10 +315,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=279"></script>
-<script src="i18n.js?v=279"></script>
+<script src="i18n-sw.js?v=280"></script>
+<script src="i18n.js?v=280"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=279"></script>
+<script src="demo.js?v=280"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -997,7 +997,7 @@ const diasMed = (x) => (x.pen_em ? Math.round((new Date(x.ult_em) - new Date(x.p
 const oQueMed = (x) => (x.tipo === 'coqueiro' ? `Coqueiro nº ${x.coqueiro_n ?? '?'}${x.local ? ' · ' + x.local : ''}` : `Planta nº ${x.planta_n ?? '?'} · ${x.area_id || ''}`);
 // v183 (01/11/2026, Valdo: "Coloca um botão para ocultar isto do painel geral… está em teste"): secções em teste escondidas
 // neste aparelho (rega.painel.ocultas); por baixo do painel fica «Escondido no painel: … · Mostrar»
-const SEC_TESTE = { 's-med': '📏 Medições com a vara (teste)' };
+const SEC_TESTE = {};   // v279: as medições com a vara saíram do painel
 const lerOcultas = () => { try { return JSON.parse(localStorage.getItem('rega.painel.ocultas') || '[]'); } catch { return []; } };
 function aplicarOcultas() {
   const o = lerOcultas().filter((k) => SEC_TESTE[k]);
@@ -1124,10 +1124,12 @@ function descarregarMorb() {
 }
 $('#b-mrb-csv').onclick = descarregarMorb;
 // v279 (29/11/2026, Valdo: «Sim»): separadores «🌱 Agrotecnia» (por defeito) e «💧 Rega (histórico)»
-const AGRO_SEC = ['s-act', 's-sob', 's-man', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva', 's-pl', 's-med'];
+const AGRO_SEC = ['s-act', 's-sob', 's-man', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva'];
+const SEC_FORA = ['s-pl', 's-med'];   // v279 (Valdo: «Isto deve sair»): o mapa das plantas e as medições com a vara saem do painel
 let ABA = 'agro'; try { ABA = localStorage.getItem('rega.painel.aba') === 'rega' ? 'rega' : 'agro'; } catch {}
 (function montarAbas() {
   const pn = $('#painel'), fil = $('#filtro'), ga = $('#g-agro'), gr = $('#g-rega'); if (!pn || !ga || !gr) return;
+  SEC_FORA.forEach((id) => document.getElementById(id)?.remove());
   [...pn.children].filter((e) => e.tagName === 'SECTION' && e !== fil).forEach((e) => gr.appendChild(e));
   AGRO_SEC.forEach((id) => { const e = document.getElementById(id); if (e) ga.appendChild(e); });
   document.querySelectorAll('#abas-p [data-a]').forEach((b) => b.onclick = () => mostrarAba(b.dataset.a));

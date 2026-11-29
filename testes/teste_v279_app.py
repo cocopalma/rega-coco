@@ -7,8 +7,8 @@ SRC = open("/home/claude/rega-test/teste_v178.py").read()
 exec(SRC.split("with sync_playwright() as p:")[0].replace('"8858"', '"8889"').replace("localhost:8858", "localhost:8889"))
 LG = os.environ.get("LING", "pt"); res = {}
 def passo(k, v, extra=""): res[k] = bool(v); print(k, "OK" if v else "FALHOU", extra)
-T = {"pt": ("Cava-roda e mulching por fazer", "Cava-roda e mulching concluídos", "Retirar do projecto", "Chuva e painel geral", "Cava-roda e mulching"),
-     "en": ("Ring weeding and mulching to do", "Ring weeding and mulching completed", "Remove from the project", "Rain and overall dashboard", "Ring weeding and mulching"),
+T = {"pt": ("Cava-roda e mulching por fazer", "Cava-roda e mulching concluídos", "Retirar do projecto", "Painel geral", "Cava-roda e mulching"),
+     "en": ("Ring weeding and mulching to do", "Ring weeding and mulching completed", "Remove from the project", "General dashboard", "Ring weeding and mulching"),
      "sw": (None, None, None, None, None)}[LG]
 with sync_playwright() as p:
     b = p.chromium.launch(); PAPEL["v"] = "gestor"
@@ -45,7 +45,8 @@ with sync_playwright() as p:
     demo(pg, "tecnico"); pg.evaluate("fecharFolha(); mudar('hoje')"); pg.wait_for_selector("#meu-dia", timeout=10000); pg.wait_for_timeout(1500)
     th = pg.inner_text("#hoje")
     passo("11 Hoje sem a tabela das regas e sem a monitoria", "Regas de hoje recebidas" not in th and "% meta" not in th and pg.locator("#hoje table").count() == 0 and "Monitoria" not in th and "fechou a ronda" not in th, th[:200].replace("\n", " | "))
-    passo("12 «Chuva e painel geral» em Mais", T[3] is None or T[3] in th)
+    passo("12 «Painel geral» em Mais", T[3] is None or T[3] in th, th[-400:].replace("\n", " | "))
+    passo("12c sem «Chuva (pluviómetro)» (a chuva vem do NAVUNA)", pg.locator("#hoje button[onclick='ecraChuva()']").count() == 0)
     act0 = pg.evaluate("equipasDsr()[0].id")
     h = pg.evaluate(f"(() => {{ LS.set('diasSemRega', [{{ id: 'x1', activista_id: '{act0}', data: '2026-11-29', motivo: 'tuk_tuk', meu: false }}, {{ id: 'x2', activista_id: '{act0}', data: '2026-11-30', motivo: 'chuva', meu: false }}]); return cartaoDiaSemRega(); }})()")
     passo("12b Dia sem actividade: sem os registos da rega e a lista fechada", h.count('<div class="lin"') == 1 and '<details class="fi-mais" id="dsr-lista">' in h and h.index('ecraDiaSemRega()') < h.index('dsr-lista'))

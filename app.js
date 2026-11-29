@@ -5718,7 +5718,11 @@ function textoChuvaHoje() {
   return v.length ? v.map(([k, mm]) => `${num(mm)} mm (${esc(k.split('|').slice(1).join('|'))})`).join(', ') : '—';
 }
 // linha da chuva no Hoje: depois de registada mostra "✓ Registado" em vez de pedir outra vez (14/10/2026, Nuro)
+// v279 (29/11/2026, Valdo: «Se as chuvas virão do NAVUNA, isto também deve sair»): a chuva deixa de se registar na app (vem do NAVUNA);
+// os registos antigos ficam no painel. Os registos que ainda estão no telefone continuam a ser enviados.
+const CHUVA_APP = false;
 function linhaChuva(rotulo) {
+  if (!CHUVA_APP) return '';
   const h = hojeISO(), feita = Object.keys(LS.get('chuvaFeita', {}) || {}).some((k) => k.startsWith(h + '|'));
   return feita
     ? `<div class="lin"><span>${rotulo}</span><b><span style="color:var(--ok,#2e7d32)">✓ Registado</span> ${textoChuvaHoje()}</b></div>
@@ -7939,7 +7943,7 @@ function cartaoMaisHoje(hojeCard) {
   { const se = (LS.get('meuDia')?.d || {}).sem_equipa || 0; if (se) L.push(linhaTar('se', 'Campos sem equipa', se, 'a', '<button class="chip" onclick="irPorAtribuir()">Atribuir os campos</button>')); }
   { const n = contaNunca(); if (n) L.push(linhaTar('na', 'Campos que nunca receberam água', n, 'b', dentroCartao(cartaoNuncaAgua()))); }
   if (veRecontagens()) L.push(linhaTar('m-rc', 'Recontagens das plantas (todas)', contaRecHoje(), 'b', dentroCartao(cartaoRecontagensHoje())));
-  add('m-hj', regaOn() ? 'Regas de hoje e chuva' : 'Chuva e painel geral', hojeCard);
+  add('m-hj', regaOn() ? (CHUVA_APP ? 'Regas de hoje e chuva' : 'Regas de hoje') : 'Painel geral', hojeCard);
   add('m-dsr', 'Dia sem actividade', cartaoDiaSemRega());
   add('m-ap', 'Apoio entre equipas', cartaoApoio());
   { const pl = cartaoPlanos(); add('m-pl', 'Planos das equipas', pl, pl ? planosPorMim().length : null); }
@@ -8612,7 +8616,7 @@ function retomarRascunhos() {
     const rr = rascLer('rascRec');
     if (rr && rr.camara && rr.perfil === S.perfil?.id && recontagens().some((x) => x.id === rr.rid)) return ecraRecontar(rr.rid, rr);
     const rc = rascLer('rascChuva');
-    if (rc && rc.perfil === S.perfil?.id && (rc.camara || rc.mm !== '')) { mudar('hoje'); return ecraChuva(rc); }
+    if (CHUVA_APP && rc && rc.perfil === S.perfil?.id && (rc.camara || rc.mm !== '')) { mudar('hoje'); return ecraChuva(rc); }
   } catch {}
 }
 // ---------- modo apresentação (v124, 28/10/2026, Valdo) ----------
