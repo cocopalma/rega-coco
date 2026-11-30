@@ -821,7 +821,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'mensagens', 'msgVistas', 'msgSom', 'pushNao'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -7681,8 +7681,9 @@ const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(
 const MEU_DIA = () => ['tecnico', 'supervisor'].includes(S.perfil?.papel) && !S.perfil?.ve_tudo;
 async function carregarMeuDia() {
   if (!MEU_DIA() || !navigator.onLine) return;
-  const [r, cn, ma, mx] = await Promise.all([sb.rpc('meu_dia'), sb.rpc('correccoes_nome_lista'), sb.rpc('motivos_anteriores'), sb.rpc('meta_por_explicar')]);
+  const [r, cn, ma, mx, fe] = await Promise.all([sb.rpc('meu_dia'), sb.rpc('correccoes_nome_lista'), sb.rpc('motivos_anteriores'), sb.rpc('meta_por_explicar'), sb.rpc('meu_dia_feito')]);
   if (!r.error) LS.set('meuDia', { em: new Date().toISOString(), d: r.data || null, dia: hojeISO() });
+  if (!fe.error && fe.data) LS.set('mdFeito', fe.data);   // v299
   try { const al = !r.error && alertaHoras(r.data), k = al && `${hojeISO()}|${al.k}`;      // v247: aviso uma vez por limiar e dia
     if (al && LS.get('alarmeMD') !== k) { LS.set('alarmeMD', k); navigator.vibrate?.(300);
       aviso(al.titulo, 'erro'); } } catch {}
@@ -7812,7 +7813,8 @@ async function verDiaMD(dia) {
   if (!dia || dia >= h) { S.mdDia = null; return desenharHoje(); }
   S.mdDia = dia; desenharHoje();
   if (!navigator.onLine) return;
-  let r; try { r = await sb.rpc('meu_dia', { p_data: dia }); } catch (e) { r = { error: e }; }
+  let r, fe; try { [r, fe] = await Promise.all([sb.rpc('meu_dia', { p_data: dia }), sb.rpc('meu_dia_feito', { p_data: dia })]); } catch (e) { r = { error: e }; }
+  if (!r.error && fe && !fe.error) r.data = { ...(r.data || {}), feito: fe.data };   // v299
   if (r.error) { S.mdErro = { dia, msg: /fetch|network|Load failed|abort|timeout/i.test(r.error.message || '') || !r.error.message ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : r.error.message }; }
   else { S.mdErro = null; guardarDiaHist(dia, r.data); }
   if (S.mdDia === dia && $('#e-hoje')?.classList.contains('on')) desenharHoje();
@@ -7823,7 +7825,7 @@ const DIAS_HIST = 7, MAX_HIST = 14;
 function guardarDiaHist(dia, d) {
   const hist = LS.get('meuDiaHist', {}) || {};
   hist[dia] = { em: new Date().toISOString(), d: d ? { data: d.data, hora_chegada: d.hora_chegada, fechado_em: d.fechado_em, monitoria_hoje: d.monitoria_hoje,
-    equipas: d.equipas || [], alertas: (d.alertas || []).filter((x) => x.data === dia) } : null };
+    equipas: d.equipas || [], alertas: (d.alertas || []).filter((x) => x.data === dia), feito: d.feito || null } : null };
   for (const k of Object.keys(hist).sort().reverse().slice(MAX_HIST)) delete hist[k];
   LS.set('meuDiaHist', hist);
 }
@@ -7834,9 +7836,9 @@ async function guardarDiasAnteriores() {
   const base = new Date(hojeISO() + 'T12:00:00');
   for (let i = 1; i <= DIAS_HIST; i++) {
     const d = new Date(base); d.setDate(d.getDate() - i); const dia = d.toLocaleDateString('sv-SE');
-    let r; try { r = await sb.rpc('meu_dia', { p_data: dia }); } catch (e) { return; }
+    let r, fe; try { [r, fe] = await Promise.all([sb.rpc('meu_dia', { p_data: dia }), sb.rpc('meu_dia_feito', { p_data: dia })]); } catch (e) { return; }
     if (r.error) return;
-    guardarDiaHist(dia, r.data);
+    guardarDiaHist(dia, { ...(r.data || {}), feito: fe && !fe.error ? fe.data : null });
   }
 }
 // um dia passado: equipas, motivos, fecho, chegadas, monitoria, regas com ⚠️ desse dia e recontagens que mudaram nesse dia
@@ -7848,6 +7850,28 @@ function linhaActHoje() {
   const cav = U.reduce((n, x) => n + (+x.cavaroda || 0), 0), mul = U.reduce((n, x) => n + (+x.mulching || 0), 0);
   return `<div class="lin"><span>Cava-roda e mulching hoje</span><b>${num(new Set(U.map((x) => x.area_id)).size)} <span>campos</span> · ${num(cav)} / ${num(mul)}</b></div>
     <p class="pequeno" style="margin:2px 0 6px">${actCurso() ? '🌱 <span>Tem a cava-roda e o mulching de um campo em curso.</span> ' : ''}<span>Abra um campo da sua lista e toque em «🌱 Cava-roda e mulching». Números: plantas com cava-roda / com mulching.</span></p>`;
+}
+// v299 (30/11/2026, Valdo: «Avança»): o que a própria pessoa fez no dia: inventários de plantas mórbidas e acompanhamentos
+// (servidor: meu_dia_feito; mais os que ainda estão no telefone por enviar). Informação: não conta nas «listas por tratar».
+function feitoDia(dia) {
+  const srv = dia === hojeISO() ? LS.get('mdFeito') : (LS.get('meuDiaHist', {}) || {})[dia]?.d?.feito, f = srv && srv.data === dia ? srv : { morbidas: [], acompanhamentos: [] };
+  const junta = (lista, fila) => { const ids = new Set(lista.map((x) => x.id)); return [...lista, ...LS.get(fila, []).filter((x) => x.data === dia && !ids.has(x.id)).map((x) => ({ ...x, local: true }))]; };
+  return { mb: junta(f.morbidas || [], 'filaMorb'), ac: junta(f.acompanhamentos || [], 'filaAcomp') };
+}
+function linhasFeito(dia) {
+  const { mb, ac } = feitoDia(dia), hoje = dia === hojeISO();
+  const cab = (x) => { const a = S.areas.find((y) => y.id === x.area_id) || {};
+    return `<div class="item" onclick="abrirFicha('${esc(x.area_id)}')"><div><div class="nome sem-trad">${esc(a.produtor || x.produtor || '')}</div><div class="sub"><span class="sem-trad">${esc(x.area_id)} · ${esc(a.comunidade || x.comunidade || '')}</span> · ${fmtHora(x.feito_em)}`; };
+  const fim = (x) => `${x.local ? ' · <b style="color:#8a4b00">por enviar</b>' : ''}</div></div></div>`;
+  const nomeAc = (x) => x.actividade === 'outra' ? (x.actividade_outra || 'Outra actividade') : ((ACT_ACOMP.find((y) => y[0] === (x.actividade || 'rega')) || [])[1] || '');
+  return [
+    ['fe-mb', hoje ? 'Inventários de plantas mórbidas que fez hoje' : 'Inventários de plantas mórbidas que fez', mb.length, 'b',
+      mb.map((x) => cab(x) + ` · ${num(x.morbidas)} <span>de</span> ${num(x.amostra)} <span>plantas mórbidas</span> (${x.amostra ? Math.round(100 * x.morbidas / x.amostra) : 0}%)${x.metodo ? ` · <span>percurso</span> ${esc(x.metodo)}` : ''}` + fim(x)).join('')
+        || `<p class="pequeno">${hoje ? 'Nenhum hoje. Abra um campo e toque em «🩺 Inventário de plantas mórbidas».' : 'Nenhum neste dia.'}</p>`],
+    ['fe-ac', hoje ? 'Acompanhamentos que fez hoje' : 'Acompanhamentos que fez', ac.length, 'b',
+      ac.map((x) => { const a = S.areas.find((y) => y.id === x.area_id) || {}, eq = x.equipa || (S.activistas || []).find((t) => t.id === a.activista_id)?.nome;
+        return cab(x) + ` · <span>${esc(nomeAc(x))}</span>${eq ? ` · <span class="sem-trad">${esc(eq)}</span>` : ''}${x.teste ? ' · 🧪 <span>teste</span>' : ''}` + fim(x); }).join('')
+        || `<p class="pequeno">${hoje ? 'Nenhum hoje. Abra o campo da equipa e toque em «👁 Acompanhei a actividade».' : 'Nenhum neste dia.'}</p>`]];
 }
 function cartaoMeuDiaHist(dia) {
   const c = (LS.get('meuDiaHist', {}) || {})[dia], d = c?.d;
@@ -7871,6 +7895,7 @@ function cartaoMeuDiaHist(dia) {
   const al = (d.alertas || []).filter((x) => x.data === dia);
   L.push(['h-al', 'Regas deste dia com ⚠️ ainda por tratar', al.length, 'a', al.map(itemAlertaMD).join('') || '<p class="pequeno">Nenhuma.</p>']);
   if (veRecontagens()) { const ev = eventosRec(dia); L.push(['h-rc', 'Recontagens das plantas: o que mudou neste dia', ev.length, 'b', cartaoRecDia(dia)]); }
+  if (d.feito) L.push(...linhasFeito(dia));   // v299 (os dias guardados antes da v299 não têm)
   return h + L.map((x) => linhaTar(...x)).join('') + `<p class="pequeno" style="margin-top:6px">${navigator.onLine ? '' : '<span>Sem rede: guardado no telefone.</span> '}<span>Dados de</span> ${fmtDataHora(c.em)}</p></div>`;
 }
 // v249: recontagens que mudaram num dia (pedida, encaminhada a um oficial, contada pelo oficial, validada, recusada)
@@ -7910,6 +7935,7 @@ function cartaoMeuDia() {
     if (cm) M.push(linhaTar('mo', 'Monitoria: verificar hoje', nMon, 'b', dentroCartao(cm)));
     // v249: os campos que nunca receberam água e a lista completa das recontagens passaram para «Mais»; aqui só o que mudou hoje
     if (veRecontagens()) { const ev = eventosRec(hojeISO()); if (ev.length) M.push(linhaTar('rc', 'Recontagens das plantas: o que mudou hoje', ev.length, 'b', cartaoRecDia(hojeISO()))); }
+    M.push(...linhasFeito(hojeISO()).filter((x) => x[2] > 0));   // v299: o que está no telefone
     if (sem && !M.length) return '';
     return `<div class="cartao" id="meu-dia"><h2>📋 O meu dia</h2>${navMeuDia(hojeISO())}${sem ? '' : '<p class="pequeno">As equipas, os avisos e «Fechar o dia» aparecem quando houver rede.</p>'}${M.join('')}</div>`;
   }
@@ -8015,6 +8041,7 @@ function cartaoMeuDia() {
   let h = `<div class="cartao" id="meu-dia"><h2 style="margin-bottom:2px">📋 <span>O meu dia</span> · ${fmtData(d.data)}</h2>${navMeuDia(d.data)}
     <p class="pequeno" style="margin:0 0 6px">${d.fechado_em ? `✓ <span>Dia fechado às</span> ${fmtHora(d.fechado_em)}` : porTratar ? `${porTratar} <span>${porTratar === 1 ? 'lista por tratar' : 'listas por tratar'}</span> · <span>fechar o dia até às 18:00</span>` : '<span>Nada por tratar</span> · <span>fechar o dia até às 18:00</span>'}</p>` +
     ord.map((x) => linhaTar(...x)).join('') +
+    linhasFeito(d.data).map((x) => linhaTar(...x)).join('') +   // v299: o que fez hoje (não conta nas listas por tratar)
     // v249: uma só linha, fechada, com o que ficou de outros dias; cada item sai quando é tratado
     (A.length ? linhaTar('ant', 'Por tratar de dias anteriores', nAnt, 'a', '<p class="pequeno">Ficaram de outros dias. Não trancam o «Fechar o dia» de hoje.</p>' + A.map((x) => linhaTar(...x)).join('')) : '');
   // v183: o botão aparece sempre; fica desactivado, com a razão, enquanto faltar alguma equipa sem rega nem motivo ou motivos por confirmar
