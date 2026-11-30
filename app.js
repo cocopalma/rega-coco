@@ -1310,8 +1310,6 @@ function desenharMapa(enquadrar = false) {
     // v217 (07/11/2026, Valdo): 🚱 = nunca recebeu água (nem na app nem no WhatsApp); a cor e a borda só falam da ronda actual
     if (regaOn() && a.activista_id && nuncaAgua(a)) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🚱', iconSize: [22, 22], iconAnchor: [26, 26] }) })
       .on('click', (e) => clicarCampo(e, a)).addTo(camada);
-    if (verPlantas() && nPlantas(a.id)) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🌴', iconSize: [22, 22], iconAnchor: [-4, 26] }) })
-      .on('click', (e) => clicarCampo(e, a)).addTo(camada);
     // v252: 🩺 = campo com inventário de plantas mórbidas (por baixo do ponto)
     if (infoMorb(a.id) && verMorbMapa()) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🩺', iconSize: [22, 22], iconAnchor: [11, -4] }) })
       .on('click', (e) => clicarCampo(e, a)).addTo(camada);
@@ -8623,7 +8621,6 @@ function mostrarApp() {
   $('#nav-painel').style.display = VER_PAINEL.includes(papel) ? '' : 'none';
   const opPl = document.querySelector('#f-sit option[value="plantas"]'); if (opPl) opPl.hidden = !PODE_COORD.includes(papel);
   document.querySelectorAll('#f-sit .op-coord').forEach((o) => { o.hidden = !PODE_COORD.includes(papel); });
-  document.querySelectorAll('.leg-plantas').forEach((x) => { x.style.display = PODE_COORD.includes(papel) ? '' : 'none'; });
   { const o = document.querySelector('#f-sit option[value="morb"]'); if (o) o.hidden = !VER_MORB.includes(papel); }
   document.querySelectorAll('.leg-morb').forEach((x) => { x.style.display = VER_MORB.includes(papel) ? '' : 'none'; });
   const cliente = papel === 'cliente';                     // cliente: Mapa, Campos e Painel, só para ver (15/10/2026, Valdo)
