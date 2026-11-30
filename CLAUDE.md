@@ -1164,3 +1164,8 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 
 ## Campos em páginas de 1000 (v293, 30/11/2026, sugestões do Guidion e do Raul pelo 💡: faltavam comunidades na lista)
 - Desde a v288 há 1900 campos activos, mas o servidor devolve no máximo 1000 linhas por pedido: os telefones só recebiam os primeiros 1000 campos (por comunidade), e faltavam comunidades (Guidion só via Farol; Raul sem Senga, Quitunda, Quionga, Quirinde e Quiwia). Agora `lerPaginas(q)` lê em páginas de 1000 até vir uma incompleta (`lerAreas()` em `carregarTudo` e `recarregarAreas`, ordem comunidade + id; também `estado_ronda3` e `pontos_comunidades`). Só app. Teste: `testes/teste_v293.mjs` (node) e `teste_v292.py`/`teste_v288.py` na simulação. Cada telefone guarda agora ~1900 campos (≈1,5 MB).
+
+## Ficha da área de expansão sem «Na rega» (v296, 30/11/2026, Valdo: "Não se pode dizer na rega quando a rega já está desligada. Dizer que estavam na rega, sim.")
+- Com a rega desligada todos os campos estão activos (v288) e a ficha da área de expansão punha todos em «Na rega». Agora `fichaExpansao` separa por `na_rega` (campos na rega a 29/11): «Estavam na rega (N)» / «Não estavam na rega (N)»; cada campo diz o activista, «sem activista» ou «retirado: o campo não existe»; a nota dos campos sem área diz «Podem ser medidos na ficha do campo». Com a rega ligada, como antes («Na rega» / «Fora do plano de rega», por `activa`).
+- Servidor (migração `v296_expansao_na_rega`, cópia em `supabase/migracoes/`; testada com rollback): `areas_expansao_lista` devolve `na_rega` de cada campo e ordena por ele. A 30/11: Quiwia beira-mar 5 de 11 estavam na rega, Nagamede 31 de 70, Grandes Áreas 72 de 144.
+- Teste: `testes/teste_v296.py` (REGA=1; LING=en / sw).

@@ -1885,7 +1885,8 @@ const haTxt = (m2) => (m2 / 1e4).toLocaleString(LOC, { maximumFractionDigits: 1,
 function linhaCampoExp(e, c) {
     const noTel = S.areas.some((a) => a.id === c.id), cod = c.pr ? `${c.pr}-${c.area_n}` : c.id;
     return `<div class="item" style="display:block"><div class="nome sem-trad">${esc(c.produtor || '')}</div>
-      <div class="sub"><span class="sem-trad">${esc(cod)}</span> · ${num(c.vivas || 0)} <span>vivas de</span> ${num(c.instaladas || 0)} <span>plantadas</span>${c.area_m2 != null ? ` · ${haTxt(c.area_m2)} ha` : ' · <span>sem área medida</span>'}${c.activa ? ` · <span>activista</span> <span class="sem-trad">${esc(c.activista || '—')}</span>` : c.nao_existe ? ' · <span>retirado: o campo não existe</span>' : ' · <span>fora do plano de rega</span>'}</div>
+      <div class="sub"><span class="sem-trad">${esc(cod)}</span> · ${num(c.vivas || 0)} <span>vivas de</span> ${num(c.instaladas || 0)} <span>plantadas</span>${c.area_m2 != null ? ` · ${haTxt(c.area_m2)} ha` : ' · <span>sem área medida</span>'}${regaOn() ? (c.activa ? ` · <span>activista</span> <span class="sem-trad">${esc(c.activista || '—')}</span>` : c.nao_existe ? ' · <span>retirado: o campo não existe</span>' : ' · <span>fora do plano de rega</span>')
+        : (c.nao_existe ? ' · <span>retirado: o campo não existe</span>' : c.activista ? ` · <span>activista</span> <span class="sem-trad">${esc(c.activista)}</span>` : ' · <span>sem activista</span>')}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${noTel ? `<button class="chip" onclick="abrirFicha('${esc(c.id)}')">Abrir a ficha</button>` : ''}
       <button class="chip" onclick="verPontoNoMapa(${+c.lat}, ${+c.lon})">📍 Ver no mapa</button>
       <button class="chip" onclick="navegarPonto(${+c.lat}, ${+c.lon}, '${esc(String(c.produtor || '').replace(/'/g, ''))}', '${esc(cod)}', '${esc(e.id)}')">🧭 Navegar</button></div></div>`;
@@ -1910,19 +1911,22 @@ function areaPorPlantar(e) {
 }
 function fichaExpansao(id) {
   const e = (S.expansao || []).find((x) => x.id === id); if (!e) return;
-  const C = e.campos || [], naRega = C.filter((c) => c.activa), fora = C.filter((c) => !c.activa), linha = (c) => linhaCampoExp(e, c), ap = areaPorPlantar(e);
+  // v296 (30/11/2026, Valdo: "Não se pode dizer na rega quando a rega já está desligada. Dizer que estavam na rega, sim."):
+  // com a rega desligada todos os campos estão activos; separam-se pelos que estavam na rega (areas.na_rega, 29/11) e os outros
+  const C = e.campos || [], rg = regaOn(), estava = (c) => (rg || c.na_rega == null ? c.activa : c.na_rega),
+    naRega = C.filter(estava), fora = C.filter((c) => !estava(c)), linha = (c) => linhaCampoExp(e, c), ap = areaPorPlantar(e);
   folha(`<h2><span>${esc(e.nome)}</span></h2>
     <div class="cartao"><div class="lin"><span>Comunidade</span><b class="sem-trad">${esc(e.comunidade || '—')}</b></div>
     <div class="lin"><span>Área</span><b>${haExp(e)} ha</b></div>
     <div class="lin"><span>Campos da base dentro da área</span><b>${C.length}</b></div>
     <div class="lin" id="exp-plantada"><span>Área dos campos com área conhecida</span><b>${haTxt(ap.soma)} ha (${ap.med} <span>de</span> ${ap.n} <span>campos</span>)</b></div>
     <div class="lin" id="exp-resta"><span>Área ainda por plantar</span><b>${ap.sem ? '<span>no máximo</span> ' : ''}${haTxt(ap.resta)} ha</b></div>
-    ${ap.sem ? `<p class="pequeno" style="margin:4px 0 0">${ap.sem} <span>campos dentro da área ainda não têm a área medida: a área por plantar é menor do que esta. Os que estão na rega podem ser medidos na ficha do campo («📐 Medir a área»).</span></p>` : ''}
+    ${ap.sem ? `<p class="pequeno" style="margin:4px 0 0">${ap.sem} <span>${rg ? 'campos dentro da área ainda não têm a área medida: a área por plantar é menor do que esta. Os que estão na rega podem ser medidos na ficha do campo («📐 Medir a área»).' : 'campos dentro da área ainda não têm a área medida: a área por plantar é menor do que esta. Podem ser medidos na ficha do campo («📐 Medir a área»).'}</span></p>` : ''}
     ${e.nota ? `<p class="pequeno sem-trad" style="margin:8px 0 0">${esc(e.nota)}</p>` : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn sec" style="margin:0;flex:1" onclick="verExpNoMapa('${esc(e.id)}')">📍 Ver a área no mapa</button>
     <button class="btn sec" style="margin:0;flex:1" onclick="navegarExpansao('${esc(e.id)}')">🧭 Navegar até à área</button></div>
-    <h3 style="font-size:15px;margin:12px 0 4px" id="exp-h-rega"><span>Na rega</span> (${naRega.length})${areaGrupo(naRega)}</h3>${naRega.length ? naRega.map(linha).join('') : '<p class="pequeno">Nenhum.</p>'}
-    <h3 style="font-size:15px;margin:12px 0 4px" id="exp-h-fora"><span>Fora do plano de rega</span> (${fora.length})${areaGrupo(fora.filter((c) => !c.nao_existe))}</h3>${fora.length ? fora.map(linha).join('') : '<p class="pequeno">Nenhum.</p>'}
+    <h3 style="font-size:15px;margin:12px 0 4px" id="exp-h-rega"><span>${rg ? 'Na rega' : 'Estavam na rega'}</span> (${naRega.length})${areaGrupo(naRega)}</h3>${naRega.length ? naRega.map(linha).join('') : '<p class="pequeno">Nenhum.</p>'}
+    <h3 style="font-size:15px;margin:12px 0 4px" id="exp-h-fora"><span>${rg ? 'Fora do plano de rega' : 'Não estavam na rega'}</span> (${fora.length})${areaGrupo(fora.filter((c) => !c.nao_existe))}</h3>${fora.length ? fora.map(linha).join('') : '<p class="pequeno">Nenhum.</p>'}
     <p class="pequeno">Só entram os campos da base com coordenada dentro do limite. Os produtores sem campo na base não aparecem.</p>
     <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
 }
