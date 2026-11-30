@@ -363,7 +363,7 @@ const COR = { por: '#d84315', feita: '#2e7d32', sem: '#8a8f8b', teste: '#6a1b9a'
 const BORDA = { regado: '#1e5bd8', nunca: '#c62828' };
 // v288 (29/11/2026): com todos os campos de 2025 e 2026 activos (1 900), os campos ficam no telefone sem as colunas vazias (menos espaço)
 const semNulos = (l) => (l || []).map((a) => { const o = {}; for (const k in a) if (a[k] != null) o[k] = a[k]; return o; });
-const COLS_AREAS = 'id,pr,area_n,comunidade,zona,produtor,instaladas,vivas,latitude,longitude,activista_id,activista_proposto,data_plantio,poligono,reactivada_em,area_m2,limites_abertos,poligono_proposto,area_m2_proposta,proposta_em,recusa_medicao_motivo,recusa_medicao_em,recusa_medicao_por,n_regas_origem,ultima_rega_origem,datas_rega_origem,plantas_regadas_origem,regas_origem_por_pr,wa_ultima,wa_n,wa_por_pr';
+const COLS_AREAS = 'id,pr,area_n,comunidade,zona,produtor,instaladas,vivas,latitude,longitude,activista_id,activista_proposto,data_plantio,poligono,reactivada_em,area_m2,limites_abertos,poligono_proposto,area_m2_proposta,proposta_em,recusa_medicao_motivo,recusa_medicao_em,recusa_medicao_por,n_regas_origem,ultima_rega_origem,datas_rega_origem,plantas_regadas_origem,regas_origem_por_pr,wa_ultima,wa_n,wa_por_pr,na_rega';
 // regas do campo: antes da app (ficheiro do Dalmar, dados até CFG.dataOrigem) + na app (servidor e as que ainda estão no telefone)
 function regasDoCampoInfo(a) {
   const e = S.estado[a.id] || {}, fila = filaRegistos().filter((r) => r.area_id === a.id && !r.teste && r.plantas_regadas > 0);
@@ -1897,9 +1897,15 @@ function areaGrupo(L) {
   const m = L.filter((c) => c.area_m2 != null), sem = L.length - m.length;
   return ` · ${haTxt(m.reduce((t, c) => t + (+c.area_m2 || 0), 0))} ha${sem ? ` <span class="pequeno" style="font-weight:400">(${sem} <span>sem área medida</span>)</span>` : ''}`;
 }
+// v297 (30/11/2026, Valdo: "na ficha de campo coloca uma designacao para se saber quais estavam e quais nao estavam" na rega):
+// com a rega desligada, etiqueta na ficha pela coluna areas.na_rega (campos na rega a 29/11)
+function tagEstavaRega(a) {
+  if (regaOn() || !a || a.na_rega == null) return '';
+  return a.na_rega ? '<span class="tag t-estava">💧 <span>Estava na rega</span></span>' : '<span class="tag t-naoestava"><span>Não estava na rega</span></span>';
+}
 function fichaCampoExp(eid, cid) {
   const e = (S.expansao || []).find((x) => x.id === eid), c = e && (e.campos || []).find((x) => x.id === cid); if (!c) return;
-  folha(`<h2>📍 <span>Campo dentro da</span> <span>${esc(e.nome)}</span></h2>${linhaCampoExp(e, c)}
+  folha(`<h2>📍 <span>Campo dentro da</span> <span>${esc(e.nome)}</span></h2>${tagEstavaRega(c) ? `<div class="it-tags" style="margin:0 0 6px">${tagEstavaRega(c)}</div>` : ''}${linhaCampoExp(e, c)}
     <div class="chips"><button class="chip" onclick="fichaExpansao('${esc(e.id)}')"><span>Ver a área de expansão</span></button></div>
     <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
 }
@@ -4233,7 +4239,7 @@ function abrirFicha(id, nota = '') {
   const alheio = !meuCampo(a); S.soVer = alheio;
   folha(`${nota}<h2 style="margin:0">${esc(a.produtor)}</h2>
    <p class="pequeno" style="margin:2px 0 6px">${esc(a.pr)}-${a.area_n ?? '—'} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''}</p>
-   <div class="it-tags" style="margin:0 0 8px">${regaOn() || !['por', 'feita', 'terminar', 'teste'].includes(s.cod) ? `<span class="tag t-${s.cod}">${s.txt}</span>` : ''}${nuncaAgua(a) && regaOn() ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) ? '<span class="tag t-novo">Novo na rega</span>' : ''}</div>
+   <div class="it-tags" style="margin:0 0 8px">${regaOn() || !['por', 'feita', 'terminar', 'teste'].includes(s.cod) ? `<span class="tag t-${s.cod}">${s.txt}</span>` : ''}${nuncaAgua(a) && regaOn() ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) && regaOn() ? '<span class="tag t-novo">Novo na rega</span>' : ''}${tagEstavaRega(a)}</div>
    <div class="cartao fi-res" style="margin:0 0 8px">
     <div class="lin"><span>Activista</span><b>${esc(nomeAct(a.activista_id))}</b></div>
     <div class="lin"><span>Plantas vivas</span><b>${a.vivas != null ? num(a.vivas) : '—'}${a.instaladas != null ? ` <span>de</span> ${num(a.instaladas)}` : ''}</b></div>

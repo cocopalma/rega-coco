@@ -1169,3 +1169,7 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 - Com a rega desligada todos os campos estão activos (v288) e a ficha da área de expansão punha todos em «Na rega». Agora `fichaExpansao` separa por `na_rega` (campos na rega a 29/11): «Estavam na rega (N)» / «Não estavam na rega (N)»; cada campo diz o activista, «sem activista» ou «retirado: o campo não existe»; a nota dos campos sem área diz «Podem ser medidos na ficha do campo». Com a rega ligada, como antes («Na rega» / «Fora do plano de rega», por `activa`).
 - Servidor (migração `v296_expansao_na_rega`, cópia em `supabase/migracoes/`; testada com rollback): `areas_expansao_lista` devolve `na_rega` de cada campo e ordena por ele. A 30/11: Quiwia beira-mar 5 de 11 estavam na rega, Nagamede 31 de 70, Grandes Áreas 72 de 144.
 - Teste: `testes/teste_v296.py` (REGA=1; LING=en / sw).
+
+## «Estava na rega» na ficha do campo (v297, 30/11/2026, Valdo: "na ficha de campo coloca uma designacao para se saber quais estavam e quais nao estavam")
+- Com a rega desligada, a ficha do campo tem, junto às etiquetas do topo, «💧 Estava na rega» (azul claro, `t-estava`) ou «Não estava na rega» (cinzento, `t-naoestava`), pela coluna `areas.na_rega` (campos na rega a 29/11; `na_rega` entrou em `COLS_AREAS`; `tagEstavaRega`). A mesma etiqueta na ficha curta dos campos de uma área de expansão que não estão no telefone (`fichaCampoExp`). «Novo na rega» só aparece com a rega ligada. Com a rega ligada, nada muda. Só app.
+- Teste: `testes/teste_v297.py` (REGA=1; LING=en / sw).
