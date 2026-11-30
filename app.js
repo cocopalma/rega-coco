@@ -597,17 +597,32 @@ function actSync() {
   b.classList.toggle('pend', n > 0 && !nr); b.classList.toggle('recusa', nr > 0);
 }
 
+// v293 (30/11/2026, Guidion e Raul: faltavam comunidades na lista): o servidor devolve no máximo 1000 linhas
+// por pedido e desde a v288 há 1900 campos activos; lê-se em páginas de 1000 até vir uma página incompleta.
+async function lerPaginas(q, n = 1000) {
+  let out = [];
+  for (let de = 0; de < 50000; de += n) {
+    const r = await q(de, de + n - 1);
+    if (r.error) return r;
+    const d = Array.isArray(r.data) ? r.data : [];
+    out = out.concat(d);
+    if (d.length < n) break;
+  }
+  return { data: out, error: null };
+}
+function lerAreas() { return lerPaginas((de, ate) => sb.from('areas').select(COLS_AREAS).eq('activa', true).order('comunidade').order('id').range(de, ate)); }
+
 // ---------- dados ----------
 // todos os pedidos saem ao mesmo tempo (antes eram uns atrás dos outros)
 async function carregarTudo() {
   const [p, ac, ar, zs, est, lc, pc, qm, po, rc, pv, cf] = await Promise.all([
     sb.from('perfis').select('id,nome,papel,activista_id,titulo,gere_acessos,trocar_senha,marca_coqueiros,so_teste,ve_tudo,ve_campos_projecto').eq('id', S.user.id).maybeSingle(),
     sb.from('activistas').select('id,nome,comunidade_principal,tecnico,supervisor,activo,equipa_tamanho,sem_telefone').order('nome'),
-    sb.from('areas').select(COLS_AREAS).eq('activa', true).order('comunidade').range(0, 4999),
+    lerAreas(),   // v293: em páginas de 1000 (o servidor só devolve 1000 de cada vez)
     sb.from('zonas').select('comunidade,zona').order('zona'),
-    sb.rpc('estado_ronda3'),
+    lerPaginas((de, ate) => sb.rpc('estado_ronda3').order('area_id').range(de, ate)),
     sb.rpc('lista_comunidades'),
-    sb.rpc('pontos_comunidades'),
+    lerPaginas((de, ate) => sb.rpc('pontos_comunidades').order('lat').order('lon').range(de, ate)),
     sb.from('queimadas').select('id,area_id,data,observacao,foto_path,registada_por,registada_em,plantas_afectadas,plantas_mortas,recontagem_em,vivas_recontadas,recontagem_obs').eq('removida', false).range(0, 9999),
     sb.from('pocos').select('id,codigo,comunidade,fonte,lat,lon,foto_path,observacao').range(0, 4999),
     sb.rpc('recontagens_lista'),
@@ -659,7 +674,7 @@ async function carregarTudo() {
   setTimeout(() => avisoMensagens(), 1200);           // v258: mensagens do gestor por ver
 }
 async function carregarEstado(pronto) {
-  let { data, error } = pronto || await sb.rpc('estado_ronda3');
+  let { data, error } = pronto || await lerPaginas((de, ate) => sb.rpc('estado_ronda3').order('area_id').range(de, ate));
   if (error) ({ data, error } = await sb.rpc('estado_ronda2'));   // v154: estado_ronda3 = + campos por terminar
   if (error) return;
   S.estado = {}; for (const e of data) S.estado[e.area_id] = { u: e.ultima_rega, ronda: e.ronda_actual, feita: e.regada_na_ronda, n: e.regas_app || 0, pl: e.plantas_app || 0, pt: !!e.por_terminar, plr: e.plantas_ronda || 0, dp: e.data_parcial || null };
@@ -4149,7 +4164,7 @@ function gravarAtribuicao(id) {
   abrirFicha(id, `<div class="msg ok">Campo atribuído a ${esc(nomeAct(novo))}.${navigator.onLine ? '' : ' Será enviado quando houver rede.'}</div>`);
 }
 async function recarregarAreas() {
-  const ar = await sb.from('areas').select(COLS_AREAS).eq('activa', true).order('comunidade').range(0, 4999);
+  const ar = await lerAreas();
   if (ar.error) return;
   S.areas = aplicarPendentes(semNulos(ar.data)); LS.set('areas', S.areas);
 }
