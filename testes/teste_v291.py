@@ -20,7 +20,7 @@ with sync_playwright() as p:
     passo("1 Campos: «Sem activista», queimada e pluviómetro", any("leg-sem" in x for x in v) and any("leg-cp" in x for x in v) and "leg-etiq" in v, str(v))
     pg.click("#ver-mapa button[data-v='exp']"); pg.wait_for_timeout(800); pg.evaluate("verLegenda(true)"); pg.wait_for_timeout(300)
     v = pg.evaluate(VIS)
-    passo("2 Áreas de expansão: só a linha da área de expansão", v == ["leg-exp"], str(v))
+    passo("2 Áreas de expansão: área, campos dentro e etiqueta; sem «Sem activista» (v295)", "leg-exp" in v and "leg-ex" in v and not any("leg-sem" in x for x in v), str(v))
     pg.screenshot(path=f"/home/claude/rega-test/v291_leg_exp_{LG}.png")
     pg.click("#ver-mapa button[data-v='man']"); pg.wait_for_timeout(800); pg.evaluate("verLegenda(true)"); pg.wait_for_timeout(300)
     v = pg.evaluate(VIS)

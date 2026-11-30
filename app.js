@@ -295,7 +295,7 @@ function mostrarVerAct() {
     if (!d._ro && window.ResizeObserver) { d._ro = new ResizeObserver(() => { if (d.offsetHeight && e) e.style.setProperty('--ver-h', d.offsetHeight + 'px'); }); d._ro.observe(d); } } }
   const on = (c, x) => document.querySelectorAll(c).forEach((e) => { e.style.display = x ? '' : 'none'; });
   { const lg = $('#legenda'); if (lg) { lg.classList.toggle('so-exp', !regaOn() && v === 'exp' && !S.planoIds); lg.classList.toggle('nao-campos', !regaOn() && v !== 'campos'); lg.classList.toggle('sem-morb', !verMorbMapa()); } }   // v291: a legenda segue a vista
-  if (!regaOn()) { on('.leg-cr', v === 'man'); on('.leg-mb', v === 'morb'); on('.leg-ex', false);   /* no mapa da vista das áreas não há campos */ on('.leg-cp', v === 'campos'); }
+  if (!regaOn()) { on('.leg-cr', v === 'man'); on('.leg-mb', v === 'morb'); on('.leg-ex', v === 'exp');   /* v295: os campos dentro das áreas */ on('.leg-cp', v === 'campos'); }
   else { on('.leg-mb', false); on('.leg-ex', false); on('.leg-cp', false); }
 }
 function expDe(id) {
@@ -983,7 +983,6 @@ const centroCampo = (a) => {
 };
 function desenharRotulos() {
   if (!rotulos) return;
-  if (typeof soExpMapa === 'function' && soExpMapa()) { rotulos.eachLayer((t) => { const e = t.getElement && t.getElement(); if (e) e.remove(); }); rotulos.clearLayers(); return; }   // v289
   // o Leaflet apaga as etiquetas com 200 ms de atraso (desvanecer); entretanto a antiga, invisível, ainda apanhava toques: sai já
   rotulos.eachLayer((t) => { const e = t.getElement && t.getElement(); if (e) e.remove(); }); rotulos.clearLayers();
   const man = modoManut(), fa = $('#f-act')?.value;
@@ -1298,7 +1297,7 @@ function desenharMapa(enquadrar = false) {
   const pts = [];
   const fa = $('#f-act')?.value;
   const pvm = verProj() ? S.projVer : 'rega';   // v268: retirados / fora do plano: só esses; todos: os da rega e os outros
-  for (const a of pvm === 'ret' || pvm === 'fora' || soExpMapa() ? [] : visiveis()) {   // v289: vista «Áreas de expansão» = só as áreas
+  for (const a of pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => expDe(x.id)) : visiveis()) {   // v295 (Valdo, 30/11): vista «Áreas de expansão» = as áreas e só os campos que caem dentro delas
     // v139 (29/10/2026, Valdo): a área medida pelo activista aparece a tracejado enquanto não é aprovada (também nos campos sem coordenada)
     const prop = Array.isArray(a.poligono_proposto) && a.poligono_proposto.length >= 3 ? a.poligono_proposto : null;
     if (a.latitude == null && !prop) continue;
@@ -1857,10 +1856,8 @@ function desenharExpansao() {
     const clique = (ev) => { if (S.regua) { L.DomEvent.stopPropagation(ev); pontoRegua([ev.latlng.lat, ev.latlng.lng], e.nome); return; } fichaExpansao(e.id); };
     // v266 (26/11/2026, Valdo: "Quero poder clicar nos campos dentro do poligono de expansao… sem me abrir a area grande"): o limite não
     // responde ao toque (o toque vai para o campo que está por baixo); a ficha da área abre-se pela etiqueta
-    // v289: na vista «Áreas de expansão» não há campos por baixo: o limite abre a ficha da área
-    { const pg = L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: '#ad1457', weight: 3, dashArray: '10 6', opacity: S.modoPerc ? .5 : .95, fillColor: '#ad1457', fillOpacity: soExpMapa() ? .15 : .05, interactive: soExpMapa() });
-      if (soExpMapa()) pg.on('click', clique); pg.addTo(camada); }
-    if (soExpMapa()) { L.marker(centroPol(e.poligono), { icon: L.divIcon({ className: '', html: `<span class="ic-exp"><span>${esc(e.nome)}</span> · ${haExp(e)} ha</span>`, iconSize: null, iconAnchor: [70, 10] }) }).on('click', clique).addTo(camada); continue; }
+    // v295: também na vista «Áreas de expansão» há campos por baixo (os que caem dentro): o limite não responde ao toque
+    L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: '#ad1457', weight: 3, dashArray: '10 6', opacity: S.modoPerc ? .5 : .95, fillColor: '#ad1457', fillOpacity: soExpMapa() ? .12 : .05, interactive: false }).addTo(camada);
     // os campos dentro da área que não estão no mapa (fora do plano de rega, ou de outra lista) ficam como pontos cinzentos que abrem uma ficha curta;
     // v267: só com o mapa aproximado (zoom ≥ ZOOM_EXP_PTS), para não encher a área de pontos
     for (const c of e.campos || []) {
@@ -3400,7 +3397,7 @@ function desenharLista() {
   { const on = regaOn(), fs = $('#f-sit');   // v279: as situações da rega só com a rega ligada; sem rega, as da cava-roda
     const va = verAct();   // v289
     if (fs) { fs.querySelectorAll('.op-rega').forEach((o) => { o.hidden = !on; }); fs.querySelectorAll('.op-cr').forEach((o) => { o.hidden = on || va !== 'man'; });
-      fs.querySelectorAll('.op-mb').forEach((o) => { o.hidden = on || va !== 'morb'; }); fs.querySelectorAll('.op-ex').forEach((o) => { o.hidden = on || va !== 'exp'; });
+      fs.querySelectorAll('.op-mb').forEach((o) => { o.hidden = on || va !== 'morb'; }); fs.querySelectorAll('.op-ex').forEach((o) => { o.hidden = on || va !== 'exp' || o.value === 'exfora'; });
       if (fs.selectedOptions[0]?.hidden) fs.value = ''; } }
   const amb = $('#f-ambito').value, com = $('#f-com').value, sit = $('#f-sit').value, txt = $('#f-txt').value.trim().toLowerCase();
   let L2 = (amb === 'meus' && S.perfil?.papel === 'activista') ? minhas() : (amb === 'meus' && listaPropria()) ? meusCampos() : S.areas;
@@ -3408,6 +3405,7 @@ function desenharLista() {
   if (pv === 'ret' || pv === 'fora') L2 = projLista(pv); else if (pv === 'proj') L2 = [...L2, ...projLista('proj')];
   const fa = $('#f-act').value; if (fa) L2 = L2.filter((a) => (fa === '__sem' ? !a.activista_id : a.activista_id === fa));
   if (com) { const [c, z] = com.split('|'); L2 = L2.filter((a) => a.comunidade === c && (z === undefined || (a.zona || '') === z)); }
+  if (!regaOn() && verAct() === 'exp') L2 = L2.filter((a) => expDe(a.id));   // v295 (Valdo, 30/11): só os campos que caem dentro das áreas de expansão
   if (txt) L2 = L2.filter((a) => (a.produtor || '').toLowerCase().includes(txt) || a.pr.toLowerCase().includes(txt));
   const todas = L2.map((a) => ({ a, s: situacao(a), d: S.pos ? distCampo(a, S.pos) : null }));
   const filtra = (v, L) => v === 'nunca' ? L.filter((x) => nuncaAgua(x.a))   // v204: nem na app, nem no WhatsApp
@@ -3426,7 +3424,7 @@ function desenharLista() {
   S.nLista = linhas.length; actVerFiltros();
   // C2: filtros rápidos com o número (o número conta com a procura e os outros filtros)
   // v286 (29/11/2026, Valdo): sem filtro nenhum botão fica a verde («Todos» não se marca); tocar de novo no botão escolhido tira o filtro
-  const rap = [['', 'Todos']].concat(regaOn() ? [['por', 'Por regar'], ['nunca', 'Nunca recebeu água'], ['terminar', 'Por terminar']] : { campos: [['sem', 'Sem activista']], man: [['crcurso', 'Cava-roda em curso'], ['crpor', 'Por fazer'], ['crfeito', 'Concluídos']], morb: [['mbfeito', 'Com inventário'], ['mbsem', 'Sem inventário']], exp: [['exdentro', 'Dentro de uma área de expansão']] }[verAct()]).concat(verLimites() ? [['nolim', 'Sem limite']] : []);   // v277: sem os filtros da rega com a rega desligada
+  const rap = [['', 'Todos']].concat(regaOn() ? [['por', 'Por regar'], ['nunca', 'Nunca recebeu água'], ['terminar', 'Por terminar']] : { campos: [['sem', 'Sem activista']], man: [['crcurso', 'Cava-roda em curso'], ['crpor', 'Por fazer'], ['crfeito', 'Concluídos']], morb: [['mbfeito', 'Com inventário'], ['mbsem', 'Sem inventário']], exp: [] }[verAct()]).concat(verLimites() ? [['nolim', 'Sem limite']] : []);   // v277: sem os filtros da rega com a rega desligada
   let hr = rap.map(([v, t]) => { const n = filtra(v, todas).length; return (!v || n || sit === v) ? `<button class="${v && sit === v ? 'on' : ''}" onclick="filtroRapido('${v && sit === v ? '' : v}')"><span>${t}</span><b>${num(n)}</b></button>` : ''; }).join('');
   if (sit && !RAPIDOS.includes(sit)) hr += `<button class="on" onclick="filtroRapido('')"><span class="sem-trad">${esc($('#f-sit').selectedOptions[0]?.textContent || '')}</span> ✕</button>`;
   $('#f-rap').innerHTML = hr;
