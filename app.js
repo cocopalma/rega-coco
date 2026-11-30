@@ -1884,7 +1884,7 @@ function navegarExpansao(id) {
 const haTxt = (m2) => (m2 / 1e4).toLocaleString(LOC, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 function linhaCampoExp(e, c) {
     const noTel = S.areas.some((a) => a.id === c.id), cod = c.pr ? `${c.pr}-${c.area_n}` : c.id;
-    return `<div class="item" style="display:block"><div class="nome sem-trad">${esc(c.produtor || '')}</div>
+    return `<div class="item" style="display:block"><div class="nome sem-trad">${esc(c.produtor || '')}</div>${tagEstavaRega(c) ? `<div class="it-tags" style="margin:2px 0 0">${tagEstavaRega(c)}</div>` : ''}
       <div class="sub"><span class="sem-trad">${esc(cod)}</span> · ${num(c.vivas || 0)} <span>vivas de</span> ${num(c.instaladas || 0)} <span>plantadas</span>${c.area_m2 != null ? ` · ${haTxt(c.area_m2)} ha` : ' · <span>sem área medida</span>'}${regaOn() ? (c.activa ? ` · <span>activista</span> <span class="sem-trad">${esc(c.activista || '—')}</span>` : c.nao_existe ? ' · <span>retirado: o campo não existe</span>' : ' · <span>fora do plano de rega</span>')
         : (c.nao_existe ? ' · <span>retirado: o campo não existe</span>' : c.activista ? ` · <span>activista</span> <span class="sem-trad">${esc(c.activista)}</span>` : ' · <span>sem activista</span>')}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${noTel ? `<button class="chip" onclick="abrirFicha('${esc(c.id)}')">Abrir a ficha</button>` : ''}
@@ -1905,7 +1905,7 @@ function tagEstavaRega(a) {
 }
 function fichaCampoExp(eid, cid) {
   const e = (S.expansao || []).find((x) => x.id === eid), c = e && (e.campos || []).find((x) => x.id === cid); if (!c) return;
-  folha(`<h2>📍 <span>Campo dentro da</span> <span>${esc(e.nome)}</span></h2>${tagEstavaRega(c) ? `<div class="it-tags" style="margin:0 0 6px">${tagEstavaRega(c)}</div>` : ''}${linhaCampoExp(e, c)}
+  folha(`<h2>📍 <span>Campo dentro da</span> <span>${esc(e.nome)}</span></h2>${linhaCampoExp(e, c)}
     <div class="chips"><button class="chip" onclick="fichaExpansao('${esc(e.id)}')"><span>Ver a área de expansão</span></button></div>
     <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
 }
@@ -3453,7 +3453,7 @@ function desenharLista() {
     linhas.slice(0, 300).map(({ a, s, d, nun }) => `<div class="item${S.selRet && S.selRet.has(a.id) ? ' sel-ret' : ''}" data-id="${esc(a.id)}">${S.selRet ? (podeRetirar(a) ? `<input type="checkbox" class="cx-ret" ${S.selRet.has(a.id) ? 'checked' : ''} tabindex="-1">` : '<span class="cx-ret-no" title="Fora da sua lista">—</span>') : ''}<div class="it-c">
       <div class="it-cab"><div class="nome">${esc(a.produtor)}</div><span class="tag t-${s.cod}">${s.txt}</span></div>
       <div class="sub">${esc(a.pr)} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''} · ${plantasTxt(a)}${d != null ? ' · ' + (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') : ''}</div>
-      <div class="it-tags">${nun ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) ? '<span class="tag t-novo">Novo na rega</span>' : ''}${queimadaDe(a.id) ? '<span class="tag t-fogo">🔥 Queimada</span>' : ''}${apoioDoCampo(a.id) ? `<span class="tag t-outra">🤝 <span>Apoio de</span> <span class="sem-trad">${esc(nomeAct(apoioDoCampo(a.id).ajuda_activista_id))}</span></span>` : ''}${verLimites() && semCoord(a) ? '<span class="tag t-outra">📍 <span>sem coordenada</span></span>' : verLimites() && soPonto(a) ? '<span class="tag t-outra">📐 <span>sem limite</span></span>' : ''}${verPlantas() && nPlantas(a.id) ? `<span class="tag t-plantas">🌴 <span>${nPlantas(a.id) === 1 ? '1 planta' : num(nPlantas(a.id)) + ' plantas'}</span></span>` : ''}${tagMorb(a.id)}${a._proj ? tagProj(a) : !meuCampo(a) ? `<span class="tag t-outra">${esc(equipaDe(a))}</span>` : ''}</div>
+      <div class="it-tags">${nun ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) ? '<span class="tag t-novo">Novo na rega</span>' : ''}${queimadaDe(a.id) ? '<span class="tag t-fogo">🔥 Queimada</span>' : ''}${apoioDoCampo(a.id) ? `<span class="tag t-outra">🤝 <span>Apoio de</span> <span class="sem-trad">${esc(nomeAct(apoioDoCampo(a.id).ajuda_activista_id))}</span></span>` : ''}${verLimites() && semCoord(a) ? '<span class="tag t-outra">📍 <span>sem coordenada</span></span>' : verLimites() && soPonto(a) ? '<span class="tag t-outra">📐 <span>sem limite</span></span>' : ''}${verPlantas() && nPlantas(a.id) ? `<span class="tag t-plantas">🌴 <span>${nPlantas(a.id) === 1 ? '1 planta' : num(nPlantas(a.id)) + ' plantas'}</span></span>` : ''}${tagMorb(a.id)}${!regaOn() && verAct() === 'exp' ? tagEstavaRega(a) : ''}${a._proj ? tagProj(a) : !meuCampo(a) ? `<span class="tag t-outra">${esc(equipaDe(a))}</span>` : ''}</div>
       </div>${s.cod === 'sem' && podeAtribuir(a) && meuCampo(a) ? linhaAtribuir(a) : ''}</div>`).join('') + (linhas.length > 300 ? '<p class="pequeno">Mostra os 300 mais próximos. Use os filtros.</p>' : '') : '');
 }
 
