@@ -109,6 +109,9 @@
       C('PR900303-1', 'Laura Exemplo', S, A3, -175, -1425, -125, -1375, 100, 95),
       C('PR900304-1', 'Manuel Exemplo', S, A3, -730, -1030, -675, -975, 120, 80),
       C('PR900401-1', 'Nádia Exemplo', N, null, 350, 250, 400, 300, 80, 80, true, { activista_proposto: 'Activista Exemplo' }),
+      // v300: campos da campanha 2027 (plantio), ainda sem plantas
+      C('PR900501-1', 'Paulo Exemplo', N, A1, -190, -150, -110, -70, null, null, true, { data_plantio: null, campanha: 2027 }),
+      C('PR900502-1', 'Rosa Exemplo', N, A2, 560, 280, 640, 350, null, null, true, { data_plantio: null, campanha: 2027 }),
     ];
     const activistas = [
       { id: A1, nome: 'Activista Exemplo', comunidade_principal: N, tecnico: 'Técnico Exemplo', supervisor: 'Supervisor Exemplo', activo: true, equipa_tamanho: 6, sem_telefone: false },
@@ -187,11 +190,11 @@
       for (const l of [constr, jornadas, queimadas, recontagens, amostras, monitorias, chuva, dsr, sugestoes, manut, manutFeitos]) l.length = 0;
       for (const a of areas) Object.assign(a, { poligono_proposto: null, area_m2_proposta: null, proposta_em: null });
     }
-    return { v: 3, modo: MODO, areas, activistas, registos, constr, jornadas, queimadas, recontagens, amostras, monitorias, chuva, dsr, userAct, sugestoes, manut, manutFeitos, fechos: {}, escala: [1] };   // v156: o técnico e o supervisor já escolheram a segunda para a monitoria (sem o ecrã obrigatório)
+    return { v: 4, modo: MODO, areas, activistas, registos, constr, jornadas, queimadas, recontagens, amostras, monitorias, chuva, dsr, userAct, sugestoes, manut, manutFeitos, fechos: {}, escala: [1] };   // v156: o técnico e o supervisor já escolheram a segunda para a monitoria (sem o ecrã obrigatório)
   }
   let DB = null;
   try { DB = JSON.parse(sessionStorage.getItem('rega.demo.db') || 'null'); } catch {}
-  if (!DB || DB.v !== 3 || DB.modo !== MODO) { DB = construir(); guardarDB(); try { sessionStorage.removeItem('rega.demo.pos'); } catch {} POS = null; }
+  if (!DB || DB.v !== 4 || DB.modo !== MODO) { DB = construir(); guardarDB(); try { sessionStorage.removeItem('rega.demo.pos'); } catch {} POS = null; }
   function guardarDB() { try { sessionStorage.setItem('rega.demo.db', JSON.stringify(DB)); } catch {} }
 
   // ---------- 3. sessão de exemplo (não mexe na sessão verdadeira) ----------
@@ -406,6 +409,18 @@
       DB.itF.push({ plano_id: a.p_plano, dia_n: a.p_dia, data: a.p_data });
       for (const f of a.p_falhas || []) DB.itX.push({ plano_id: a.p_plano, dia_n: a.p_dia, data: a.p_data, area_id: f.area_id, motivo: f.motivo, texto: f.texto || null, quem: NOMES[papel] || 'Eu' });
       return { ok: true, falhas: (a.p_falhas || []).length }; },
+    // v300: plantio (4 etapas) e chegada das mudas, guardados na base de exemplo
+    gravar_plantio: (a) => { const x = a.p || {}; DB.plt ||= []; if (DB.plt.some((y) => y.id === x.id)) return { id: x.id, ja: true };
+      const ins = x.etapa === 'preparacao' ? { calcario_kg: Math.round(x.quantidade * 20) / 100, superfosfato_kg: Math.round(x.quantidade * 30) / 100, hidrogel_kg: Math.round(x.quantidade * 20) / 1000 } : null;
+      DB.plt.push({ ...x, insumos: ins, data: dia(0), equipa: x.activista_id ? nomeAct(x.activista_id) : null, quem: NOMES[papel] || 'Eu', removido: false });
+      if (papel !== 'activista' && x.activista_id && !DB.jornadas.some((j) => j.activista_id === x.activista_id && j.data === dia(0))) DB.jornadas.push({ id: uid(), activista_id: x.activista_id, data: dia(0), pessoas: x.pessoas || 1, inicio_em: x.entrada_em });
+      return { id: x.id, insumos: ins }; },
+    gravar_mudas: (a) => { const x = a.p || {}; DB.mudas ||= []; if (DB.mudas.some((y) => y.id === x.id)) return { id: x.id, ja: true };
+      DB.mudas.push({ ...x, data: dia(0), equipa: x.activista_id ? nomeAct(x.activista_id) : null, quem: NOMES[papel] || 'Eu', removido: false }); return { id: x.id }; },
+    plantio_campo: (a) => ({ registos: (DB.plt || []).filter((x) => x.area_id === a.p_area && !x.removido).slice().reverse(), mudas: (DB.mudas || []).filter((x) => x.area_id === a.p_area && !x.removido).slice().reverse() }),
+    plantio_campos: () => { const m = new Map(), o = (id) => m.get(id) || { area_id: id, demarcacao: 0, abertura: 0, preparacao: 0, plantio: 0, mudas: 0 };
+      for (const x of (DB.plt || []).filter((y) => !y.removido)) { const t = o(x.area_id); t[x.etapa] += x.quantidade || 0; m.set(x.area_id, t); }
+      for (const x of (DB.mudas || []).filter((y) => !y.removido)) { const t = o(x.area_id); t.mudas += x.mudas || 0; m.set(x.area_id, t); } return [...m.values()]; },
     // v279: estado da cava-roda por campo (lista e mapa sem rega) e medições da área no painel
     cavaroda_por_campo: () => { const m = new Map(); for (const x of (DB.act || []).filter((y) => !y.removido)) { const o = m.get(x.area_id) || { area_id: x.area_id, cavaroda: 0, mulching: 0, ultima: null, concluido: false }; o.cavaroda += x.cavaroda || 0; o.mulching += x.mulching || 0; if (!o.ultima || x.data > o.ultima) o.ultima = x.data; m.set(x.area_id, o); }
       for (const k of (DB.conc || []).filter((y) => !y.removido)) { const o = m.get(k.area_id) || { area_id: k.area_id, cavaroda: 0, mulching: 0, ultima: null }; o.concluido = true; m.set(k.area_id, o); } return [...m.values()]; },
@@ -588,7 +603,7 @@
   };
   const TABELAS = {
     perfis: () => [{ id: EU, nome: NOMES[papel], papel, activista_id: act(), titulo: null, gere_acessos: papel === 'gestor', trocar_senha: false, marca_coqueiros: false, so_teste: false }],
-    activistas: () => DB.activistas, areas: () => areasVisiveis(), zonas: () => [], pocos: () => [], tuktuks: () => ['03', '12', '20', '30', 'TTO1', 'TTO2', 'VGB1', 'VGB2'].map((c, i) => ({ codigo: c, ordem: i, activo: true })), pluviometros: () => [{ id: 'demo-pluv', nome: 'Pluviómetro Exemplo', comunidade: 'Exemplo Norte', zona: null, lat: cfg.lat, lon: cfg.lon, ultima_leitura_origem: null }], coberturas: () => [], pessoas_acesso: () => [], plantas: () => [], config: () => [{ chave: 'monitoria_campos_por_dia', valor: 2 }, { chave: 'rega_activa', valor: !!DB.regaActiva }],
+    activistas: () => DB.activistas, areas: () => areasVisiveis(), zonas: () => [], pocos: () => [], tuktuks: () => ['03', '12', '20', '30', 'TTO1', 'TTO2', 'VGB1', 'VGB2'].map((c, i) => ({ codigo: c, ordem: i, activo: true })), pluviometros: () => [{ id: 'demo-pluv', nome: 'Pluviómetro Exemplo', comunidade: 'Exemplo Norte', zona: null, lat: cfg.lat, lon: cfg.lon, ultima_leitura_origem: null }], coberturas: () => [], pessoas_acesso: () => [], plantas: () => [], config: () => [{ chave: 'monitoria_campos_por_dia', valor: 2 }, { chave: 'rega_activa', valor: !!DB.regaActiva }, { chave: 'plantio_campanha', valor: 2027 }, { chave: 'plantio_doses', valor: { calcario: 0.2, superfosfato: 0.3, hidrogel: 0.02 } }],
     queimadas: () => DB.queimadas.filter((q) => !q.removida).map((q) => ({ removida: false, ...q })), /* v172: sem «removida» o filtro removida=eq.false deixava-a de fora */ registos_rega: () => DB.registos.filter((r) => !act() || r.activista_id === A1),
     jornadas: () => DB.jornadas, chuva: () => [], monitorias: () => [], constrangimentos: () => DB.constr,
   };
