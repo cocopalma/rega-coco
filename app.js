@@ -1325,8 +1325,6 @@ function desenharMapa(enquadrar = false) {
     // v217 (07/11/2026, Valdo): 🚱 = nunca recebeu água (nem na app nem no WhatsApp); a cor e a borda só falam da ronda actual
     if (regaOn() && a.activista_id && nuncaAgua(a)) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🚱', iconSize: [22, 22], iconAnchor: [26, 26] }) })
       .on('click', (e) => clicarCampo(e, a)).addTo(camada);
-    if (verPlantas() && nPlantas(a.id)) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🌴', iconSize: [22, 22], iconAnchor: [-4, 26] }) })
-      .on('click', (e) => clicarCampo(e, a)).addTo(camada);
     // v252: 🩺 = campo com inventário de plantas mórbidas (por baixo do ponto)
     if (infoMorb(a.id) && verMorbMapa()) L.marker([a.latitude, a.longitude], { icon: L.divIcon({ className: 'ic-fogo', html: '🩺', iconSize: [22, 22], iconAnchor: [11, -4] }) })
       .on('click', (e) => clicarCampo(e, a)).addTo(camada);
@@ -1849,7 +1847,7 @@ const verExpansao = () => veExpansao() && !!(S.expansao || []).length;
 const centroPol = (P) => { const ll = P.map(([x, y]) => [y, x]); return [ll.reduce((t, p) => t + p[0], 0) / ll.length, ll.reduce((t, p) => t + p[1], 0) / ll.length]; };
 const haExp = (e) => ((+e.area_m2 || areaPontos(e.poligono)) / 10000).toLocaleString(LOC, { maximumFractionDigits: 1 });
 function desenharExpansao() {
-  const vx = () => verExpansao() && (regaOn() || verAct() === 'exp');   // v289 (Valdo): sem rega, as áreas de expansão só na vista «Áreas de expansão»
+  const vx = () => verExpansao() && (regaOn() || ['campos', 'exp'].includes(verAct()));   // v289/v294 (Valdo, 30/11: «O "campos" é o geral, deve permitir ver tudo incluindo as areas de expansao»): sem rega, nas vistas «Campos» e «Áreas de expansão»
   const l = $('#leg-exp'); if (l) l.style.display = vx() ? '' : 'none';
   const l2 = $('#leg-exp2'); if (l2) l2.style.display = vx() && S.expansao.some((e) => (e.campos || []).some((c) => !c.activa && c.lat != null)) ? '' : 'none';
   if (expPts) expPts.clearLayers();
@@ -8638,7 +8636,6 @@ function mostrarApp() {
   $('#nav-painel').style.display = VER_PAINEL.includes(papel) ? '' : 'none';
   const opPl = document.querySelector('#f-sit option[value="plantas"]'); if (opPl) opPl.hidden = !PODE_COORD.includes(papel);
   document.querySelectorAll('#f-sit .op-coord').forEach((o) => { o.hidden = !PODE_COORD.includes(papel); });
-  document.querySelectorAll('.leg-plantas').forEach((x) => { x.style.display = PODE_COORD.includes(papel) ? '' : 'none'; });
   { const o = document.querySelector('#f-sit option[value="morb"]'); if (o) o.hidden = !VER_MORB.includes(papel); }
   document.querySelectorAll('.leg-morb').forEach((x) => { x.style.display = VER_MORB.includes(papel) ? '' : 'none'; });
   const cliente = papel === 'cliente';                     // cliente: Mapa, Campos e Painel, só para ver (15/10/2026, Valdo)
