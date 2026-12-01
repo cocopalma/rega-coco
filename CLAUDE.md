@@ -1211,6 +1211,6 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 
 ## Respostas do Valdo de 01/12/2026 à lista do que falta
 - Doses da manutenção: tabela da folha INSUMOS (colunas D, E, F = 1.º, 2.º, 3.º ano; 2027 = D, 2026 = E, 2025 = F) entregue ao Valdo para pedir alinhamento ao Luciano. [FALTA: resposta do Luciano].
-- Plantas mórbidas: o critério de planta mórbida é do Paulo/Luciano; a parte estatística é nossa (Valdo: «vemos o que diz a literatura»). Hoje: Cochran, 95 %, p = 50 %, ±15 %. Apresentadas as alternativas ±10 % e ±5 % (165 plantas: 35 / 61 / 116). [FALTA: escolha da margem].
+- Plantas mórbidas: o critério de planta mórbida é do Paulo/Luciano; a parte estatística é nossa (Valdo: «vemos o que diz a literatura»). Margem escolhida pelo Valdo a 01/12/2026: ±5 % (v304; Cochran 95 %, p = 50 %, correcção para população finita: `MORB_MARGEM` em app.js; 50 plantas → 45, 165 → 116, 300 → 169, 1000 → 278; antes ±15 %). A monitoria continua com ±15 %. Teste: `testes/teste_v304.py` (LING=en / sw).
 - Suaíli: lista de 2 711 frases acrescentadas ou mudadas desde a revisão de 16/10 entregue ao Valdo (`Agrotecnia_frases em suaili para rever_20261201.xlsx`; coluna amarela «Kiswahili corrigido», ID `D|…` / `R|n`).
 - Para o plano de plantio, a monitoria do plantio e a fertilização/pulverização foi pedido ao Valdo o que falta (metas por etapa, equipas, datas, viveiros, capacidade dos transportes, critérios de verificação, aplicações por ano, produtos e pragas).

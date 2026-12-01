@@ -6484,9 +6484,11 @@ function ecraMorbidas(id, r) {
     if (r?.['f_' + k]) FOTOS.ler('morbr-' + k).then((f) => { if (f && $('#mb-fc')) { S.morbFotos[k] = f; mostrar(k, f); } }).catch(() => {});
   }
 }
-// Amostra do inventário (21/11/2026, Valdo: "Vamos usar a amostragem mais segura"): Cochran 95 %, ±15 %, com p = 50 % (a proporção de
-// plantas mórbidas não é conhecida; 50 % dá a amostra maior) e correcção para população finita: 165 plantas → 35, 300 → 38.
-const amostraMorb = (N) => tamanhoAmostra(N, 0.5);
+// Amostra do inventário (21/11/2026, Valdo: "Vamos usar a amostragem mais segura"): Cochran 95 %, com p = 50 % (a proporção de
+// plantas mórbidas não é conhecida; 50 % dá a amostra maior) e correcção para população finita. Margem ±5 % desde a v304
+// (01/12/2026, Valdo: "5%"; antes ±15 %): 50 plantas → 45, 165 → 116, 300 → 169, 1000 → 278. A monitoria continua com ±15 %.
+const MORB_MARGEM = 0.05;
+const amostraMorb = (N) => tamanhoAmostra(N, 0.5, MORB_MARGEM);
 // plantas a verificar (amostra de Cochran, como a monitoria) e o desenho do percurso; o nº de plantas observadas começa com esse número
 function amostraMorbEcra() {
   const P = S.morbP, e = $('#mb-alvo'); if (!P || !e) return;
@@ -8506,9 +8508,9 @@ const escolha = (id, ops) => `<div class="chips" id="${id}">${ops.map(([v, t]) =
 // v145 (30/10/2026, Valdo, depois da mensagem do Nuro sobre a carga de trabalho): monitoria leve — 1 dia por semana × 2 campos e
 // menos plantas por campo; o servidor pode parar o sorteio (config monitoria_pausa).
 // Nos campos pequenos a amostra aproxima-se do total de plantas (até 6 plantas: todas).
-function tamanhoAmostra(N, p = CFG.monP) {
+function tamanhoAmostra(N, p = CFG.monP, margem = CFG.monMargem) {
   if (!(N > 0)) return 0;
-  const n0 = CFG.monZ ** 2 * p * (1 - p) / CFG.monMargem ** 2;
+  const n0 = CFG.monZ ** 2 * p * (1 - p) / margem ** 2;
   return Math.min(N, Math.ceil(n0 / (1 + (n0 - 1) / N)));
 }
 const METODOS = { X: 'M12 12L88 88M88 12L12 88', W: 'M10 12L30 88L50 30L70 88L90 12', Z: 'M12 12L88 12L12 88L88 88', Diagonal: 'M12 12L88 88' };
