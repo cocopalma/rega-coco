@@ -287,11 +287,12 @@ function verMorbMapa() { return regaOn() || ['campos', 'morb'].includes(verAct()
 function mostrarVerAct() {
   const L = regaOn() ? [] : actsVisiveis(), v = verAct();
   { const d = $('#ver-lista'); if (d) { d.style.display = L.length > 1 ? '' : 'none';
-    d.innerHTML = L.map(([k, t]) => `<button data-v="${k}" class="${k === v ? 'on' : ''}" onclick="setVerAct('${k}')">${t}</button>`).join(''); } }
+    d.innerHTML = L.map(([k, t]) => botaoVerAct(k, t, v)).join(''); } }
   { const d = $('#ver-mapa'); if (d) { const vis = L.length > 1; d.style.display = vis ? '' : 'none';   // v290: no mapa os mesmos botões da lista, numa barra no topo
     const e = $('#e-mapa'); if (e) e.classList.toggle('com-ver', vis);
-    if (d.dataset.k !== L.map((x) => x[0]).join() + v) { d.dataset.k = L.map((x) => x[0]).join() + v;
-      d.innerHTML = L.map(([k, t]) => `<button data-v="${k}" class="${k === v ? 'on' : ''}" onclick="setVerAct('${k}')">${t}</button>`).join('');
+    const kk = L.map((x) => x[0]).join() + v + '|' + (expSel()?.id || '') + ($('#dd-exp') ? '^' : '');
+    if (d.dataset.k !== kk) { d.dataset.k = kk;
+      d.innerHTML = L.map(([k, t]) => botaoVerAct(k, t, v)).join('');
       }
     if (!d._ro && window.ResizeObserver) { d._ro = new ResizeObserver(() => { if (d.offsetHeight && e) e.style.setProperty('--ver-h', d.offsetHeight + 'px'); }); d._ro.observe(d); } } }
   const on = (c, x) => document.querySelectorAll(c).forEach((e) => { e.style.display = x ? '' : 'none'; });
@@ -300,8 +301,46 @@ function mostrarVerAct() {
   else { on('.leg-pl', false); on('.leg-mb', false); on('.leg-ex', false); on('.leg-cp', false); }
 }
 function expDe(id) {
-  if (!S._expIdx || S._expIdx.src !== S.expansao) { const m = {}; for (const e of S.expansao || []) for (const c of e.campos || []) if (!m[c.id]) m[c.id] = e.nome; S._expIdx = { src: S.expansao, m }; }
+  if (!S._expIdx || S._expIdx.src !== S.expansao) { const m = {}, a = {}; for (const e of S.expansao || []) for (const c of e.campos || []) { if (!m[c.id]) m[c.id] = e.nome; (a[e.id] = a[e.id] || new Set()).add(c.id); } S._expIdx = { src: S.expansao, m, a }; }
   return S._expIdx.m[id] || null;
+}
+// v309 (01/12/2026, Valdo: «uma dropdown list… ao clicar no titulo ele abria as areas e o utilizador escolhia a area que lhe conviesse»):
+// na vista «Áreas de expansão» escolhe-se uma área (ou todas); vale para o Mapa e para os Campos e fica no telefone
+const expSel = () => { const id = S.expSel ?? LS.get('expSel', ''); return id ? (S.expansao || []).find((e) => e.id === id) || null : null; };
+function naExp(id) { if (!expDe(id)) return false; const e = expSel(); return !e || !!S._expIdx.a[e.id]?.has(id); }
+function nomeCurtoExp(e) { let n = e.nome || ''; for (const p of ['Área de expansão 2027 · ', 'Área de expansão · ']) if (n.startsWith(p)) n = n.slice(p.length); return n.charAt(0).toUpperCase() + n.slice(1); }
+function botaoVerAct(k, t, v) {
+  if (k !== 'exp') return `<button data-v="${k}" class="${k === v ? 'on' : ''}" onclick="setVerAct('${k}')">${t}</button>`;
+  const e = expSel(), ab = $('#dd-exp') ? '▴' : '▾';
+  return `<button data-v="exp" class="${k === v ? 'on' : ''}" onclick="tocarExp(this)">${e ? `🗺 <span>${esc(nomeCurtoExp(e))}</span>` : `<span>${t}</span>`} ${ab}</button>`;
+}
+function tocarExp(b) {
+  const bar = b.closest('.ver-act')?.id || 'ver-mapa';
+  if ($('#dd-exp')) { fecharListaExp(); return; }
+  if (verAct() !== 'exp') setVerAct('exp');
+  abrirListaExp(bar);
+}
+function fecharListaExp() { $('#dd-exp')?.remove(); document.removeEventListener('pointerdown', foraListaExp, true); mostrarVerAct(); }
+function foraListaExp(ev) { const d = $('#dd-exp'); if (d && !d.contains(ev.target) && !ev.target.closest?.('button[data-v="exp"]')) fecharListaExp(); }
+function abrirListaExp(bar) {
+  $('#dd-exp')?.remove();
+  const L = [...(S.expansao || [])].sort((a, b) => nomeCurtoExp(a).localeCompare(nomeCurtoExp(b), 'pt', { sensitivity: 'base' }));
+  const sel = expSel()?.id || '', uni = new Set(L.flatMap((e) => (e.campos || []).map((c) => c.id))).size;
+  const ha = (e) => ((+e.area_m2 || areaPontos(e.poligono)) / 10000).toLocaleString(LOC, { maximumFractionDigits: (+e.area_m2 || 0) < 100000 ? 1 : 0 });
+  const it = (id, b, sub, tag) => `<button class="dd-i${id === sel ? ' on' : ''}" data-id="${esc(id)}" onclick="escolherExp('${esc(id)}')"><span class="dd-r"></span><span class="dd-t"><b><span>${b}</span>${tag ? ` <span class="dd-tag">${tag}</span>` : ''}</b><small>${sub}</small></span></button>`;
+  const d = document.createElement('div'); d.id = 'dd-exp';
+  d.innerHTML = `<div class="dd-h">Escolha a área de expansão</div>` + it('', 'Todas as áreas de expansão', `${L.length} áreas · ${uni} campos dentro`)
+    + L.map((e) => it(e.id, esc(nomeCurtoExp(e)), `<span>${esc(e.comunidade || 'sem comunidade')}</span> · <span>${ha(e)} ha · ${(e.campos || []).length} campos dentro</span>`, e.ano && !nomeCurtoExp(e).includes(String(e.ano)) ? String(e.ano) : '')).join('');
+  document.body.appendChild(d);
+  const r = $('#' + bar)?.getBoundingClientRect(), nv = $('#nav')?.getBoundingClientRect();
+  d.style.top = Math.round((r ? r.bottom : 60) + 6) + 'px'; d.style.bottom = Math.round((nv ? innerHeight - nv.top : 0) + 8) + 'px';
+  setTimeout(() => document.addEventListener('pointerdown', foraListaExp, true), 0);
+  mostrarVerAct();
+}
+function escolherExp(id) {
+  S.expSel = id; LS.set('expSel', id); fecharListaExp();
+  if ($('#e-mapa')?.classList.contains('on')) desenharMapa(true); else { S.expEnq = true; desenharMapa(); }
+  desenharLista();
 }
 function situacaoMorb(a) {
   const m = infoMorb(a.id);
@@ -309,7 +348,7 @@ function situacaoMorb(a) {
 }
 const situacaoCampo = (a) => (a.activista_id ? { cod: 'campo', txt: `Equipa de ${nomeAct(a.activista_id)}` } : { cod: 'sem', txt: 'Sem activista' });
 const soExpMapa = () => !regaOn() && verAct() === 'exp' && !S.planoIds;
-function situacaoExp(a) { const e = expDe(a.id); return e ? { cod: 'exdentro', txt: `Na área de expansão: ${e}` } : { cod: 'exfora', txt: 'Fora da expansão' }; }
+function situacaoExp(a) { const e = expDe(a.id); return e ? { cod: 'exdentro', txt: expSel() ? 'Dentro da área' : `Na área de expansão: ${e}` } : { cod: 'exfora', txt: 'Fora da expansão' }; }
 function situacaoCr(a) {
   const C = crCache(), t0 = C.tot[a.id] || { c: 0, m: 0 };
   const t = C.fila.filter((y) => y.area_id === a.id).reduce((r, y) => ({ c: r.c + (y.cavaroda || 0), m: r.m + (y.mulching || 0) }), { c: t0.c || 0, m: t0.m || 0 });
@@ -1328,7 +1367,7 @@ function desenharMapa(enquadrar = false) {
   const pts = [];
   const fa = $('#f-act')?.value;
   const pvm = verProj() ? S.projVer : 'rega';   // v268: retirados / fora do plano: só esses; todos: os da rega e os outros
-  for (const a of pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => expDe(x.id)) : !regaOn() && verAct() === 'plt' ? visiveis().filter(campoPlantio) : visiveis()) {   // v295 (Valdo, 30/11): vista «Áreas de expansão» = as áreas e só os campos que caem dentro delas
+  for (const a of pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => naExp(x.id)) : !regaOn() && verAct() === 'plt' ? visiveis().filter(campoPlantio) : visiveis()) {   // v295 (Valdo, 30/11): vista «Áreas de expansão» = as áreas e só os campos que caem dentro delas
     // v139 (29/10/2026, Valdo): a área medida pelo activista aparece a tracejado enquanto não é aprovada (também nos campos sem coordenada)
     const prop = Array.isArray(a.poligono_proposto) && a.poligono_proposto.length >= 3 ? a.poligono_proposto : null;
     if (a.latitude == null && !prop) continue;
@@ -1374,7 +1413,7 @@ function desenharMapa(enquadrar = false) {
       .on('click', () => { if (pontoRegua([q.lat, q.lon], q.nome)) setTimeout(() => mapa.closePopup(), 0); }).addTo(camada);
   }
   if (!S.planoIds) desenharExpansao();
-  if (enquadrar && soExpMapa()) (S.expansao || []).forEach((e) => (e.poligono || []).forEach(([x, y]) => pts.push([y, x])));
+  if (enquadrar && soExpMapa()) (expSel() ? [expSel()] : S.expansao || []).forEach((e) => (e.poligono || []).forEach(([x, y]) => pts.push([y, x])));
   if (enquadrar && pts.length) mapa.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
   marcasItinerario();
   desenharRotulos();
@@ -1882,7 +1921,7 @@ function desenharExpansao() {
   const l2 = $('#leg-exp2'); if (l2) l2.style.display = vx() && S.expansao.some((e) => (e.campos || []).some((c) => !c.activa && c.lat != null)) ? '' : 'none';
   if (expPts) expPts.clearLayers();
   if (!vx() || modoManut()) return;
-  for (const e of S.expansao) {
+  for (const e of soExpMapa() && expSel() ? [expSel()] : S.expansao) {   // v309: só a área escolhida
     if (!Array.isArray(e.poligono) || e.poligono.length < 3) continue;
     const clique = (ev) => { if (S.regua) { L.DomEvent.stopPropagation(ev); pontoRegua([ev.latlng.lat, ev.latlng.lng], e.nome); return; } fichaExpansao(e.id); };
     // v266 (26/11/2026, Valdo: "Quero poder clicar nos campos dentro do poligono de expansao… sem me abrir a area grande"): o limite não
@@ -3433,7 +3472,19 @@ function rotulosProj() {
   const f = $('#f-proj'); if (f) [...f.options].forEach((o) => { o.textContent = (o.value === 'rega' ? '' : '🗂 ') + PROJ_TXT[o.value]; });
   const b = $('#b-proj'); if (b) b.textContent = regaOn() ? '🗂 Campos fora da rega' : '🗂 Campos fora da lista activa';
 }
+function infoExpLista() {   // v309: cartão da área de expansão escolhida, por cima da lista
+  const d = $('#exp-info'); if (!d) return;
+  const e = !regaOn() && verAct() === 'exp' ? expSel() : null;
+  if (!e) { d.style.display = 'none'; d.innerHTML = ''; return; }
+  const C = e.campos || [], nr = C.filter((c) => c.na_rega).length;
+  const ha = ((+e.area_m2 || areaPontos(e.poligono)) / 10000).toLocaleString(LOC, { maximumFractionDigits: (+e.area_m2 || 0) < 100000 ? 1 : 0 });
+  d.style.display = '';
+  d.innerHTML = `<div><b>${esc(nomeCurtoExp(e))}</b> · <span>${esc(e.comunidade || 'sem comunidade')}</span> · ${ha} ha</div>
+    <div>${C.length} campos dentro da área (${nr} estavam na rega)</div>
+    <div class="ex-acc"><a onclick="verExpNoMapa('${esc(e.id)}')">📍 Ver a área no mapa</a> · <a onclick="fichaExpansao('${esc(e.id)}')">Abrir a área de expansão</a></div>`;
+}
 function desenharLista() {
+  infoExpLista();
   rotulosProj();
   if (modoManut()) return desenharListaManut();
   { const on = regaOn(), fs = $('#f-sit');   // v279: as situações da rega só com a rega ligada; sem rega, as da cava-roda
@@ -3448,7 +3499,7 @@ function desenharLista() {
   const fa = $('#f-act').value; if (fa) L2 = L2.filter((a) => (fa === '__sem' ? !a.activista_id : a.activista_id === fa));
   if (com) { const [c, z] = com.split('|'); L2 = L2.filter((a) => a.comunidade === c && (z === undefined || (a.zona || '') === z)); }
   if (!regaOn() && verAct() === 'plt') L2 = L2.filter(campoPlantio);   // v300: só os campos da campanha do plantio
-  if (!regaOn() && verAct() === 'exp') L2 = L2.filter((a) => expDe(a.id));   // v295 (Valdo, 30/11): só os campos que caem dentro das áreas de expansão
+  if (!regaOn() && verAct() === 'exp') L2 = L2.filter((a) => naExp(a.id));   // v295 (Valdo, 30/11): só os campos que caem dentro das áreas de expansão
   if (txt) L2 = L2.filter((a) => (a.produtor || '').toLowerCase().includes(txt) || a.pr.toLowerCase().includes(txt));
   const todas = L2.map((a) => ({ a, s: situacao(a), d: S.pos ? distCampo(a, S.pos) : null }));
   const filtra = (v, L) => v === 'nunca' ? L.filter((x) => nuncaAgua(x.a))   // v204: nem na app, nem no WhatsApp
@@ -8988,9 +9039,10 @@ function aviso(t, tipo = 'info') {
   document.body.appendChild(el); setTimeout(() => el.remove(), 4500);
 }
 function mudar(e) {
+  if ($('#dd-exp')) fecharListaExp();
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.e === e));
   document.querySelectorAll('.ecra').forEach((s) => s.classList.toggle('on', s.id === 'e-' + e));
-  if (e === 'mapa') setTimeout(() => mapa.invalidateSize(), 50);
+  if (e === 'mapa') setTimeout(() => { mapa.invalidateSize(); if (S.expEnq) { S.expEnq = false; if (soExpMapa()) desenharMapa(true); } }, 50);   // v309: enquadra a área escolhida nos Campos
   if (e === 'lista') desenharLista();
   if (e === 'hoje') desenharHoje({ auto: true });        // v249: ao passar de separador não repete os pedidos do último minuto
   if (e === 'gestao') desenharGestao();
