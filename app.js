@@ -324,13 +324,14 @@ function fecharListaExp() { $('#dd-exp')?.remove(); document.removeEventListener
 function foraListaExp(ev) { const d = $('#dd-exp'); if (d && !d.contains(ev.target) && !ev.target.closest?.('button[data-v="exp"]')) fecharListaExp(); }
 function abrirListaExp(bar) {
   $('#dd-exp')?.remove();
-  const L = [...(S.expansao || [])].sort((a, b) => nomeCurtoExp(a).localeCompare(nomeCurtoExp(b), 'pt', { sensitivity: 'base' }));
+  const L = [...(S.expansao || [])].sort((a, b) => (estExp(a) === 'descartada') - (estExp(b) === 'descartada') || nomeCurtoExp(a).localeCompare(nomeCurtoExp(b), 'pt', { sensitivity: 'base' }));
   const sel = expSel()?.id || '', uni = new Set(L.flatMap((e) => (e.campos || []).map((c) => c.id))).size;
   const ha = (e) => ((+e.area_m2 || areaPontos(e.poligono)) / 10000).toLocaleString(LOC, { maximumFractionDigits: (+e.area_m2 || 0) < 100000 ? 1 : 0 });
   const it = (id, b, sub, tag) => `<button class="dd-i${id === sel ? ' on' : ''}" data-id="${esc(id)}" onclick="escolherExp('${esc(id)}')"><span class="dd-r"></span><span class="dd-t"><b><span>${b}</span>${tag ? ` <span class="dd-tag">${tag}</span>` : ''}</b><small>${sub}</small></span></button>`;
   const d = document.createElement('div'); d.id = 'dd-exp';
   d.innerHTML = `<div class="dd-h">Escolha a área de expansão</div>` + it('', 'Todas as áreas de expansão', `${L.length} áreas · ${uni} campos dentro`)
-    + L.map((e) => it(e.id, esc(nomeCurtoExp(e)), `<span>${esc(e.comunidade || 'sem comunidade')}</span> · <span>${ha(e)} ha · ${(e.campos || []).length} campos dentro</span>`, e.ano && !nomeCurtoExp(e).includes(String(e.ano)) ? String(e.ano) : '')).join('');
+    + L.map((e) => it(e.id, esc(nomeCurtoExp(e)), `<span>${esc(e.comunidade || 'sem comunidade')}</span> · <span>${ha(e)} ha · ${(e.campos || []).length} campos dentro</span>`
+      + (estExp(e) !== 'avaliacao' ? ` · ${EST_EXP[estExp(e)].ic} <span>${EST_EXP[estExp(e)].t}</span>` : ''), e.ano && !nomeCurtoExp(e).includes(String(e.ano)) ? String(e.ano) : '')).join('');
   if (souGestorPrincipal()) d.innerHTML += `<button class="dd-i dd-ret" id="dd-ret" onclick="fecharListaExp();ecraRetirarExp()">🗑 <span>Retirar áreas de expansão…</span></button>`;   // v310
   document.body.appendChild(d);
   const r = $('#' + bar)?.getBoundingClientRect(), nv = $('#nav')?.getBoundingClientRect();
@@ -486,7 +487,7 @@ function marcarRecusa(fila, item, e, tabela, igual = (x) => x.id === item.id) {
 function avisoRecusado(e, txt, tipo) { problemaApp('envio_descartado', String(e?.message || ''), { codigo: e?.code || null }); aviso(txt, tipo); }
 // v302 (01/12/2026, Valdo: «Trata disto»): todas as filas guardam o que o servidor recusa (antes, queimadas, acompanhamentos,
 // inventários, sugestões, manutenção, coqueiros, medições, recontagens e monitorias deitavam-no fora)
-const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon'];
+const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp'];
 // v302: fotografia recusada pelo armazenamento (4xx: formato, tamanho, permissão) = recusa como as outras; sem rede ou servidor ocupado pára o envio
 function fotoRecusada(e) { const st = +(e?.status || e?.statusCode || 0), m = String(e?.message || ''); return st >= 400 && st < 500 && ![401, 408, 429].includes(st) && !/JWT|fetch|network|abort|timeout/i.test(m); }
 const erroFoto = (e) => ({ code: 'FOTO' + (e?.status || e?.statusCode || ''), message: 'Fotografia: ' + String(e?.message || '') });
@@ -622,6 +623,7 @@ async function sincronizarAgora(silencioso) {
   if (!erro) erro = await enviarQueimadas();
   if (!erro) erro = await enviarAcomp();
   if (!erro && LS.get('filaMorb', []).length) erro = await enviarMorb();
+  if (!erro && LS.get('filaExp', []).length) erro = await enviarExp();   // v311
   if (!erro) erro = await enviarSugestoes();
   if (!erro && filaMan().length) erro = await enviarManut();
   if (!erro && filaCoq().length) erro = await enviarCoq();
@@ -639,7 +641,7 @@ async function sincronizarAgora(silencioso) {
   if ($('#pe-lista')) ecraPorEnviar();   // ecrã «Registos por enviar» aberto: actualiza
 }
 function nPorEnviar() {
-  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
+  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaExp', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
 }
 // v302 (passo C, decisão do Valdo de 10/11/2026: aviso depois de 1 hora, para o técnico e o supervisor): o telefone diz ao servidor
 // quantos registos tem por enviar e quais o servidor recusou; no máximo de 30 em 30 min, ou logo que isso muda
@@ -892,7 +894,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -1928,7 +1930,11 @@ function desenharExpansao() {
     // v266 (26/11/2026, Valdo: "Quero poder clicar nos campos dentro do poligono de expansao… sem me abrir a area grande"): o limite não
     // responde ao toque (o toque vai para o campo que está por baixo); a ficha da área abre-se pela etiqueta
     // v295: também na vista «Áreas de expansão» há campos por baixo (os que caem dentro): o limite não responde ao toque
-    L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: '#ad1457', weight: 3, dashArray: '10 6', opacity: S.modoPerc ? .5 : .95, fillColor: '#ad1457', fillOpacity: soExpMapa() ? .12 : .05, interactive: false }).addTo(camada);
+    const est = estExp(e), cor = EST_EXP[est].cor, desc = est === 'descartada';   // v311: cor pelo estado; descartada fica apagada
+    L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: cor, weight: desc ? 2 : 3, dashArray: '10 6', opacity: S.modoPerc || desc ? .5 : .95, fillColor: cor, fillOpacity: desc ? .03 : soExpMapa() ? .12 : .05, interactive: false }).addTo(camada);
+    const u = e.ultimo || {};                               // v311: limites medidos na última avaliação (parte limpa a verde, área total a tracejado)
+    if (Array.isArray(u.poligono_total) && u.poligono_total.length > 2) L.polygon(u.poligono_total.map(([x, y]) => [y, x]), { color: '#4a148c', weight: 2, dashArray: '4 4', fill: false, opacity: .9, interactive: false }).addTo(camada);
+    if (Array.isArray(u.poligono_limpo) && u.poligono_limpo.length > 2) L.polygon(u.poligono_limpo.map(([x, y]) => [y, x]), { color: '#1b5e20', weight: 2, fillColor: '#43a047', fillOpacity: .3, opacity: .95, interactive: false }).addTo(camada);
     // os campos dentro da área que não estão no mapa (fora do plano de rega, ou de outra lista) ficam como pontos cinzentos que abrem uma ficha curta;
     // v267: só com o mapa aproximado (zoom ≥ ZOOM_EXP_PTS), para não encher a área de pontos
     for (const c of e.campos || []) {
@@ -1936,7 +1942,7 @@ function desenharExpansao() {
       L.circleMarker([+c.lat, +c.lon], { radius: 6, color: '#fff', weight: 1.5, fillColor: c.nao_existe ? '#bdbdbd' : '#757575', fillOpacity: .9 })
         .on('click', (ev) => { if (S.regua) { L.DomEvent.stopPropagation(ev); pontoRegua([+c.lat, +c.lon], c.produtor || c.id); return; } L.DomEvent.stopPropagation(ev); fichaCampoExp(e.id, c.id); }).addTo(expPts);
     }
-    L.marker(centroPol(e.poligono), { icon: L.divIcon({ className: '', html: `<span class="ic-exp"><span>${esc(e.nome)}</span> · ${haExp(e)} ha</span>`, iconSize: null, iconAnchor: [0, 0] }) })
+    L.marker(centroPol(e.poligono), { icon: L.divIcon({ className: '', html: `<span class="ic-exp ic-${estExp(e)}">${estExp(e) !== 'avaliacao' ? EST_EXP[estExp(e)].ic + ' ' : ''}<span>${esc(e.nome)}</span> · ${haExp(e)} ha</span>`, iconSize: null, iconAnchor: [0, 0] }) })
       .on('click', clique).addTo(camada);
   }
   zoomExpPts();
@@ -1993,6 +1999,7 @@ function fichaExpansao(id) {
   const C = e.campos || [], rg = regaOn(), estava = (c) => (rg || c.na_rega == null ? c.activa : c.na_rega),
     naRega = C.filter(estava), fora = C.filter((c) => !estava(c)), linha = (c) => linhaCampoExp(e, c), ap = areaPorPlantar(e);
   folha(`<h2><span>${esc(e.nome)}</span></h2>
+    ${cartaoEstadoExp(e)}${cartaoAvalExp(e)}
     <div class="cartao"><div class="lin"><span>Comunidade</span><b class="sem-trad">${esc(e.comunidade || '—')}</b></div>
     <div class="lin"><span>Área</span><b>${haExp(e)} ha</b></div>
     <div class="lin"><span>Campos da base dentro da área</span><b>${C.length}</b></div>
@@ -2007,6 +2014,7 @@ function fichaExpansao(id) {
     <p class="pequeno">Só entram os campos da base com coordenada dentro do limite. Os produtores sem campo na base não aparecem.</p>
     ${souGestorPrincipal() ? `<button class="btn aviso" id="exp-ret" onclick="ecraRetirarExp('${esc(e.id)}')">🗑 Retirar esta área de expansão</button>` : ''}
     <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
+  registosExpFicha(e.id);
 }
 // v310 (01/12/2026, Valdo: «coloca um botao para eu retirar as areas de expansao que eu quiser retirar»): só o gestor principal;
 // a área sai para todos (não se apaga: fica com quem, quando e porquê) e pode voltar com «Repor». Precisa de rede.
@@ -2053,6 +2061,221 @@ async function ecraRetirarExp(pre) {
     aviso('Área de expansão reposta.');
     ecraRetirarExp();
   }));
+}
+// ---------- v311 (01/12/2026, Valdo, depois da reunião «Revisão das áreas de expansão de plantio») ----------
+// 1) Estado de cada área: Em avaliação / Prioritária / Em espera (condição) / Descartada. Só o gestor muda (com rede). As descartadas
+//    ficam a cinzento no mapa («Coloca só apagada»): não se perdem e podem voltar.
+// 2) Avaliação no campo («criar uns botões… a meter-lhes informação direta, em vez de… escrever no WhatsApp»): limpeza, água, dono,
+//    o que falta e prazo, outras informações, até 4 fotografias pequenas (1024 px, JPEG 60 %). Valdo (18:16): «se uma parte está limpa e a
+//    outra não, é importante medir as duas… Não fica apenas discurso»: mede-se a parte limpa e a área total andando pela borda (como a
+//    medição dos campos). Técnico, supervisor e gestor; funciona sem rede (fila filaExp; fotografias no telefone exp-<id>-<n>).
+const EST_EXP = { avaliacao: { ic: '🔎', t: 'Em avaliação', cor: '#ad1457' }, prioritaria: { ic: '⭐', t: 'Prioritária', cor: '#2e7d32' },
+  espera: { ic: '⏳', t: 'Em espera', cor: '#ef8f00' }, descartada: { ic: '✕', t: 'Descartada', cor: '#9e9e9e' } };
+const estExp = (e) => (EST_EXP[e?.estado] ? e.estado : 'avaliacao');
+const podeEstadoExp = () => S.perfil?.papel === 'gestor' && !S.perfil?.so_teste;
+const podeRegExp = () => ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel) && !S.perfil?.so_teste;
+const MAX_FOTOS_EXP = 4;
+const LIMPEZA_EXP = [['limpa', 'Está limpa'], ['parcial', 'Só uma parte está limpa'], ['por_limpar', 'Está por limpar']];
+const GARANTE_EXP = [['sim', 'Sim'], ['nao', 'Não'], ['nao_sabe', 'Não sabe']];
+const AGUA_EXP = [['furo', 'Furo'], ['poco', 'Poço'], ['linha_agua', 'Linha de água / baixa'], ['tanque', 'Tanque'], ['nenhuma', 'Não há água'], ['outra', 'Outra']];
+const AGUA_QUEM_EXP = [['dono', 'O dono'], ['projecto', 'O projecto'], ['por_decidir', 'Por decidir']];
+const DONO_EXP = [['engajado', 'Engajado'], ['interessado', 'Interessado'], ['por_contactar', 'Por contactar'], ['nao_interessado', 'Não interessado']];
+const txtOp = (L, v) => (L.find((x) => x[0] === v) || [null, v || '—'])[1];
+const haM2 = (m2) => (m2 / 1e4).toLocaleString(LOC, { maximumFractionDigits: 2 });
+function cartaoEstadoExp(e) {
+  const k = estExp(e), x = EST_EXP[k];
+  return `<div class="cartao" id="exp-estado" style="border-left:5px solid ${x.cor}"><div class="lin"><span>Estado</span><b>${x.ic} <span>${x.t}</span></b></div>
+    ${e.estado_condicao ? `<p class="pequeno" style="margin:4px 0 0"><span>${k === 'espera' ? 'Condição:' : k === 'descartada' ? 'Motivo:' : 'Nota:'}</span> <span class="sem-trad">${esc(e.estado_condicao)}</span></p>` : ''}
+    ${e.estado_em ? `<p class="pequeno" style="margin:2px 0 0">${fmtData(e.estado_em)}${e.estado_por ? ` · <span class="sem-trad">${esc(e.estado_por)}</span>` : ''}</p>` : ''}
+    ${podeEstadoExp() ? `<button class="chip" id="exp-mudar-estado" style="margin-top:6px" onclick="ecraEstadoExp('${esc(e.id)}')">Mudar o estado</button>` : ''}</div>`;
+}
+function resumoRegExp(r) {
+  const L = [];
+  L.push(`<div class="lin"><span>Limpeza</span><b><span>${txtOp(LIMPEZA_EXP, r.limpeza)}</span>${r.limpeza !== 'limpa' && r.limpeza_garantida ? ` · <span>o dono garante limpar:</span> <span>${txtOp(GARANTE_EXP, r.limpeza_garantida)}</span>` : ''}</b></div>`);
+  if (r.area_limpa_m2 != null || r.ha_limpos != null) L.push(`<div class="lin"><span>Parte limpa</span><b>${r.area_limpa_m2 != null ? `${haM2(r.area_limpa_m2)} ha <span>(medida)</span>` : `${num(r.ha_limpos)} ha <span>(estimativa)</span>`}</b></div>`);
+  if (r.area_total_m2 != null || r.ha_possiveis != null) L.push(`<div class="lin"><span>Área total</span><b>${r.area_total_m2 != null ? `${haM2(r.area_total_m2)} ha <span>(medida)</span>` : `${num(r.ha_possiveis)} ha <span>(estimativa)</span>`}</b></div>`);
+  L.push(`<div class="lin"><span>Água</span><b><span>${txtOp(AGUA_EXP, r.agua)}</span>${r.agua_quem ? ` · <span>quem faz:</span> <span>${txtOp(AGUA_QUEM_EXP, r.agua_quem)}</span>` : ''}${r.agua_prazo ? ` · <span>até</span> ${fmtData(r.agua_prazo)}` : ''}</b></div>`);
+  if (r.agua_obs) L.push(`<p class="pequeno sem-trad" style="margin:2px 0">${esc(r.agua_obs)}</p>`);
+  if (r.dono || r.dono_situacao) L.push(`<div class="lin"><span>Dono</span><b><span class="sem-trad">${esc(r.dono || '—')}</span>${r.dono_situacao ? ` · <span>${txtOp(DONO_EXP, r.dono_situacao)}</span>` : ''}</b></div>`);
+  if (r.falta || r.prazo) L.push(`<div class="lin"><span>O que falta fazer</span><b><span class="sem-trad">${esc(r.falta || '—')}</span>${r.prazo ? ` · <span>até</span> ${fmtData(r.prazo)}` : ''}</b></div>`);
+  if (r.notas) L.push(`<p class="pequeno" style="margin:4px 0 0"><span>Outras informações:</span> <span class="sem-trad">${esc(r.notas)}</span></p>`);
+  const F = (r.fotos || []).filter((c) => fotoVisivel(c));
+  if (F.length) L.push(`<div class="chips" style="margin-top:4px">${F.map((c, i) => `<button class="chip" onclick="verFoto('rega-fotos','${esc(c)}','📷 ${i + 1}')">📷 ${i + 1}</button>`).join('')}</div>`);
+  return L.join('');
+}
+function cartaoAvalExp(e) {
+  const u = e.ultimo, n = +e.n_registos || 0, loc = LS.get('filaExp', []).filter((x) => x.area_id === e.id);
+  return `<div class="cartao" id="exp-aval"><h3 style="font-size:15px;margin:0 0 4px">📋 Avaliação no campo</h3>
+    ${u ? `<p class="pequeno" style="margin:0 0 4px"><span>Última:</span> ${fmtData(u.feito_em)} · <span class="sem-trad">${esc(u.quem || '—')}</span>${n > 1 ? ` · ${n} <span>avaliações</span>` : ''}</p>${resumoRegExp(u)}`
+      : '<p class="pequeno" style="margin:0">Ainda sem avaliação registada na app.</p>'}
+    ${loc.length ? `<p class="pequeno" style="margin:6px 0 0">📱 ${loc.length} <span>avaliação(ões) no telefone, por enviar.</span></p>` : ''}
+    ${podeRegExp() ? `<button class="btn" id="exp-reg" style="margin:8px 0 0" onclick="ecraRegExp('${esc(e.id)}')">➕ Registar a avaliação</button>` : ''}
+    <div id="exp-regs"></div></div>`;
+}
+// histórico (avaliações anteriores) carregado depois de abrir a ficha
+async function registosExpFicha(eid) {
+  if (!navigator.onLine) return;
+  let L = []; try { const r = await sb.rpc('registos_expansao', { p_area: eid }); if (!r.error && Array.isArray(r.data)) L = r.data; } catch {}
+  const d = $('#exp-regs'); if (!d || L.length < 1) return;
+  d.innerHTML = `<details style="margin-top:8px"><summary class="pequeno"><span>Ver todas as avaliações</span> (${L.length})</summary>${L.map((r) => `<div style="border-top:1px solid var(--linha,#e5e5e5);padding:6px 0">
+    <p class="pequeno" style="margin:0 0 2px"><b>${fmtData(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span></p>${resumoRegExp(r)}
+    ${r.meu || podeEstadoExp() ? `<button class="chip exp-rem" data-id="${esc(r.id)}" style="margin-top:4px">Remover (engano)</button>` : ''}</div>`).join('')}</details>`;
+  d.querySelectorAll('.exp-rem').forEach((b) => (b.onclick = async () => {
+    if (!confirm('Remover esta avaliação (registo feito por engano)?')) return;
+    const x = await sb.rpc('remover_registo_expansao', { p_id: b.dataset.id });
+    if (x.error) return aviso(semRede(x.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : x.error.message, 'erro');
+    aviso('Avaliação removida.', 'ok'); await carregarExpansao(); fichaExpansao(eid);
+  }));
+}
+function ecraEstadoExp(eid) {
+  const e = (S.expansao || []).find((x) => x.id === eid); if (!e || !podeEstadoExp()) return;
+  let est = estExp(e);
+  folha(`<h2>Estado da área de expansão</h2><p class="pequeno sem-trad">${esc(e.nome)}</p>
+    ${escolha('ex-est', Object.entries(EST_EXP).map(([k, x]) => [k, `${x.ic} ${x.t}`]))}
+    <label id="ex-cond-l">Nota (opcional)</label><textarea id="ex-cond" rows="2"></textarea>
+    <p class="pequeno">As áreas descartadas ficam a cinzento no mapa e no fim da lista. Podem voltar a qualquer estado.</p>
+    <div id="ex-msg"></div>
+    <button class="btn" id="ex-ok">Gravar</button><button class="btn sec" onclick="fichaExpansao('${esc(eid)}')">Cancelar</button>`);
+  if (e.estado_condicao) $('#ex-cond').value = e.estado_condicao;
+  const rot = () => { $('#ex-cond-l').textContent = est === 'espera' ? 'Condição (obrigatória)' : est === 'descartada' ? 'Motivo (obrigatório)' : 'Nota (opcional)';
+    $('#ex-cond').placeholder = est === 'espera' ? 'Ex.: entra se a área estiver limpa até Janeiro' : est === 'descartada' ? 'Ex.: o dono não tem condições de limpar' : ''; };
+  document.querySelectorAll('#ex-est .chip').forEach((b) => { b.classList.toggle('on', b.dataset.v === est); b.onclick = () => {
+    est = b.dataset.v; document.querySelectorAll('#ex-est .chip').forEach((x) => x.classList.toggle('on', x === b)); rot(); }; });
+  rot();
+  $('#ex-ok').onclick = async () => {
+    const c = $('#ex-cond').value.trim(), m = $('#ex-msg');
+    if ((est === 'espera' || est === 'descartada') && c.length < 3) return (m.innerHTML = `<div class="msg erro">${est === 'espera' ? 'Escreva a condição.' : 'Escreva o motivo.'}</div>`);
+    if (!navigator.onLine) return (m.innerHTML = '<div class="msg erro">Sem rede. Tente de novo quando tiver rede.</div>');
+    const b = $('#ex-ok'); b.disabled = true;
+    const r = await sb.rpc('definir_estado_expansao', { p_id: eid, p_estado: est, p_condicao: c || null });
+    b.disabled = false;
+    if (r.error) return (m.innerHTML = `<div class="msg erro">${semRede(r.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : esc(r.error.message)}</div>`);
+    Object.assign(e, { estado: est, estado_condicao: c || null, estado_em: new Date().toISOString(), estado_por: S.perfil?.nome });
+    LS.set('expansao', S.expansao); desenharMapa(); desenharLista();
+    aviso('Estado da área gravado.', 'ok'); fichaExpansao(eid);
+  };
+}
+// formulário da avaliação; o rascunho fica no telefone (rascExp) para voltar depois de medir ou se o Android fechar o Chrome na câmara
+function areaMedirExp(id) {
+  const [, eid, parte] = id.split(':'), e = (S.expansao || []).find((x) => x.id === eid); if (!e) return null;
+  return { id, exp: true, produtor: `${parte === 'limpa' ? 'parte limpa' : 'área total'} · ${nomeCurtoExp(e)}` };
+}
+function medirExp(eid, parte) {
+  guardarRascExp(eid);
+  if (rascLer('rascMedir')?.area_id !== `expm:${eid}:${parte}`) LS.del('rascMedir');
+  ecraMedir(`expm:${eid}:${parte}`);
+}
+function gravarMedicaoExp(M, P) {
+  const [, eid, parte] = M.id.split(':'), r = rascLer('rascExp') || { perfil: S.perfil?.id, eid };
+  const med = { ...(r.med || {}), [parte]: { pts: P, m2: Math.round(areaPontos(P) * 10) / 10, prec: M.melhor || null } };
+  rascGuardar('rascExp', { perfil: S.perfil?.id, eid, med });
+  LS.del('rascMedir'); S.medir = null;
+  ecraRegExp(eid, rascLer('rascExp'));
+  $('#rx2-msg').innerHTML = `<div class="msg ok">${parte === 'limpa' ? 'Parte limpa medida' : 'Área total medida'}: ${textoArea(med[parte].m2)}.</div>`;
+}
+const vEsc = (id) => document.querySelector(`#${id} .chip.on`)?.dataset.v || '';
+function guardarRascExp(eid) {
+  if (!$('#rx2-falta')) return;
+  rascGuardar('rascExp', { perfil: S.perfil?.id, eid, limpeza: vEsc('rx2-limp'), garante: vEsc('rx2-gar'), agua: vEsc('rx2-agua'), aguaQuem: vEsc('rx2-aquem'),
+    donoSit: vEsc('rx2-dsit'), haL: $('#rx2-hal').value, haT: $('#rx2-hat').value, aguaPrazo: $('#rx2-apz').value, aguaObs: $('#rx2-aobs').value,
+    dono: $('#rx2-dono').value, falta: $('#rx2-falta').value, prazo: $('#rx2-prazo').value, notas: $('#rx2-notas').value, nfotos: (S.expFotos || []).length });
+}
+function ecraRegExp(eid, r) {
+  const e = (S.expansao || []).find((x) => x.id === eid); if (!e || !podeRegExp()) return;
+  if (!r) { LS.del('rascExp'); LS.del('rascMedir'); S.expFotos = []; for (let i = 0; i < MAX_FOTOS_EXP; i++) FOTOS.apagar('expr-' + i).catch(() => {}); }
+  const med = r?.med || {};
+  const linhaMed = (parte, t) => `<div class="lin"><span>${t}</span><b>${med[parte] ? `${textoArea(med[parte].m2)} ✓` : '<span>Por medir</span>'}</b></div>
+    <button class="chip" id="rx2-m-${parte}" onclick="medirExp('${esc(eid)}','${parte}')">📐 ${med[parte] ? '<span>Medir de novo</span>' : `<span>${parte === 'limpa' ? 'Medir a parte limpa' : 'Medir a área total'}</span>`}</button>`;
+  folha(`<h2>📋 Avaliação da área de expansão</h2>${r?.camara ? AVISO_CAMARA : ''}<p class="pequeno sem-trad">${esc(e.nome)}</p>
+    <label>Limpeza da área (obrigatório)</label>${escolha('rx2-limp', LIMPEZA_EXP)}
+    <div id="rx2-gar-b"><label>O dono garante que limpa a área?</label>${escolha('rx2-gar', GARANTE_EXP)}</div>
+    <div class="cartao" id="rx2-med" style="margin-top:8px"><h3 style="font-size:14px;margin:0 0 4px">📐 Medir no campo</h3>
+      <p class="pequeno" style="margin:0 0 6px">Ande pela borda com o telefone, como na medição dos campos. Se só uma parte está limpa, meça as duas: primeiro a parte limpa, depois a área total.</p>
+      ${linhaMed('limpa', 'Parte limpa')}${linhaMed('total', 'Área total')}
+      <details style="margin-top:6px"><summary class="pequeno">Não consegue medir? Escreva uma estimativa</summary>
+      <label>Hectares limpos (estimativa)<input id="rx2-hal" type="number" inputmode="decimal" min="0" step="0.1"></label>
+      <label>Hectares totais (estimativa)<input id="rx2-hat" type="number" inputmode="decimal" min="0" step="0.1"></label></details></div>
+    <label>Água (obrigatório)</label>${escolha('rx2-agua', AGUA_EXP)}
+    <label>Quem faz ou paga a água?</label>${escolha('rx2-aquem', AGUA_QUEM_EXP)}
+    <label>Prazo para a água (furo ou poço pronto)<input id="rx2-apz" type="date"></label>
+    <textarea id="rx2-aobs" rows="2" placeholder="Água: observação (ex.: furo prometido pelo dono, 2 furos)"></textarea>
+    <label>Dono da área<input id="rx2-dono" autocomplete="off" placeholder="Nome do dono"></label>
+    <label>Situação do dono</label>${escolha('rx2-dsit', DONO_EXP)}
+    <label>O que falta fazer<textarea id="rx2-falta" rows="2" placeholder="Ex.: limpar mais 6 ha; abrir o furo; engajar os vizinhos"></textarea></label>
+    <label>Prazo<input id="rx2-prazo" type="date"></label>
+    <label>Outras informações<textarea id="rx2-notas" rows="3" placeholder="Tudo o que for importante e não está acima"></textarea></label>
+    ${campoFoto('rx2-f', `Fotografias (opcional, até ${MAX_FOTOS_EXP})`)}<div id="rx2-fotos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+    <div id="rx2-msg"></div>
+    <button class="btn" id="rx2-ok">Gravar</button><button class="btn sec" onclick="LS.del('rascExp');LS.del('rascMedir');fichaExpansao('${esc(eid)}')">Cancelar</button>`);
+  const marca = (id, v) => document.querySelectorAll(`#${id} .chip`).forEach((b) => b.classList.toggle('on', !!v && b.dataset.v === v));
+  const garVis = () => { $('#rx2-gar-b').hidden = vEsc('rx2-limp') === 'limpa'; };
+  for (const id of ['rx2-limp', 'rx2-gar', 'rx2-agua', 'rx2-aquem', 'rx2-dsit'])
+    document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { const on = b.classList.contains('on'); marca(id, on && id !== 'rx2-limp' && id !== 'rx2-agua' ? '' : b.dataset.v); garVis(); guardarRascExp(eid); }));
+  if (r) { marca('rx2-limp', r.limpeza); marca('rx2-gar', r.garante); marca('rx2-agua', r.agua); marca('rx2-aquem', r.aguaQuem); marca('rx2-dsit', r.donoSit);
+    for (const [k, id] of [['haL', 'rx2-hal'], ['haT', 'rx2-hat'], ['aguaPrazo', 'rx2-apz'], ['aguaObs', 'rx2-aobs'], ['dono', 'rx2-dono'], ['falta', 'rx2-falta'], ['prazo', 'rx2-prazo'], ['notas', 'rx2-notas']]) if (r[k]) $('#' + id).value = r[k]; }
+  garVis();
+  document.querySelectorAll('#folha input, #folha textarea').forEach((i) => i.id?.startsWith('rx2-') && i.type !== 'file' && i.addEventListener('input', () => guardarRascExp(eid)));
+  const mostrarFotos = () => {
+    const d = $('#rx2-fotos'); if (!d) return; const F = S.expFotos || [];
+    d.innerHTML = F.map((f, i) => `<span style="position:relative;display:inline-block"><img src="${URL.createObjectURL(f)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">
+      <button class="chip rx2-x" data-i="${i}" style="position:absolute;top:-6px;right:-6px;padding:0 6px;min-height:0">✕</button></span>`).join('');
+    d.querySelectorAll('.rx2-x').forEach((b) => (b.onclick = async () => { S.expFotos.splice(+b.dataset.i, 1); await gravarFotosRascExp(); mostrarFotos(); guardarRascExp(eid); }));
+    document.querySelectorAll('#folha .foto-esc .chip').forEach((b) => { b.style.opacity = F.length >= MAX_FOTOS_EXP ? .4 : ''; b.style.pointerEvents = F.length >= MAX_FOTOS_EXP ? 'none' : ''; });
+  };
+  ligarFoto('rx2-f', 'rascExp', async (foto) => {
+    if (!foto) return; S.expFotos = S.expFotos || [];
+    if (S.expFotos.length >= MAX_FOTOS_EXP) return aviso(`No máximo ${MAX_FOTOS_EXP} fotografias.`, 'erro');
+    S.expFotos.push(foto); await gravarFotosRascExp(); mostrarFotos(); guardarRascExp(eid);
+  });
+  if (r?.nfotos && !(S.expFotos || []).length) (async () => { const F = []; for (let i = 0; i < r.nfotos; i++) { try { const f = await FOTOS.ler('expr-' + i); if (f) F.push(f); } catch {} } S.expFotos = F; mostrarFotos(); })();
+  else mostrarFotos();
+  $('#rx2-ok').onclick = () => gravarRegExp(eid);
+  guardarRascExp(eid);
+}
+async function gravarFotosRascExp() {
+  const F = S.expFotos || [];
+  for (let i = 0; i < MAX_FOTOS_EXP; i++) { try { if (F[i]) await FOTOS.guardar('expr-' + i, F[i]); else await FOTOS.apagar('expr-' + i); } catch {} }
+}
+async function gravarRegExp(eid) {
+  const msg = (t) => { $('#rx2-msg').innerHTML = `<div class="msg erro">${t}</div>`; };
+  guardarRascExp(eid);
+  const r = rascLer('rascExp') || {}, med = r.med || {};
+  if (!r.limpeza) return msg('Diga se a área está limpa.');
+  if (!r.agua) return msg('Diga que água há na área.');
+  if (r.limpeza === 'parcial' && !(med.limpa && med.total) && !(+r.haL > 0 && +r.haT > 0)) return msg('Só uma parte está limpa: meça a parte limpa e a área total (ou escreva a estimativa das duas).');
+  const g = S.fix && Date.now() - (S.fix.t || 0) < 120000 ? S.fix : null;
+  const x = { id: crypto.randomUUID(), area_id: eid, feito_em: new Date().toISOString(), lat: g?.coords.latitude ?? null, lon: g?.coords.longitude ?? null, precisao_m: g ? Math.round(g.coords.accuracy) : null,
+    limpeza: r.limpeza, limpeza_garantida: r.limpeza === 'limpa' ? null : r.garante || null, ha_limpos: +r.haL > 0 ? +r.haL : null, ha_possiveis: +r.haT > 0 ? +r.haT : null,
+    agua: r.agua, agua_quem: r.aguaQuem || null, agua_prazo: r.aguaPrazo || null, agua_obs: (r.aguaObs || '').trim() || null,
+    dono: (r.dono || '').trim() || null, dono_situacao: r.donoSit || null, falta: (r.falta || '').trim() || null, prazo: r.prazo || null, notas: (r.notas || '').trim() || null,
+    poligono_limpo: med.limpa?.pts || null, area_limpa_m2: med.limpa?.m2 ?? null, poligono_total: med.total?.pts || null, area_total_m2: med.total?.m2 ?? null,
+    precisao_medicao: Math.max(med.limpa?.prec || 0, med.total?.prec || 0) || null, nfotos: (S.expFotos || []).length };
+  for (let i = 0; i < x.nfotos; i++) { try { await FOTOS.guardar(`exp-${x.id}-${i}`, S.expFotos[i]); } catch { S.fotosMem = { ...(S.fotosMem || {}), [`exp-${x.id}-${i}`]: S.expFotos[i] }; } }
+  const f = LS.get('filaExp', []); f.push(x); LS.set('filaExp', f);
+  LS.del('rascExp'); LS.del('rascMedir'); S.expFotos = []; for (let i = 0; i < MAX_FOTOS_EXP; i++) FOTOS.apagar('expr-' + i).catch(() => {});
+  const e = (S.expansao || []).find((y) => y.id === eid);       // fica logo no telefone como a última avaliação
+  if (e) { e.ultimo = { ...x, quem: S.perfil?.nome, fotos: [] }; e.n_registos = (+e.n_registos || 0) + 1; LS.set('expansao', S.expansao); }
+  actSync(); aviso('Avaliação registada.', 'ok'); desenharMapa(); fichaExpansao(eid); sincronizar(true);
+}
+async function enviarExp() {
+  for (const x of LS.get('filaExp', [])) {
+    const cam = [];
+    for (let i = 0; i < (x.nfotos || 0); i++) {
+      let f = null; try { f = await FOTOS.ler(`exp-${x.id}-${i}`); } catch {} f = f || S.fotosMem?.[`exp-${x.id}-${i}`] || null; if (!f) continue;
+      const c = `${S.perfil.id}/exp-${x.id}-${i}.jpg`, up = await sb.storage.from('rega-fotos').upload(c, f, { contentType: 'image/jpeg', upsert: true });
+      if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; continue; }   // fotografia recusada: a avaliação segue sem ela
+      cam.push(c);
+    }
+    const { nfotos, _recusa, ...p } = x;
+    const r = await sb.rpc('gravar_registo_expansao', { p: { ...p, fotos: cam } });
+    if (r.error && erroPassageiro(r.error)) return r.error.message;
+    if (r.error) { marcarRecusa('filaExp', x, r.error, 'expansao_registos'); continue; }
+    LS.set('filaExp', LS.get('filaExp', []).filter((y) => y.id !== x.id));
+    for (let i = 0; i < (x.nfotos || 0); i++) { try { await FOTOS.apagar(`exp-${x.id}-${i}`); } catch {} }
+    S._expEnviado = true;
+  }
+  if (S._expEnviado) { S._expEnviado = false; carregarExpansao().catch(() => {}); }
+  return null;
 }
 function navegarCampo(id) { fecharFolha(); mudar('mapa'); setTimeout(() => { mapa.invalidateSize(); navegar('campo', id); }, 80); }
 function navArrastou() { if (S.nav) S.nav.arrastou = Date.now(); }
@@ -3825,8 +4048,8 @@ function desenhoPontos(P, pos) {
     ${pos ? `<circle cx="${pt(m[m.length - 1]).split(',')[0]}" cy="${pt(m[m.length - 1]).split(',')[1]}" r="5" fill="#1565c0"/>` : ''}</svg>`;
 }
 // v97 (22/10/2026, Valdo): também mede campos da manutenção que não estão na rega (não vêm em S.areas), p. ex. os sem coordenada
-const areaMedir = (id) => S.areas.find((x) => x.id === id) || (S.manut?.campos || []).find((x) => x.id === id) || null;
-const voltarFichaMedir = (id) => (S.areas.some((x) => x.id === id) && !modoManut() ? abrirFicha(id) : abrirFichaManut(id));
+const areaMedir = (id) => (String(id).startsWith('expm:') ? areaMedirExp(id) : S.areas.find((x) => x.id === id) || (S.manut?.campos || []).find((x) => x.id === id) || null);
+const voltarFichaMedir = (id) => (String(id).startsWith('expm:') ? ecraRegExp(id.split(':')[1], rascLer('rascExp')) : S.areas.some((x) => x.id === id) && !modoManut() ? abrirFicha(id) : abrirFichaManut(id));
 function ecraMedir(id, r) {
   const a = areaMedir(id); if (!a) return;
   pararVigia();
@@ -3850,7 +4073,7 @@ function ecraMedir(id, r) {
   $('#md-desf').onclick = () => { S.medir.pts.pop(); guardarMedicao(); mostrarMedicao(); };
   $('#md-limpar').onclick = () => { if (S.medir.pts.length && !confirm('Apagar os pontos marcados e recomeçar?')) return; S.medir.pts = []; S.medir.melhor = null; guardarMedicao(); mostrarMedicao(); };
   $('#md-fim').onclick = terminarMedicao;
-  if (window.DEMO) DEMO.cantoMedir(id);                    // v156: na apresentação, o GPS vai para um canto do campo e anda à volta ao «Começar»
+  if (window.DEMO && !String(id).startsWith('expm:')) DEMO.cantoMedir(id);                    // v156: na apresentação, o GPS vai para um canto do campo e anda à volta ao «Começar»
   mostrarMedicao();
   if (!navigator.geolocation) return aviso('Este telefone não tem GPS disponível no navegador.', 'erro');
   if (continuar) comecarMedicao();
@@ -3868,7 +4091,7 @@ function ecraMedir(id, r) {
 }
 async function comecarMedicao() {
   S.medir.a_andar = true; guardarMedicao(); $('#md-ir').textContent = '⏸ Pausar';
-  if (window.DEMO) DEMO.andarMedir(S.medir.id);
+  if (window.DEMO && !String(S.medir.id).startsWith('expm:')) DEMO.andarMedir(S.medir.id);
   try { if (navigator.wakeLock) travaEcra = await navigator.wakeLock.request('screen'); } catch {}
   const p = S.medir.pos; if (p && p.prec <= CFG.precisaoCoord && !S.medir.pts.length) juntarPonto(p, true);
 }
@@ -3908,6 +4131,7 @@ function terminarMedicao() {
 }
 function gravarMedicao() {
   const M = S.medir, P = M.final, a = areaMedir(M.id); if (!P || !a) return;
+  if (a.exp) return gravarMedicaoExp(M, P);                     // v311: área de expansão (parte limpa ou área total)
   const area = Math.round(areaPontos(P) * 10) / 10, proposta = S.perfil.papel === 'activista', quando = new Date().toISOString();
   if (proposta) { a.poligono_proposto = P; a.area_m2_proposta = area; a.proposta_em = quando; }   // activista: fica por aprovar
   else { a.poligono = P; a.area_m2 = area; a.limites_abertos = false; a.poligono_proposto = null; if (a.latitude == null) { const c = centroPontos(P); a.latitude = c[1]; a.longitude = c[0]; } }
@@ -5822,7 +6046,7 @@ function explicaRecusa(r) {
 }
 const NOMES_FILA = { fila: 'Rega', filaJ: 'Início do dia', filaChuva: 'Chuva', filaAct: 'Cava-roda e mulching', filaPlt: 'Plantio', filaMudas: 'Chegada das mudas',
   filaQueim: 'Queimada', filaAcomp: 'Acompanhamento', filaMorb: 'Inventário de plantas mórbidas', filaSug: 'Sugestão', filaMan: 'Manutenção', filaCoq: 'Coqueiro',
-  filaMed: 'Medição com a vara', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
+  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
 function linhaRecusado({ fila, x }) {
   const r = x._recusa, a = x.area_id ? (S.areas || []).find((y) => y.id === x.area_id) : null;
   const tipo = NOMES_FILA[fila] || 'Alteração';
@@ -9194,6 +9418,8 @@ function retomarRascunhos() {
   try {
     const rd = rascLer('rascMedir');
     if (rd && rd.a_andar && rd.perfil === S.perfil?.id && rd.pts?.length && areaMedir(rd.area_id)) return ecraMedir(rd.area_id, rd);
+    const rx = rascLer('rascExp');                         // v311: avaliação da área de expansão (câmara)
+    if (rx && rx.camara && rx.perfil === S.perfil?.id && (S.expansao || []).some((e) => e.id === rx.eid)) return ecraRegExp(rx.eid, rx);
     const rm = rascLer('rascMon');
     if (rm && rm.perfil === S.perfil?.id && (S.mon || []).some((x) => x.amostra_id === rm.amostraId)) return ecraMonitoria(rm.amostraId, rm);
     const rf = rascLer('rascFotoRega'), ec = LS.get('emCurso');

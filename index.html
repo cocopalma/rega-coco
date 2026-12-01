@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#1f5130">
 <title>Agrotecnia</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=310">
-<link rel="apple-touch-icon" href="icon-192.png?v=310">
+<link rel="icon" href="icon-192.png?v=311">
+<link rel="apple-touch-icon" href="icon-192.png?v=311">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -127,6 +127,7 @@ label{display:block;margin-top:12px;font-weight:600}
 .ic-poco{font-size:16px;line-height:20px;text-align:center;filter:drop-shadow(0 0 2px #fff)}
 #dd-exp{position:fixed;z-index:1200;left:8px;right:8px;max-width:520px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.28);overflow-y:auto;font-size:13px}#dd-exp .dd-h{padding:10px 14px;font-weight:700;color:#2c4a2e;border-bottom:1px solid #eee}#dd-exp .dd-i{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #f1f1f1;padding:9px 14px;font:inherit;color:inherit;cursor:pointer}#dd-exp .dd-t{flex:1}#dd-exp .dd-i b{display:block;color:#222;font-size:14px}#dd-exp .dd-i small{color:#666}#dd-exp .dd-i.on{background:#fbe9f0}#dd-exp .dd-r{width:16px;height:16px;border-radius:50%;border:2px solid #ad1457;flex:none}#dd-exp .dd-i.on .dd-r{background:#ad1457;box-shadow:inset 0 0 0 3px #fff}#dd-exp .dd-ret{color:#b71c1c;font-weight:600;justify-content:center;border-bottom:0}#dd-exp .dd-tag{font-size:10px;background:#ad1457;color:#fff;border-radius:6px;padding:1px 5px;vertical-align:middle}#exp-info{margin:8px 14px 0;padding:10px 12px;background:#fbe9f0;border:1px dashed #ad1457;border-radius:12px;font-size:13px;color:#333;line-height:1.5}#exp-info b{color:#ad1457}#exp-info a{color:#333;text-decoration:underline;cursor:pointer}
 .ic-exp{background:#fff;border:1px dashed #ad1457;border-radius:4px;color:#ad1457;font-size:8.5px;font-weight:700;padding:0 3px;white-space:nowrap;line-height:1.3;position:absolute;transform:translate(-50%,-50%)}
+.ic-exp.ic-prioritaria{border:1px solid #2e7d32;color:#2e7d32}.ic-exp.ic-espera{border-color:#ef8f00;color:#b26a00}.ic-exp.ic-descartada{border-color:#9e9e9e;color:#9e9e9e;opacity:.8}
 .ic-prop{background:#fff;border:1px dashed #0b6e8a;border-radius:6px;color:#0b6e8a;font-size:11px;font-weight:600;padding:1px 5px;white-space:nowrap}
 .ic-fogo{font-size:18px;line-height:22px;text-align:center;filter:drop-shadow(0 0 2px #fff)}
 .tag.t-fogo{background:#fff3e0;color:#7a3300}.tag.t-plantas{background:#e8f5e9;color:#1b5e20}
@@ -349,7 +350,9 @@ td.n,th.n{text-align:right}
         <div class="leg-fld leg-pluv">🌧 Pluviómetro</div>
         <div class="leg-fld"><i class="b" style="border-color:#0b6e8a;border-style:dashed"></i>Tracejado: área medida pelo activista, por aprovar</div>
         <div id="leg-proj" style="display:none"><i style="background:#6d4c41"></i>Retirado da rega · <i style="background:#9e9e9e;margin-left:6px"></i>Fora do plano de rega (só para ver)</div>
-        <div id="leg-exp" style="display:none"><i class="b" style="border-color:#ad1457;border-style:dashed"></i>Área de expansão (tocar para ver os campos dentro)</div>
+        <div id="leg-exp" style="display:none"><div><i class="b" style="border-color:#ad1457;border-style:dashed"></i>Área de expansão (tocar para ver os campos dentro)</div>
+          <div><i class="b" style="border-color:#2e7d32;border-style:dashed"></i><span>⭐ Prioritária</span> <i class="b" style="border-color:#ef8f00;border-style:dashed;margin-left:6px"></i><span>⏳ Em espera</span> <i class="b" style="border-color:#9e9e9e;border-style:dashed;margin-left:6px"></i><span>✕ Descartada</span></div>
+          <div><i class="b" style="border-color:#1b5e20;background:rgba(67,160,71,.3)"></i><span>Parte limpa medida</span> <i class="b" style="border-color:#4a148c;border-style:dotted;margin-left:6px"></i><span>Área total medida</span></div></div>
         <div id="leg-exp2" style="display:none"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#757575;border:1.5px solid #fff;box-shadow:0 0 0 1px #999;margin-right:6px"></i>Campo fora do plano de rega, dentro da área de expansão (aparece com o mapa aproximado)</div>
         <div id="leg-coq" style="display:none">🥥 Coqueiros (teste): botão escondido · <button class="chip" onclick="event.stopPropagation(); esconderCoq(false)">Mostrar</button></div>
         </div>
@@ -392,12 +395,12 @@ td.n,th.n{text-align:right}
 
 <div class="folha" id="folha"><button class="fechar" id="folha-x">✕</button><div id="folha-c"></div></div>
 
-<script src="i18n-sw.js?v=310"></script>
-<script src="i18n.js?v=310"></script>
+<script src="i18n-sw.js?v=311"></script>
+<script src="i18n.js?v=311"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=310"></script>
-<script src="app.js?v=310"></script>
+<script src="demo.js?v=311"></script>
+<script src="app.js?v=311"></script>
 </body>
 </html>
