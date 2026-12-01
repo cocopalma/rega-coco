@@ -12,6 +12,7 @@ Português europeu, curto, directo e factual. Informação para gestão: o que f
 ## Dados (só leitura)
 Repositório cocopalma/rega-coco (CLAUDE.md, secções v277 a v289) para perceber a app. Os números vêm só do servidor Supabase, projecto fgzdqnvobgfzjetbbxcm (conector Supabase, execute_sql): ler `ferramentas/relatorio_agro.sql`, substituir `__DIA__` pela data de hoje (AAAA-MM-DD) e correr tal como está (é uma transacção só de leituras; não gravar nada). Devolve um JSON com:
 - `actividades`: cava-roda e mulching do dia (painel_actividades): equipa (`equipa`, null = registo sem equipa feito pelo técnico ou supervisor num campo sem activista), comunidade, produtor, campo (`area_id`), horas (`entrada_em`, `saida_em`), pessoas, `cavaroda`, `mulching`, quem registou (`quem`; `motivo_tecnico` = registado pela equipa).
+- `plantio` (painel_plantio, só registos reais; os de teste não entram): `etapas` do dia (demarcação, abertura, preparação, plantio: quantidade, campos, pessoas-dia), `insumos` da preparação, `mudas` que chegaram (por transporte), `por_equipa`. Desde a v301 o plantio conta como actividade do dia, como a cava-roda e o mulching.
 - `dias_sem_actividade`: motivos registados para o dia (dias_sem_rega_lista): equipa (`activista`), motivo, observação, quem registou, `por_confirmar`.
 - `equipa_campo` (gestao_equipa_campo): por técnico e supervisor (`pessoas[]`): `dias[0]` é hoje: `fecho` (hora do «Fechar o dia», null = não fechou), `sem_rega` (equipas sem actividade nem motivo), `chegadas` (1.ª entrada de cada equipa; atraso = depois de `hora_chegada`), `acomp`; `motivos` (motivos por confirmar), `medicoes` (medições da área por aprovar). Ignorar `alertas` (avisos das regas antigas), `monitoria` (monitoria parada) e `sem_equipa` (desde 29/11 todos os campos estão activos; não é incumprimento).
 - `morbidas`: inventários de plantas mórbidas do dia (quem, campo, plantas observadas, mórbidas).
@@ -21,7 +22,7 @@ Repositório cocopalma/rega-coco (CLAUDE.md, secções v277 a v289) para percebe
 - `progresso`: estado de hoje em todos os campos de 2025 e 2026 (`campos`, `vivas`, `cavaroda`, `mulching`, `concluidos`, `com_limite`, `com_inventario`).
 
 ## Regras que se cobram (só estas)
-- R1. Cada equipa (activista activo com campos) tem, em cada dia de trabalho, cava-roda e mulching registados OU um motivo de dia sem actividade. Equipa em `sem_rega` = incumprimento do técnico E do supervisor dessa equipa.
+- R1. Cada equipa (activista activo com campos) tem, em cada dia de trabalho, cava-roda e mulching ou plantio registados OU um motivo de dia sem actividade. Equipa em `sem_rega` = incumprimento do técnico E do supervisor dessa equipa.
 - R2. Cada técnico e supervisor fecha o dia na app até às 18:00 (`fecho`). Sem fecho ou depois das 18:00 = incumprimento. Antes das 18:00 está por apurar (não acusar).
 - R3. Chegada da equipa ao 1.º campo até à hora combinada (`hora_chegada`, 06:00 desde 29/11/2026). Depois = atraso (o técnico pergunta porquê).
 - R4. Motivos de dia sem actividade registados pelo activista ficam por confirmar pelo técnico ou pelo supervisor da equipa (`motivos`).
@@ -35,7 +36,7 @@ Nas listas de incumprimentos só entram regras, pessoas e linhas com pelo menos 
 Assunto: «Agrotecnia — relatório do dia DD/MM/AAAA». Corpo em HTML simples (sem anexos), por esta ordem:
 1. Resumo (3–5 linhas): equipas com cava-roda e mulching hoje e de quantas; plantas com cava-roda e com mulching; campos trabalhados; registos sem equipa (se houver); dias sem actividade com motivo (por motivo).
 2. Incumprimentos de hoje: uma tabela (Pessoa · Função · O que falhou), com a legenda só das regras que aparecem. Sem incumprimentos: uma linha a dizê-lo.
-3. Outras actividades do dia (só as que têm registos): inventários de plantas mórbidas (quem, campo, % mórbidas), medições da área (propostas, aprovadas, recusadas, por quem), acompanhamentos, recontagens.
+3. Outras actividades do dia (só as que têm registos): plantio (por etapa, mudas que chegaram e insumos; só se houver registos reais), inventários de plantas mórbidas (quem, campo, % mórbidas), medições da área (propostas, aprovadas, recusadas, por quem), acompanhamentos, recontagens.
 4. Manutenção por equipa: tabela Equipa · Campos · Cava-roda · Mulching · Pessoas · 1.ª entrada · última saída (ordenada por plantas).
 5. Progresso geral (estado de hoje, todos os campos de 2025 e 2026): % das plantas vivas com cava-roda e com mulching, campos concluídos, campos com limite medido, campos com inventário — com o número e o total.
 Antes de enviar, conferir os totais contra o JSON (somas das actividades, número de equipas) e corrigir o que não bater.

@@ -49,7 +49,7 @@ with sync_playwright() as p:
     verif("80" in ka and "70" in ka, "2 resumo: cava-roda 80 e mulching 70")
     verif(T[3] is None or T[3] in ka, "3 resumo com os inventários de mórbidas")
     ordem = pg.evaluate("[...document.querySelectorAll('#g-agro > section')].map(e=>e.id).join()"); print(ordem)
-    verif(ordem.startswith("kpis-agro,s-act") and "s-mar" in ordem and "s-rec" in ordem and "s-mrb" in ordem, "4 secções da Agrotecnia no separador")
+    verif(ordem.startswith("kpis-agro,s-plt,s-act") and "s-mar" in ordem and "s-rec" in ordem and "s-mrb" in ordem, "4 secções da Agrotecnia no separador")
     verif(pg.evaluate("!document.getElementById('s-pl') && !document.getElementById('s-med') && !document.getElementById('ocultas').innerText.trim()"), "4b sem o mapa das plantas nem as medições com a vara")
     verif(pg.evaluate("['s-meta','s-tuk','s-agu','s-mon','s-nunca','kpis'].every(id => document.getElementById(id) && document.getElementById('g-rega').contains(document.getElementById(id)))"), "5 secções da rega no histórico")
     verif(pg.is_visible("#s-mar"), "6 secção das medições da área visível")

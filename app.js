@@ -4242,6 +4242,7 @@ function abrirFicha(id, nota = '') {
     acc += h ? `<p class="pequeno" id="he-ficha">${textoHorasExtras(h)}${botaoCancelarHE(a.activista_id)}</p>`
       : `<button class="btn sec" id="he-ficha" onclick="activarHorasExtras('${esc(a.activista_id)}');abrirFicha('${esc(a.id)}')">⏰ <span>Activar horas extras hoje para a equipa de</span> <span class="sem-trad">${esc(nomeAct(a.activista_id))}</span></button>`;
   }
+  if (!pc && !ac && !emCurso && pltTeste(a)) acc += botoesPltTeste(a);   // v301: plantio em teste
   const alheio = !meuCampo(a); S.soVer = alheio;
   folha(`${nota}<h2 style="margin:0">${esc(a.produtor)}</h2>
    <p class="pequeno" style="margin:2px 0 6px">${esc(a.pr)}-${a.area_n ?? '—'} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''}</p>
@@ -4267,9 +4268,9 @@ function abrirFicha(id, nota = '') {
     ${linhaOutraEquipa(a, s)}
     ${s.pt ? `<div class="msg info">⏳ <span>Rega a meio nesta ronda: regadas</span> ${num(s.pt.regadas)} <span>de</span> ${num(plantasN(a))} <span>plantas</span>${s.pt.data ? ` (${fmtData(s.pt.data)})` : ''}. <span>O campo só fecha quando regarem as que faltam, ou se as que faltam forem mudas secas ou mortas.</span></div>` : ''}
     ${a.latitude == null ? '<div class="msg erro">Este campo não tem coordenada na base. A entrada fica registada sem validação de GPS.</div>' : ''}
-   ${alheio ? `<div class="msg info"><div>Este campo não está na sua lista. Só pode ver.</div><div class="pequeno">${esc(equipaDe(a))}</div></div>` : ''}${cartaoApoioCampo(a)}${cartaoQueimada(a)}${cartaoRecontagem(a, true)}${avisoCampo(a.id)}${cartaoAutorizacao(a, alheio)}${acc}${window.DEMO && a.latitude != null ? `<button class="chip" style="border-color:#6a1b9a;color:#6a1b9a;margin:6px 0" onclick="DEMO.irPara('${esc(a.id)}')">🎬 Pôr-me neste campo (simulação)</button><p class="pequeno" style="margin:0 0 6px">Só na simulação: a app faz de conta que está dentro deste campo, para poder marcar a entrada aqui. No terreno a app usa o GPS do telefone e este botão não aparece.</p>` : ''}${parFicha(a, pelaBtn)}${alheio ? '' : botaoMonitoria(a)}${alheio ? botaoPassar(a) + (podeMorb() ? `<button class="btn sec" onclick="ecraMorbidas('${esc(a.id)}')">🩺 <span>Inventário de plantas mórbidas</span></button>` : '') : botoesCampo(a)}${campoPlantio(a) ? '<div id="f-plt"></div>' : ''}<div id="f-morb"></div><div id="f-regas"></div><div id="f-cav"></div><div id="f-mon"></div>`);
+   ${alheio ? `<div class="msg info"><div>Este campo não está na sua lista. Só pode ver.</div><div class="pequeno">${esc(equipaDe(a))}</div></div>` : ''}${cartaoApoioCampo(a)}${cartaoQueimada(a)}${cartaoRecontagem(a, true)}${avisoCampo(a.id)}${cartaoAutorizacao(a, alheio)}${acc}${window.DEMO && a.latitude != null ? `<button class="chip" style="border-color:#6a1b9a;color:#6a1b9a;margin:6px 0" onclick="DEMO.irPara('${esc(a.id)}')">🎬 Pôr-me neste campo (simulação)</button><p class="pequeno" style="margin:0 0 6px">Só na simulação: a app faz de conta que está dentro deste campo, para poder marcar a entrada aqui. No terreno a app usa o GPS do telefone e este botão não aparece.</p>` : ''}${parFicha(a, pelaBtn)}${alheio ? '' : botaoMonitoria(a)}${alheio ? botaoPassar(a) + (podeMorb() ? `<button class="btn sec" onclick="ecraMorbidas('${esc(a.id)}')">🩺 <span>Inventário de plantas mórbidas</span></button>` : '') : botoesCampo(a)}${campoPlantio(a) || pltTeste(a) ? '<div id="f-plt"></div>' : ''}<div id="f-morb"></div><div id="f-regas"></div><div id="f-cav"></div><div id="f-mon"></div>`);
   S.soVer = false;
-  if (campoPlantio(a)) plantioDoCampo(a.id);   // v300
+  if (campoPlantio(a) || pltTeste(a)) plantioDoCampo(a.id);   // v300; v301: registos de teste
   if (navigator.onLine) { regasDoCampo(a.id); monitoriasDoCampo(a.id); }
   morbidasDoCampo(a.id);
   actividadesDoCampo(a.id);   // também sem rede (as do telefone)   // a pedido, não atrasa a ficha
@@ -6835,9 +6836,23 @@ const ETAPAS_PLT = [['demarcacao', 'Demarcação', 'Covas marcadas', '📍'], ['
   ['preparacao', 'Preparação das covas', 'Covas preparadas', '🧪'], ['plantio', 'Plantio', 'Mudas plantadas', '🌳']];
 const TRANSP_PLT = [['tuktuk', '🛺 Tuk-tuk'], ['camiao', '🚚 Camião'], ['tractor', '🚜 Tractor']];
 const DOSES_PLT = { calcario: 0.2, superfosfato: 0.3, hidrogel: 0.02 };   // só se o telefone ainda não tem a config do servidor
-const pltCfg = () => { const c = LS.get('plantioCfg', null) || {}; return { campanha: +(c.campanha || 2027), doses: { ...DOSES_PLT, ...(c.doses || {}) } }; };
+const pltCfg = () => { const c = LS.get('plantioCfg', null) || {}; return { campanha: +(c.campanha || 2027), doses: { ...DOSES_PLT, ...(c.doses || {}) }, teste: c.teste === true }; };
 const campoPlantio = (a) => !!a && a.campanha != null && +a.campanha === pltCfg().campanha;
 const camposPlantio = () => (S.areas || []).filter(campoPlantio);
+// v301 (01/12/2026, Valdo: «O plantio vai começar em Fevereiro, mas eu queria que o módulo já estivesse ligado para teste»): com o teste
+// ligado (config plantio_teste), técnico, supervisor e gestor registam o plantio em qualquer campo que vêem, como teste: não conta para a
+// equipa nem nos relatórios; vê-se na ficha do campo e no painel («Ver os registos de teste»). Os campos da campanha 2027 ficam reais.
+const PAPEIS_PLT_TESTE = ['tecnico', 'supervisor', 'gestor'];
+const pltTesteOn = () => pltCfg().teste && PAPEIS_PLT_TESTE.includes(S.perfil?.papel);
+const pltTeste = (a) => !!a && !campoPlantio(a) && pltTesteOn();
+const AVISO_PLT_TESTE = '<div class="msg info" id="plt-teste-av">🧪 <span>Plantio em teste: este registo não conta para a equipa nem nos relatórios. Serve para experimentar a app antes do plantio.</span></div>';
+function botoesPltTeste(a) {
+  if (!pltTeste(a)) return '';
+  return `<div class="cartao" style="margin:8px 0" id="plt-teste-bts"><h3 style="font-size:14px;margin:0 0 4px">🌳 <span>Plantio (teste)</span></h3>
+    <p class="pequeno">Para experimentar o registo do plantio neste campo. Não conta para a equipa nem nos relatórios.</p>
+    <button class="btn sec" id="b-plt-t" onclick="ecraPltEtapa('${esc(a.id)}', true)">🌳 <span>Plantio: registar um teste</span></button>
+    <button class="btn sec" id="b-mudas-t" onclick="ecraMudas('${esc(a.id)}', '', null, true)">🚚 <span>Chegada das mudas: registar um teste</span></button></div>`;
+}
 const pltCurso = () => LS.get('pltCurso');
 const filaPlt = () => LS.get('filaPlt', []) || [];
 const filaMudas = () => LS.get('filaMudas', []) || [];
@@ -6848,22 +6863,23 @@ const FOTOS_PLT = { entrada: 'Fotografia do início', durante: 'Fotografia duran
 const insumosPlt = (covas) => { const d = pltCfg().doses; return { calcario_kg: Math.round(covas * d.calcario * 100) / 100, superfosfato_kg: Math.round(covas * d.superfosfato * 100) / 100, hidrogel_kg: Math.round(covas * d.hidrogel * 1000) / 1000 }; };
 const textoInsumos = (i) => `<span>Calcário</span> ${String(i.calcario_kg).replace('.', ',')} kg · <span>superfosfato simples</span> ${String(i.superfosfato_kg).replace('.', ',')} kg · <span>hidrogel</span> ${String(i.hidrogel_kg).replace('.', ',')} kg`;
 async function carregarPltCfg() {
-  try { const r = await sb.from('config').select('chave,valor').in('chave', ['plantio_campanha', 'plantio_doses']); if (r.error || !Array.isArray(r.data)) return;
-    const c = {}; for (const x of r.data) { if (x.chave === 'plantio_campanha') c.campanha = +x.valor; if (x.chave === 'plantio_doses' && x.valor) c.doses = { calcario: +x.valor.calcario, superfosfato: +x.valor.superfosfato, hidrogel: +x.valor.hidrogel }; }
+  try { const r = await sb.from('config').select('chave,valor').in('chave', ['plantio_campanha', 'plantio_doses', 'plantio_teste']); if (r.error || !Array.isArray(r.data)) return;
+    const c = {}; for (const x of r.data) { if (x.chave === 'plantio_campanha') c.campanha = +x.valor; if (x.chave === 'plantio_doses' && x.valor) c.doses = { calcario: +x.valor.calcario, superfosfato: +x.valor.superfosfato, hidrogel: +x.valor.hidrogel }; if (x.chave === 'plantio_teste') c.teste = x.valor === true || x.valor === 'true'; }
     LS.set('plantioCfg', c); } catch {}
 }
 async function carregarPltTot() {
-  if (!navigator.onLine || !S.perfil || !camposPlantio().length) return;
-  try { const r = await sb.rpc('plantio_campos'); if (r.error || !Array.isArray(r.data)) return; const o = {}; for (const x of r.data) o[x.area_id] = x; LS.set('pltTot', o); } catch {}
+  if (!navigator.onLine || !S.perfil) return;
+  if (camposPlantio().length) { try { const r = await sb.rpc('plantio_campos'); if (!r.error && Array.isArray(r.data)) { const o = {}; for (const x of r.data) o[x.area_id] = x; LS.set('pltTot', o); } } catch {} }
+  if (pltTesteOn()) { try { const r = await sb.rpc('plantio_campos_teste'); if (!r.error && Array.isArray(r.data)) { const o = {}; for (const x of r.data) o[x.area_id] = x; LS.set('pltTotT', o); } } catch {} }   // v301
 }
 // totais do campo: servidor (pltTot) + o que ainda está no telefone
-function totaisPlt(id) {
-  const t = { demarcacao: 0, abertura: 0, preparacao: 0, plantio: 0, mudas: 0, ...((LS.get('pltTot', {}) || {})[id] || {}) };
-  for (const x of filaPlt()) if (x.area_id === id) t[x.etapa] = (t[x.etapa] || 0) + (x.quantidade || 0);
-  for (const x of filaMudas()) if (x.area_id === id) t.mudas = (t.mudas || 0) + (x.mudas || 0);
+function totaisPlt(id, teste = false) {   // v301: teste = só os registos de teste (pltTotT); senão só os reais
+  const t = { demarcacao: 0, abertura: 0, preparacao: 0, plantio: 0, mudas: 0, ...((LS.get(teste ? 'pltTotT' : 'pltTot', {}) || {})[id] || {}) };
+  for (const x of filaPlt()) if (x.area_id === id && !!x.teste === teste) t[x.etapa] = (t[x.etapa] || 0) + (x.quantidade || 0);
+  for (const x of filaMudas()) if (x.area_id === id && !!x.teste === teste) t.mudas = (t.mudas || 0) + (x.mudas || 0);
   return t;
 }
-function somarPltTot(id, k, q) { const o = LS.get('pltTot', {}) || {}, t = o[id] || {}; t[k] = (t[k] || 0) + q; o[id] = t; LS.set('pltTot', o); }
+function somarPltTot(id, k, q, teste = false) { const ch = teste ? 'pltTotT' : 'pltTot', o = LS.get(ch, {}) || {}, t = o[id] || {}; t[k] = (t[k] || 0) + q; o[id] = t; LS.set(ch, o); }
 // situação do campo na vista «Plantio»: a etapa mais adiantada com trabalho
 function situacaoPlt(a) {
   const t = totaisPlt(a.id), c = pltCurso();
@@ -6872,8 +6888,8 @@ function situacaoPlt(a) {
   if ((c && c.area_id === a.id) || t.mudas) return { cod: 'pltcurso', txt: t.mudas ? `Mudas no campo: ${num(t.mudas)}` : 'Plantio em curso' };
   return { cod: 'pltpor', txt: 'Plantio por começar' };
 }
-function linhasPlt(id) {
-  const t = totaisPlt(id);
+function linhasPlt(id, teste = false) {
+  const t = totaisPlt(id, teste);
   return ETAPAS_PLT.map(([k, nome, q, ic]) => `<div class="lin"><span>${ic} ${nome}</span><b>${t[k] ? `${num(t[k])} <span class="pequeno">${q.toLowerCase()}</span>` : '<span class="pequeno">por fazer</span>'}</b></div>`).join('')
     + `<div class="lin"><span>🚚 <span>Mudas que chegaram ao campo</span></span><b>${t.mudas ? num(t.mudas) : '<span class="pequeno">nenhuma</span>'}</b></div>`;
 }
@@ -6886,16 +6902,17 @@ function botoesPlt(a) {
     ${a.activista_id ? '' : '<p class="pequeno" style="margin:4px 0;text-align:center">Campo sem activista: fica registado sem equipa, como feito por si.</p>'}`;
 }
 // 1. etapa (e, para o técnico/supervisor, porque regista pela equipa)
-function ecraPltEtapa(id) {
+function ecraPltEtapa(id, teste = false) {
   const a = S.areas.find((x) => x.id === id); if (!a) return;
   if (LS.get('emCurso') || actCurso()) return abrirFicha(id, '<div class="msg erro">Tem outro trabalho em curso. Marque primeiro o fim.</div>');
   if (pltCurso()) return abrirFicha(pltCurso().area_id);
-  if (!podeComecar(actDe(a))) return abrirFicha(id, `<div class="msg erro">${MSG_DEPOIS}</div>`);
-  const tec = !souActivista() && !!a.activista_id, t = totaisPlt(id);
+  if (teste && !pltTeste(a)) return abrirFicha(id);
+  if (!teste && !podeComecar(actDe(a))) return abrirFicha(id, `<div class="msg erro">${MSG_DEPOIS}</div>`);
+  const tec = !teste && !souActivista() && !!a.activista_id, t = totaisPlt(id, teste);
   const prox = (ETAPAS_PLT.find(([k]) => !t[k]) || ETAPAS_PLT[3])[0];
-  folha(`<h2>🌳 Plantio</h2><p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || '')}-${a.area_n ?? '—'}</span> · ${esc(a.comunidade || '')}</p>
-    <div class="cartao" style="margin:6px 0">${linhasPlt(id)}</div>
-    <div class="msg info"><span>Conta como dia de trabalho. Como na manutenção: fotografia no início, durante e no fim, e o GPS no campo.</span></div>
+  folha(`<h2>🌳 Plantio${teste ? ' <span>(teste)</span>' : ''}</h2><p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || '')}-${a.area_n ?? '—'}</span> · ${esc(a.comunidade || '')}</p>
+    ${teste ? AVISO_PLT_TESTE : ''}<div class="cartao" style="margin:6px 0">${linhasPlt(id, teste)}</div>
+    ${teste ? '<p class="pequeno">Como no plantio a sério: fotografia no início, durante e no fim, e o GPS no campo.</p>' : '<div class="msg info"><span>Conta como dia de trabalho. Como na manutenção: fotografia no início, durante e no fim, e o GPS no campo.</span></div>'}
     ${tec ? `<div class="msg info"><span>Fica registado em nome da equipa de</span> <b class="sem-trad">${esc(nomeAct(a.activista_id))}</b>, <span>como feito por si.</span></div>` : ''}
     <label>Que etapa vão fazer agora? (obrigatório)</label><div class="chips" id="pl-et">${ETAPAS_PLT.map(([k, n, , ic]) => `<button class="chip${k === prox ? ' on' : ''}" data-k="${k}">${ic} ${n}</button>`).join('')}</div>
     ${tec ? `<label>Porque regista pela equipa? (obrigatório)</label><div class="chips" id="pl-tec">${MOTIVOS_TEC.slice(0, 2).concat('Outro motivo').map((m, k) => `<button class="chip" data-k="${k}">${m}</button>`).join('')}</div>
@@ -6911,7 +6928,7 @@ function ecraPltEtapa(id) {
       if (+k === 2 && tt.length < 3) { alert('Escreva porque regista pela equipa.'); return; }
       mtec = (+k === 2 ? 'Outro motivo' : MOTIVOS_TEC[+k]) + (tt ? ': ' + tt : '');
     }
-    S.pltPend = { id, etapa: et, motivo_tecnico: mtec };
+    S.pltPend = { id, etapa: et, motivo_tecnico: mtec, teste: !!teste };
     pltEntrada(id);
   };
 }
@@ -6919,14 +6936,14 @@ function ecraPltEtapa(id) {
 async function pltEntrada(id) {
   const a = S.areas.find((x) => x.id === id), pend = S.pltPend;
   if (!a || !pend || pend.id !== id) return abrirFicha(id);
-  if (!podeComecar(actDe(a))) return abrirFicha(id, `<div class="msg erro">${MSG_DEPOIS}</div>`);
-  if (souActivista() && S.perfil.activista_id && !jornadaHoje()) return ecraJornada('plt:' + id);
+  if (!pend.teste && !podeComecar(actDe(a))) return abrirFicha(id, `<div class="msg erro">${MSG_DEPOIS}</div>`);
+  if (!pend.teste && souActivista() && S.perfil.activista_id && !jornadaHoje()) return ecraJornada('plt:' + id);
   folha(FOLHA_GPS('A confirmar que está no campo.'));
   let g; try { g = await validarPosicao(a); } catch (e) { return abrirFicha(id, `<div class="msg erro">${esc(e.message)}</div>`); }
   if (g.valido === false) return abrirFicha(id, `<div class="msg erro">Está a ${g.dist} m do campo (precisão ±${g.precisao} m). Só pode começar o trabalho até ${g.poligono ? CFG.margemPoligono + ' m da borda' : CFG.margemGPS + ' m'} do campo.${dicaGpsFraco(g)}</div>${campoJunto(id, g)}`);
-  const apoio = apoioMeu(id);
-  const x = { id: crypto.randomUUID(), area_id: id, produtor: a.produtor || null, comunidade: a.comunidade || null, etapa: pend.etapa,
-    activista_id: souActivista() ? S.perfil.activista_id : a.activista_id, motivo_tecnico: pend.motivo_tecnico, apoio_id: apoio ? apoio.id : null,
+  const apoio = pend.teste ? null : apoioMeu(id);
+  const x = { id: crypto.randomUUID(), area_id: id, produtor: a.produtor || null, comunidade: a.comunidade || null, etapa: pend.etapa, teste: !!pend.teste,
+    activista_id: pend.teste ? null : souActivista() ? S.perfil.activista_id : a.activista_id, motivo_tecnico: pend.teste ? null : pend.motivo_tecnico, apoio_id: apoio ? apoio.id : null,
     entrada_em: new Date().toISOString(), entrada_lat: g.lat, entrada_lon: g.lon, entrada_precisao_m: g.precisao, entrada_dist_m: g.dist, fotos: {} };
   S.pltPend = null; LS.set('pltCurso', x);
   ecraFotoPlt('entrada', `<div class="msg ok"><span>${nomeEtapa(x.etapa)}</span>: <span>início marcado às</span> ${fmtHora(x.entrada_em)}${g.dist === 0 ? ' · dentro do campo' : g.dist != null ? ` · a ${g.dist} m do campo` : ''}.</div>`);
@@ -6956,7 +6973,7 @@ function ecraFotoPlt(tipo, nota = '', r = null) {
 function fichaPltCurso(x) {
   const f = x.fotos || {};
   const lin = (t) => `<div class="lin"><span>📷 ${FOTOS_PLT[t]}</span><b>${f[t] ? `<span style="color:var(--ok,#2e7d32)">✓ ${fmtHora(f[t])}</span> <button class="chip" onclick="ecraFotoPlt('${t}')">Tirar outra</button>` : `<button class="chip" onclick="ecraFotoPlt('${t}')">Tirar</button>`}</b></div>`;
-  return `<div class="msg info" id="plt-curso">🌳 <span>${nomeEtapa(x.etapa)}</span> <span>em curso desde</span> ${fmtHora(x.entrada_em)}${x.motivo_tecnico ? `<br>🤝 <span>Pela equipa de</span> <b class="sem-trad">${esc(nomeAct(x.activista_id))}</b>` : ''}</div>
+  return `${x.teste ? AVISO_PLT_TESTE : ''}<div class="msg info" id="plt-curso">🌳 <span>${nomeEtapa(x.etapa)}</span> <span>em curso desde</span> ${fmtHora(x.entrada_em)}${x.teste ? ' · 🧪 <span>teste</span>' : ''}${x.motivo_tecnico ? `<br>🤝 <span>Pela equipa de</span> <b class="sem-trad">${esc(nomeAct(x.activista_id))}</b>` : ''}</div>
     <div class="cartao" style="margin:8px 0"><div class="lin"><span><b>Fotografias</b></span><span class="pequeno">obrigatórias</span></div>${lin('entrada')}${lin('durante')}
     <p class="pequeno" style="margin:4px 0 0">A fotografia do fim tira-se ao marcar o fim.</p></div>
     <button class="btn aviso" id="b-plt-fim" onclick="ecraFimPlt()">Terminei — marcar o fim</button>
@@ -6977,7 +6994,7 @@ function ecraFimPlt(msg = '', r = null) {
   const rs = x.rascFim || {}, pess = rs.pessoas ?? (x.motivo_tecnico ? presTec(x.activista_id)?.pessoas : jornadaHoje()?.pessoas) ?? '';
   S.pltFoto = null;
   folha(`${msg}${r?.camara ? AVISO_CAMARA : ''}<h2>🌳 <span>Fim:</span> <span>${nomeEtapa(x.etapa)}</span></h2><p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || '')}-${a.area_n ?? '—'}</span> · <span>início às</span> ${fmtHora(x.entrada_em)}</p>
-    <div class="cartao" style="margin:6px 0">${linhasPlt(a.id)}</div>
+    ${x.teste ? AVISO_PLT_TESTE : ''}<div class="cartao" style="margin:6px 0">${linhasPlt(a.id, !!x.teste)}</div>
     <label><span>${qtdEtapa(x.etapa)} hoje</span><input id="pf-q" type="number" inputmode="numeric" min="1" max="20000" value="${rs.q ?? ''}"></label>
     <div id="pf-aviso"></div>
     <label>Pessoas que trabalharam neste campo<input id="pf-pess" type="number" inputmode="numeric" min="1" max="30" value="${pess}"></label>
@@ -6994,7 +7011,7 @@ function ecraFimPlt(msg = '', r = null) {
 // avisos (não bloqueiam): mais do que a etapa anterior; plantio acima das mudas que chegaram; insumos da preparação
 function avisoPlt() {
   const x = pltCurso(), e = $('#pf-aviso'); if (!x || !e) return;
-  const q = parseInt($('#pf-q')?.value, 10) || 0, t = totaisPlt(x.area_id), i = ETAPAS_PLT.findIndex((y) => y[0] === x.etapa);
+  const q = parseInt($('#pf-q')?.value, 10) || 0, t = totaisPlt(x.area_id, !!x.teste), i = ETAPAS_PLT.findIndex((y) => y[0] === x.etapa);
   const av = [];
   if (i > 0) { const [ka, na, qa] = ETAPAS_PLT[i - 1]; if (t[x.etapa] + q > t[ka]) av.push(`<span>Com estas, ficam</span> ${num(t[x.etapa] + q)} <span>neste campo, mais do que as</span> ${num(t[ka])} <span>${qa.toLowerCase()}</span> <span>na etapa anterior</span> (<span>${na}</span>).`); }
   if (x.etapa === 'plantio' && t.plantio + q > t.mudas) av.push(`<span>Ficam</span> ${num(t.plantio + q)} <span>mudas plantadas, mais do que as</span> ${num(t.mudas)} <span>mudas registadas como chegadas ao campo.</span>`);
@@ -7017,15 +7034,17 @@ async function marcarFimPlt() {
     quantidade: q, pessoas, observacao: $('#pf-obs').value.trim() || null, data: y.entrada_em ? new Date(y.entrada_em).toLocaleDateString('sv-SE') : hojeISO(), fotos: Object.keys(fotos || {}) };
   LS.set('filaPlt', [...filaPlt(), reg]); LS.del('pltCurso'); LS.del('rascPlt'); S.pltFoto = null;
   const j = jornadaHoje(); if (souActivista() && j && j.pessoas !== pessoas) { j.pessoas = pessoas; LS.set('jornada', j); }
-  actSync(); aviso(`${nomeEtapa(reg.etapa)} guardada: ${num(q)} ${qtdEtapa(reg.etapa).toLowerCase()}.`, 'ok'); abrirFicha(x.area_id); sincronizar(true);
+  actSync(); aviso(reg.teste ? 'Teste guardado: não conta para a equipa.' : `${nomeEtapa(reg.etapa)} guardada: ${num(q)} ${qtdEtapa(reg.etapa).toLowerCase()}.`, 'ok'); abrirFicha(x.area_id); sincronizar(true);
 }
 // chegada das mudas ao campo: quantas, transporte (tuk-tuk com o código, camião ou tractor), fotografia e GPS
-function ecraMudas(id, msg = '', r = null) {
+function ecraMudas(id, msg = '', r = null, teste = null) {
   const a = S.areas.find((x) => x.id === id); if (!a) return;
-  const tec = !souActivista() && !!a.activista_id, rs = LS.get('rascMudasForm') || {};
+  const rs0 = LS.get('rascMudasForm') || {}; if (teste == null) teste = rs0.id === id ? !!rs0.t : false;   // v301: o rascunho lembra se era teste
+  if (teste && !pltTeste(a)) return abrirFicha(id);
+  const tec = !teste && !souActivista() && !!a.activista_id, rs = rs0.id === id ? rs0 : {};
   const tuks = S.tuks || [];
   S.mudasFoto = null;
-  folha(`${msg}${r?.camara ? AVISO_CAMARA : ''}<h2>🚚 <span>Chegaram mudas ao campo</span></h2><p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || '')}-${a.area_n ?? '—'}</span> · ${esc(a.comunidade || '')}</p>
+  folha(`${msg}${r?.camara ? AVISO_CAMARA : ''}<h2>🚚 <span>Chegaram mudas ao campo</span>${teste ? ' <span>(teste)</span>' : ''}</h2><p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || '')}-${a.area_n ?? '—'}</span> · ${esc(a.comunidade || '')}</p>${teste ? AVISO_PLT_TESTE : ''}
     <label>Quantas mudas chegaram?<input id="mu-n" type="number" inputmode="numeric" min="1" max="20000" value="${rs.n ?? ''}"></label>
     <label>Transporte (obrigatório)</label><div class="chips" id="mu-tr">${TRANSP_PLT.map(([k, t]) => `<button class="chip${rs.tr === k ? ' on' : ''}" data-k="${k}">${t}</button>`).join('')}</div>
     <div id="mu-tuk" style="display:${rs.tr === 'tuktuk' ? '' : 'none'}"><label>Que tuk-tuk? (o código escrito no tuk-tuk)<select id="mu-cod"><option value="">— Escolha o tuk-tuk —</option>${tuks.map((c) => `<option${rs.cod === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}<option value="__outro">Não sei o código / outro</option></select></label>
@@ -7036,7 +7055,7 @@ function ecraMudas(id, msg = '', r = null) {
     <img id="mu-prev" alt="" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-top:8px">
     <div id="mu-msg"></div>
     <button class="btn" id="mu-ok">Guardar</button><button class="btn sec" onclick="LS.del('rascMudasForm');abrirFicha('${esc(id)}')">Voltar</button>`);
-  const guardar = () => LS.set('rascMudasForm', { id, n: $('#mu-n').value, tr: $('#mu-tr .chip.on')?.dataset.k || null, cod: $('#mu-cod').value, out: $('#mu-out').value, tec: $('#mu-tec')?.value || '', obs: $('#mu-obs').value });
+  const guardar = () => LS.set('rascMudasForm', { id, t: !!teste, n: $('#mu-n').value, tr: $('#mu-tr .chip.on')?.dataset.k || null, cod: $('#mu-cod').value, out: $('#mu-out').value, tec: $('#mu-tec')?.value || '', obs: $('#mu-obs').value });
   const verOut = () => { $('#mu-out').style.display = $('#mu-cod').value === '__outro' ? '' : 'none'; };
   document.querySelectorAll('#mu-tr .chip').forEach((b) => b.onclick = () => { document.querySelectorAll('#mu-tr .chip').forEach((c) => c.classList.toggle('on', c === b)); $('#mu-tuk').style.display = b.dataset.k === 'tuktuk' ? '' : 'none'; guardar(); });
   $('#mu-cod').onchange = () => { verOut(); guardar(); }; verOut();
@@ -7055,13 +7074,13 @@ function ecraMudas(id, msg = '', r = null) {
     $('#mu-ok').disabled = true; $('#mu-msg').innerHTML = '<p class="pequeno">A ler o GPS…</p>';
     let g; try { g = await validarPosicao(a); } catch (e) { $('#mu-ok').disabled = false; return erro(esc(e.message)); }
     if (g.valido === false) { $('#mu-ok').disabled = false; return erro(`Não foi gravado. Está a ${g.dist} m do campo (precisão ±${g.precisao} m). Registe as mudas no campo.${dicaGpsFraco(g)}`); }
-    const reg = { id: crypto.randomUUID(), area_id: id, produtor: a.produtor || null, activista_id: souActivista() ? S.perfil.activista_id : a.activista_id, apoio_id: apoioMeu(id)?.id || null,
+    const reg = { id: crypto.randomUUID(), area_id: id, produtor: a.produtor || null, teste: !!teste, activista_id: teste ? null : souActivista() ? S.perfil.activista_id : a.activista_id, apoio_id: teste ? null : apoioMeu(id)?.id || null,
       chegada_em: new Date().toISOString(), mudas: n, transporte: tr, veiculo: tr === 'tuktuk' ? (cod === '__outro' ? out : cod) : null, motivo_tecnico: tec ? mtec : null,
       lat: g.lat, lon: g.lon, precisao_m: g.precisao, dist_m: g.dist, observacao: $('#mu-obs').value.trim() || null };
     let foto = S.mudasFoto; try { foto = await carimbarFoto(foto, S.mudasFotoMeta || { origem: null, tirada: null, fonte: null }); } catch {}
     try { await FOTOS.guardar(`mudas-${reg.id}`, foto); } catch { S.fotosMem = { ...(S.fotosMem || {}), [`mudas-${reg.id}`]: foto }; }
     LS.set('filaMudas', [...filaMudas(), reg]); LS.del('rascMudasForm'); LS.del('rascMudas'); S.mudasFoto = null;
-    actSync(); aviso(`Mudas guardadas: ${num(n)}.`, 'ok'); abrirFicha(id); sincronizar(true);
+    actSync(); aviso(teste ? 'Teste guardado: não conta para a equipa.' : `Mudas guardadas: ${num(n)}.`, 'ok'); abrirFicha(id); sincronizar(true);
   };
 }
 // envio (como a cava-roda): fotografias para rega-fotos e depois a RPC; recusado fica no telefone, marcado
@@ -7083,7 +7102,7 @@ async function enviarPlt() {
     const r = await sb.rpc('gravar_plantio', { p: { ...p, foto_entrada: cam.entrada, foto_durante: cam.durante, foto_saida: cam.saida } });
     if (r.error && erroPassageiro(r.error)) return r.error.message;
     if (r.error) { LS.set('filaPlt', filaPlt().map((y) => y.id === x.id ? { ...y, _enviadas: cam } : y)); marcarRecusa('filaPlt', x, r.error, 'plantio_registos'); continue; }
-    LS.set('filaPlt', filaPlt().filter((y) => y.id !== x.id)); if (!r.data?.ja) somarPltTot(x.area_id, x.etapa, x.quantidade || 0);
+    LS.set('filaPlt', filaPlt().filter((y) => y.id !== x.id)); if (!r.data?.ja) somarPltTot(x.area_id, x.etapa, x.quantidade || 0, !!x.teste);
     for (const t of ['entrada', 'durante', 'saida']) { try { await FOTOS.apagar(`plt-${x.id}-${t}`); } catch {} }
   }
   for (const x of [...filaMudas()].sort((p, q) => (p._recusa ? 1 : 0) - (q._recusa ? 1 : 0))) {
@@ -7094,7 +7113,7 @@ async function enviarPlt() {
     const r = await sb.rpc('gravar_mudas', { p: { ...p, foto_path: caminho || '' } });
     if (r.error && erroPassageiro(r.error)) return r.error.message;
     if (r.error) { LS.set('filaMudas', filaMudas().map((y) => y.id === x.id ? { ...y, _enviada: caminho } : y)); marcarRecusa('filaMudas', x, r.error, 'plantio_mudas'); continue; }
-    LS.set('filaMudas', filaMudas().filter((y) => y.id !== x.id)); if (!r.data?.ja) somarPltTot(x.area_id, 'mudas', x.mudas || 0);
+    LS.set('filaMudas', filaMudas().filter((y) => y.id !== x.id)); if (!r.data?.ja) somarPltTot(x.area_id, 'mudas', x.mudas || 0, !!x.teste);
     try { await FOTOS.apagar(k); } catch {}
   }
   return null;
@@ -7107,13 +7126,16 @@ async function plantioDoCampo(id) {
   if (navigator.onLine) { try { const r = await sb.rpc('plantio_campo', { p_area: id }); if (!r.error && r.data) serv = r.data; } catch {} }
   const el = $('#f-plt'); if (!el || S.fichaAberta !== id) return;
   const R = [...loc, ...(serv.registos || []).filter((s) => !loc.some((y) => y.id === s.id))], M = [...locM, ...(serv.mudas || []).filter((s) => !locM.some((y) => y.id === s.id))];
+  const aa = S.areas.find((y) => y.id === id), soTeste = !campoPlantio(aa);   // v301: campo fora da campanha = só registos de teste
+  if (soTeste && !R.length && !M.length) { el.innerHTML = ''; return; }
+  const tt = (c) => c.teste ? ' · 🧪 <span>teste</span>' : '';
   const foto = (c, t) => c[`foto_${t}`] ? `<button class="chip" onclick="verFoto('rega-fotos', '${esc(c['foto_' + t])}', '${esc(FOTOS_PLT[t])}')">📷 <span>${{ entrada: 'Início', durante: 'Durante', saida: 'Fim' }[t]}</span></button>` : '';
-  el.innerHTML = `<div class="cartao" style="margin-top:10px" id="plt-res"><h3 style="font-size:14px;margin:0 0 4px">🌳 <span>Plantio deste campo</span></h3>${linhasPlt(id)}
-    ${R.map((c) => `<div style="padding:4px 0;border-top:1px solid var(--linha,#e5e5e5)"><div><b>${nomeEtapa(c.etapa)}</b> · ${fmtData(c.data)} ${fmtHora(c.entrada_em)}–${fmtHora(c.saida_em)} · <b>${num(c.quantidade)}</b> <span>${qtdEtapa(c.etapa).toLowerCase()}</span>${c.local ? ' · <span class="pequeno">por enviar</span>' : ''}</div>
+  el.innerHTML = `<div class="cartao" style="margin-top:10px" id="plt-res"><h3 style="font-size:14px;margin:0 0 4px">🌳 <span>Plantio deste campo</span>${soTeste ? ' <span>(teste)</span>' : ''}</h3>${linhasPlt(id, soTeste)}
+    ${R.map((c) => `<div style="padding:4px 0;border-top:1px solid var(--linha,#e5e5e5)"><div><b>${nomeEtapa(c.etapa)}</b> · ${fmtData(c.data)} ${fmtHora(c.entrada_em)}–${fmtHora(c.saida_em)} · <b>${num(c.quantidade)}</b> <span>${qtdEtapa(c.etapa).toLowerCase()}</span>${tt(c)}${c.local ? ' · <span class="pequeno">por enviar</span>' : ''}</div>
       <div class="pequeno">${c.pessoas ? `${num(c.pessoas)} <span>pessoas</span> · ` : ''}<span class="sem-trad">${esc(c.equipa || c.quem || '')}</span>${c.motivo_tecnico ? ` · 🤝 <span class="sem-trad">${esc(c.motivo_tecnico)}</span>` : ''}${c.observacao ? ` · <span class="sem-trad">${esc(c.observacao)}</span>` : ''}</div>
       ${c.etapa === 'preparacao' ? `<div class="pequeno">🧪 ${textoInsumos(c.insumos && c.insumos.calcario_kg != null ? c.insumos : insumosPlt(c.quantidade || 0))}</div>` : ''}
       ${c.local ? '' : `<div>${foto(c, 'entrada')}${foto(c, 'durante')}${foto(c, 'saida')}</div>`}</div>`).join('')}
-    ${M.map((m) => `<div style="padding:4px 0;border-top:1px solid var(--linha,#e5e5e5)"><div>🚚 <b>${num(m.mudas)}</b> <span>mudas chegaram</span> · ${fmtData((m.chegada_em || '').slice(0, 10))} ${fmtHora(m.chegada_em)}${m.local ? ' · <span class="pequeno">por enviar</span>' : ''}</div>
+    ${M.map((m) => `<div style="padding:4px 0;border-top:1px solid var(--linha,#e5e5e5)"><div>🚚 <b>${num(m.mudas)}</b> <span>mudas chegaram</span> · ${fmtData((m.chegada_em || '').slice(0, 10))} ${fmtHora(m.chegada_em)}${tt(m)}${m.local ? ' · <span class="pequeno">por enviar</span>' : ''}</div>
       <div class="pequeno"><span>${(TRANSP_PLT.find((t) => t[0] === m.transporte) || ['', m.transporte])[1]}</span>${m.veiculo ? ` <span class="sem-trad">${esc(m.veiculo)}</span>` : ''} · <span class="sem-trad">${esc(m.equipa || m.quem || '')}</span>${m.observacao ? ` · <span class="sem-trad">${esc(m.observacao)}</span>` : ''}</div>
       ${!m.local && m.foto_path ? `<button class="chip" onclick="verFoto('rega-fotos', '${esc(m.foto_path)}', 'Mudas no campo')">📷 <span>Mudas</span></button>` : ''}</div>`).join('')}</div>`;
 }
@@ -7196,7 +7218,11 @@ function ecraAnularConclusao(id, cid) {
   };
 }
 // «O meu dia» (técnico/supervisor): o que a equipa fez hoje de cava-roda e mulching
-const linhaActEquipa = (e) => e.actividade ? `<div class="pequeno" style="margin:0 0 6px 8px">🌱 <span>Cava-roda</span> ${num(e.actividade.cavaroda || 0)} · <span>Mulching</span> ${num(e.actividade.mulching || 0)} (${num(e.actividade.campos || 0)} <span>campos</span>)</div>` : '';
+// v301: o plantio (registos reais) também conta como actividade do dia
+const temAct = (e) => !!(e && (e.actividade || e.plantio));
+const linhaPltEquipa = (e) => e.plantio ? `<div class="pequeno" style="margin:0 0 6px 8px">🌳 ${ETAPAS_PLT.filter(([k]) => e.plantio[k]).map(([k, , q]) => `<span>${q}</span> ${num(e.plantio[k])}`).join(' · ')} (${num(e.plantio.campos || 0)} <span>campos</span>)</div>` : '';
+const nomeActEq = (e) => [e.actividade ? '🌱 <span>Cava-roda e mulching</span>' : '', e.plantio ? '🌳 <span>Plantio</span>' : ''].filter(Boolean).join(' · ');
+const linhaActEquipa = (e) => linhaPltEquipa(e) + (!e.actividade ? '' : `<div class="pequeno" style="margin:0 0 6px 8px">🌱 <span>Cava-roda</span> ${num(e.actividade.cavaroda || 0)} · <span>Mulching</span> ${num(e.actividade.mulching || 0)} (${num(e.actividade.campos || 0)} <span>campos</span>)</div>`);
 // v195 (02/11/2026, sugestão do Raul pelo 💡 às 09:47): ao confirmar uma rega com ⚠️, contou menos plantas vivas do que as regadas
 // e a app mandava "corrigir na ficha", mas não encontrava onde (a lista das regas fica no fim da ficha). Agora abre logo a correcção.
 async function corrigirRegaAgora(rid, areaId, contadas) {
@@ -8093,7 +8119,7 @@ function alertaHoras(d) {
   if (!d || d.data !== hojeISO() || d.fechado_em) return null;
   const hm = horaTrabalho(); if (hm < '08:00' || hm > HORA_LIMITE_INICIO) return null;
   const a10 = hm >= '10:00';
-  const L = (d.equipas || []).filter((e) => !e.regas && !e.actividade && !(e.motivos || []).length && !e.sem_rega && (a10 || !e.comecou));
+  const L = (d.equipas || []).filter((e) => !e.regas && !temAct(e) && !(e.motivos || []).length && !e.sem_rega && (a10 || !e.comecou));
   return L.length ? { k: a10 ? 'h10' : 'h8', titulo: a10 ? 'Às 10:00 sem actividade registada' : 'Às 08:00 ainda não começaram', L } : null;
 }
 // v249 (20/11/2026, Valdo: "o hoje não fique muito populado por informação que não é do dia, mas que também não se perca o histórico"):
@@ -8182,10 +8208,10 @@ function cartaoMeuDiaHist(dia) {
   const eqs = d.equipas || [], nomeMot = (m) => String(m || '').split(', ').map(nomeMotivoDsr).join(', ');
   h += `<p class="pequeno" style="margin:6px 0">${d.fechado_em ? `✓ <span>Dia fechado às</span> ${fmtHora(d.fechado_em)}${fmtHora(d.fechado_em) > '18:00' ? ' (<span>depois das 18:00</span>)' : ''}` : '<b style="color:var(--erro,#c62828)">Dia não fechado</b>'}</p>`;
   const L = [];
-  const sem = eqs.filter((e) => !e.regas && !e.actividade && !(e.motivos || []).length);
+  const sem = eqs.filter((e) => !e.regas && !temAct(e) && !(e.motivos || []).length);
   L.push(['h-eq', 'Equipas', eqs.length, 'b', eqs.map((e) => { const ms = e.motivos || [];
     return `<div class="lin"><span class="sem-trad">${esc(e.nome)}</span><b>${e.regas ? `✓ ${num(e.regas)} <span>campos</span> · ${num(e.plantas)} <span>plantas</span>${e.pessoas && e.meta_pessoa ? ` · ${Math.round(100 * (e.plantas_eq ?? e.plantas) / (e.meta_pessoa * e.pessoas))}% <span>da meta</span>` : ''}`
-      : e.actividade ? '🌱 <span>Cava-roda e mulching</span>' : ms.length ? `<span>Sem rega</span>: ${esc(nomeMot(ms.map((m) => m.motivo).join(', ')))}`
+      : temAct(e) ? nomeActEq(e) : ms.length ? `<span>Sem rega</span>: ${esc(nomeMot(ms.map((m) => m.motivo).join(', ')))}`
       : `<span style="color:var(--erro,#c62828)">Sem rega, cava-roda nem motivo</span>`}</b></div>` +
       ms.map((m) => `<div class="pequeno" style="margin:2px 0 6px 8px">⚠️ <span>${esc(nomeMotivoDsr(m.motivo))}</span>${m.descricao ? ` · <span class="sem-trad">${esc(m.descricao)}</span>` : ''}${m.quem ? ` · <span>Registado por</span> <span class="sem-trad">${esc(m.quem)}</span>` : ''}${m.por_confirmar ? ' · <b style="color:var(--erro,#c62828)">por confirmar</b>' : m.confirmado_nome ? ` · ✓ <span>confirmado por</span> <span class="sem-trad">${esc(m.confirmado_nome)}</span>` : ''}</div>`).join(''); }).join('') || '<p class="pequeno">Nenhuma.</p>',
     `${eqs.length - sem.length} / ${eqs.length} <span>com rega, cava-roda e mulching ou motivo</span>`]);
@@ -8248,7 +8274,7 @@ function cartaoMeuDia() {
   // sozinho só chega até às 15:30 (depois já não se pode começar) ou nos dias antes de trabalho_inicio (servidor)
   const cedo = d.data === hojeISO() && horaTrabalho() < HORA_LIMITE_INICIO;   // 15/11/2026, Valdo: fim do trabalho no campo às 15:30 (antes 18:00)
   const iniConta = d.data < (d.trabalho_inicio || '9999-12-31');
-  const falta = eqs.filter((e) => !e.regas && !e.actividade && !motivosDe(e).length && !(e.comecou && (cedo || iniConta)));
+  const falta = eqs.filter((e) => !e.regas && !temAct(e) && !motivosDe(e).length && !(e.comecou && (cedo || iniConta)));
   const porConf = eqs.reduce((n, e) => n + motivosDe(e).filter((m) => m.por_confirmar).length, 0);
   const linhaMot = (e, m) => `<div class="pequeno" style="margin:2px 0 6px 8px">⚠️ <span>${esc(nomeMotivoDsr(m.motivo))}</span>${m.ate ? ` · <span>até</span> ${fmtData(m.ate)}` : ''}${m.produtor ? ` · <span class="sem-trad">${esc(m.produtor)}</span>` : ''}${m.descricao ? ` · <span class="sem-trad">${esc(m.descricao)}</span>` : ''}${m.sem_act ? `<br>🌱 <span>Sem cava-roda e mulching:</span> <span class="sem-trad">${esc(m.sem_act)}</span>` : ''}
       ${m.quem ? `<br><span>Registado por</span> <span class="sem-trad">${esc(m.quem)}</span>` : ''}${m.por_confirmar ? ` · <b style="color:var(--erro,#c62828)">por confirmar</b> <button class="chip" onclick="ecraConfirmarDsr('${e.id}','${m.id}')">Confirmar</button>`
@@ -8262,7 +8288,7 @@ function cartaoMeuDia() {
     eqs.map((e) => { const ms = motivosDe(e);
       const tec = S.perfil.papel !== 'tecnico' ? tecDe({ activista_id: e.id }) : '';   // v178: o supervisor vê o técnico de cada equipa
       return `<div class="lin"><span><span class="sem-trad">${esc(e.nome)}</span>${tec ? `<br><span class="pequeno">👷 <span class="sem-trad">${esc(tec)}</span></span>` : ''}</span><b>${e.regas ? `✓ ${num(e.regas)} <span>campos</span> · ${num(e.plantas)} <span>plantas</span>${e.pessoas && e.meta_pessoa ? ` · ${Math.round(100 * (e.plantas_eq ?? e.plantas) / (e.meta_pessoa * e.pessoas))}% <span>da meta</span>` : ''}${e.plantas_20l ? ` · ${num(e.plantas_20l)} <span>a 20 L</span>` : ''}`
-        : e.actividade ? `🌱 <span>Cava-roda e mulching</span>`
+        : temAct(e) ? nomeActEq(e)
         : e.comecou && !ms.length && !cedo && !iniConta ? `<span style="color:var(--erro,#c62828)"><span>Começou às</span> ${fmtHora(e.comecou)}, <span>mas sem actividade registada · falta o motivo</span></span> <button class="chip" onclick="ecraDiaSemRega('${e.id}')">Registar o motivo</button>`
         : e.comecou ? `🟢 <span>Começou às</span> ${fmtHora(e.comecou)}`
         : ms.length ? `<span>Sem actividade</span>: ${esc(nomeMot(ms.map((m) => m.motivo).join(', ')))}`
@@ -8600,6 +8626,26 @@ async function mudarRegaOnOff(on) {
   LS.set('regaActiva', !!on); aviso(on ? 'Rega ligada.' : 'Rega desligada.', 'ok');
   const el = $('#rega-onoff'); if (el) el.outerHTML = cartaoRegaOnOff();
 }
+// ---------- v301: interruptor «Plantio em teste» (Gestão › Configurações; só o gestor principal) ----------
+function cartaoPltTesteOnOff() {
+  if (!podeLigarRega()) return '';
+  const on = pltCfg().teste;
+  return `<div class="cartao" id="plt-onoff"><h2>🌳 <span>Plantio em teste</span></h2>
+    <p id="pt-estado"><b>${on ? '<span style="color:var(--ok,#2e7d32)">Ligado</span>' : '<span style="color:var(--suave,#777)">Desligado</span>'}</b></p>
+    <p class="pequeno">${on ? 'Técnicos, supervisores e gestores podem registar o plantio em qualquer campo como teste. Os testes não contam para as equipas nem nos relatórios; vêem-se na ficha do campo e no painel.' : 'Só se regista o plantio nos campos da campanha do plantio, a sério.'}</p>
+    <button class="btn sec" id="pt-btn" onclick="mudarPltTeste(${on ? 'false' : 'true'})">${on ? 'Desligar o teste' : 'Ligar o teste'}</button>
+    <p class="pequeno">Precisa de rede. Os telefones mudam quando abrirem a app com rede.</p></div>`;
+}
+async function mudarPltTeste(on) {
+  if (!podeLigarRega()) return;
+  if (!navigator.onLine) return aviso('Precisa de rede para ligar ou desligar o teste do plantio.', 'erro');
+  const b = $('#pt-btn'); if (b) b.disabled = true;
+  const r = await sb.rpc('definir_plantio_teste', { p_ligado: !!on });
+  if (r.error) { if (b) b.disabled = false; return aviso(semRede(r.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : r.error.message, 'erro'); }
+  const c = LS.get('plantioCfg', null) || {}; c.teste = !!on; LS.set('plantioCfg', c);
+  aviso(on ? 'Plantio em teste ligado.' : 'Plantio em teste desligado.', 'ok');
+  const el = $('#plt-onoff'); if (el) el.outerHTML = cartaoPltTesteOnOff();
+}
 // ---------- v223 (09/11/2026, Valdo pelo 💡): Gestão › «Equipa de campo», só para o gestor principal ----------
 // "Preciso de ter um painel de gestão, para eu perceber se cada técnico supervisor fez ou não o que devia fazer e se não fez o que
 // falta fazer. Esse painel só eu devo ter acesso." Servidor: RPC gestao_equipa_campo() (devolve null a quem não é gere_acessos).
@@ -8756,7 +8802,7 @@ async function montarGestao(d, msg = '') {
     <button class="btn" id="c-criar" disabled>Criar acesso</button></div>` : ''}
     <div class="cartao"><h2>Acessos criados (${(d.utilizadores || []).length})</h2>
     ${(d.utilizadores || []).map((c) => `<div class="item"><div><div class="nome">${esc(c.nome)}</div><div class="sub">${esc(FUNCOES[c.papel]?.nome || c.papel)} · utilizador: <b>${esc(c.utilizador || '')}</b></div></div>${gere ? `<button class="chip" onclick="reporSenha('${c.id}','${esc(c.nome)}')">Nova senha</button>` : ''}</div>`).join('') || '<p class="pequeno">Ainda nenhum.</p>'}</div>`);
-  poe('conf', `${cartaoRegaOnOff()}<div class="cartao"><h2>Coberturas (ausências)</h2>
+  poe('conf', `${cartaoRegaOnOff()}${cartaoPltTesteOnOff()}<div class="cartao"><h2>Coberturas (ausências)</h2>
     <p class="pequeno">Quando um técnico ou supervisor está ausente, um colega passa a ver e gerir as equipas dele durante o período indicado.</p>
     <label>Quem cobre<select id="k-quem">${(d.utilizadores || []).filter((u) => u.papel === 'tecnico' || u.papel === 'supervisor').map((u) => `<option value="${u.id}" data-p="${u.papel}" data-n="${esc(u.nome)}">${esc(u.nome)} — ${esc(FUNCOES[u.papel].nome)}</option>`).join('')}</select></label>
     <label>Cobre as equipas de<select id="k-cobre"></select></label>

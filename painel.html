@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=300">
+<link rel="icon" href="icon-192.png?v=301">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -269,6 +269,16 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="tabela" id="t-apo" style="max-height:none"></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Apoios activos hoje</h3><div class="tabela" id="t-apo-act" style="max-height:none"></div></section>
 
+  <section class="card sec" id="s-plt" hidden><h2>🌳 Plantio</h2>
+    <p class="desc">As 4 etapas do plantio (demarcação, abertura de covas, preparação das covas, plantio) e a chegada das mudas ao campo, registadas na app nos campos da campanha do plantio. Os insumos da preparação são calculados pelas doses por cova do orçamento 2026-27 (folha INSUMOS).</p>
+    <div id="plt-teste-bar"></div>
+    <div class="grelha kpis" id="k-plt"></div>
+    <p class="desc" id="d-plt-ins"></p>
+    <h3 style="font-size:14px;margin:12px 0 4px">Por dia</h3><div class="tabela" id="t-plt-dia" style="max-height:none"></div>
+    <h3 style="font-size:14px;margin:12px 0 4px">Por equipa</h3><p class="desc">Por pessoa por dia = quantidade ÷ pessoas que trabalharam (soma de cada registo).</p><div class="tabela" id="t-plt-eq" style="max-height:none"></div>
+    <h3 style="font-size:14px;margin:12px 0 4px">Por campo (estado de hoje, todo o histórico)</h3><div class="tabela" id="t-plt-campo"></div>
+    <p style="margin:8px 0"><button class="foto-btn" id="b-plt-csv" type="button">⬇ Descarregar os registos (Excel, .csv)</button></p></section>
+
   <section class="card sec" id="s-act" hidden><h2>🌱 Manutenção (cava-roda e mulching)</h2>
     <p class="desc">Cava-roda e mulching feitos nos campos, pelas equipas ou, nos campos sem activista, pelo técnico ou pelo supervisor. Cada registo tem o GPS no campo e três fotografias (início, durante, fim). Os números são as plantas feitas nesse dia. Em Quiwia e Farol somam-se também ao total da manutenção desses campos (em baixo). A fertilização e a pulverização entram aqui quando começarem.</p>
     <div class="grelha kpis" id="k-act"></div>
@@ -319,10 +329,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=300"></script>
-<script src="i18n.js?v=300"></script>
+<script src="i18n-sw.js?v=301"></script>
+<script src="i18n.js?v=301"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=300"></script>
+<script src="demo.js?v=301"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -994,6 +1004,7 @@ let DTP = null, DMN = null, DSR = null, DCT = null, DAC = null, DTK = null, DAP 
 const MOSTRAR_MANUT = true;   // v177 escondeu a secção por engano (Valdo queria tirar a manutenção do perfil de gestão, não do painel); v178 repôs
 // medições com a vara (v106, 23/10/2026, Valdo): só gestor, director e M&E (o servidor devolve null aos outros)
 let DMD = null;
+let DPT = null, PLT_T = false, DPTT = null;   // v301: painel do plantio (DPT, na cache); PLT_T = a ver os registos de teste (DPTT, pedido ao tocar)
 let DMA = null;   // v279: medições da área dos campos (painel_medicoes_area)
 let DAQ = null;   // v281: estado de hoje das actividades nos campos activos (painel_agro_progresso), para as percentagens
 const cmTxt = (v) => (v == null ? '—' : v >= 100 ? `${(v / 100).toLocaleString(LOC, { maximumFractionDigits: 2 })} m` : `${Math.round(v)} cm`);
@@ -1128,8 +1139,62 @@ function descarregarMorb() {
   a.download = `Rega_Coco_plantas_morbidas_${diaMaputo().replace(/-/g, '')}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 $('#b-mrb-csv').onclick = descarregarMorb;
+// v301 (01/12/2026, Valdo: «Vais criar»): painel do plantio. Período: etapas, insumos, mudas, por dia e por equipa; por campo = estado
+// de hoje. «Ver os registos de teste» pede ao servidor os registos de teste (não contam) e mostra-os no mesmo sítio, com um aviso.
+const ETAPAS_P = [['demarcacao', 'Covas marcadas', '📍 Demarcação'], ['abertura', 'Covas abertas', '⛏ Abertura de covas'], ['preparacao', 'Covas preparadas', '🧪 Preparação das covas'], ['plantio', 'Mudas plantadas', '🌳 Plantio']];
+function desenharPlantio() {
+  const el = $('#s-plt'); if (!el) return;
+  const X = PLT_T ? DPTT : DPT;
+  if (!DPT || typeof DPT !== 'object') { el.hidden = true; return; }
+  el.hidden = false;
+  const nT = DPT.n_teste || 0;
+  $('#plt-teste-bar').innerHTML = PLT_T
+    ? `<div class="aviso-teste" style="background:#f3e5f5;border:1px solid #ce93d8;border-radius:10px;padding:8px 10px;margin:6px 0">🧪 <b>Registos de teste</b> <span>(não contam para as equipas nem nos relatórios).</span> <button class="foto-btn" type="button" onclick="verPltTeste(false)">Voltar ao plantio a sério</button></div>`
+    : (nT ? `<p style="margin:6px 0"><button class="foto-btn" type="button" id="b-plt-teste" onclick="verPltTeste(true)">🧪 Ver os registos de teste (${num(nT)})</button></p>` : '');
+  if (!X) { ['#k-plt', '#d-plt-ins', '#t-plt-dia', '#t-plt-eq', '#t-plt-campo'].forEach((s) => { $(s).innerHTML = ''; }); $('#k-plt').innerHTML = `<div class="vazio">${navigator.onLine ? 'A carregar…' : 'Sem rede.'}</div>`; return; }
+  const kpi = (rot, v, sub) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`;
+  const E = Object.fromEntries((X.etapas || []).map((e) => [e.etapa, e])), M = X.mudas || {};
+  if (!PLT_T && !X.campos) { $('#k-plt').innerHTML = `<div class="vazio"><span>Ainda não há campos da campanha do plantio na app. As áreas vêm do NAVUNA à medida que forem validadas.</span>${X.teste_ligado ? ' <span>Enquanto isso, técnicos, supervisores e gestores podem experimentar o registo em qualquer campo, como teste.</span>' : ''}</div>`;
+    ['#d-plt-ins', '#t-plt-dia', '#t-plt-eq', '#t-plt-campo'].forEach((s) => { $(s).innerHTML = ''; }); return; }
+  $('#k-plt').innerHTML = ETAPAS_P.map(([k, rot]) => kpi(rot, num(E[k]?.quantidade || 0), E[k] ? `${num(E[k].campos)} <span>campos</span> · ${num(E[k].pessoas_dia)} <span>pessoas-dia</span>` : '<span>no período</span>')).join('')
+    + kpi('Mudas que chegaram', num(M.mudas || 0), `${num(M.chegadas || 0)} <span>chegadas</span>`)
+    + kpi('Campos', num(X.campos || 0), PLT_T ? '<span>com registos de teste</span>' : `<span>da campanha</span> ${esc(String(X.campanha || ''))}`);
+  const I = X.insumos || {}, f = (v, d) => (+v || 0).toLocaleString('pt-PT', { maximumFractionDigits: d });
+  $('#d-plt-ins').innerHTML = (I.covas ? `🧪 <span>Insumos da preparação de</span> ${num(I.covas)} <span>covas</span>: <span>calcário</span> ${f(I.calcario_kg, 1)} kg · <span>superfosfato simples</span> ${f(I.superfosfato_kg, 1)} kg · <span>hidrogel</span> ${f(I.hidrogel_kg, 2)} kg.` : '')
+    + (M.chegadas ? `<br>🚚 <span>Transporte das mudas</span>: 🛺 <span>tuk-tuk</span> ${num(M.tuktuk || 0)} (${num(M.viagens_tuktuk || 0)} <span>viagens</span>) · 🚚 <span>camião</span> ${num(M.camiao || 0)} (${num(M.viagens_camiao || 0)}) · 🚜 <span>tractor</span> ${num(M.tractor || 0)} (${num(M.viagens_tractor || 0)})` : '');
+  const D = X.por_dia || [];
+  if (!D.length) $('#t-plt-dia').innerHTML = '<div class="vazio">Nenhum registo no período.</div>';
+  else tabela('#t-plt-dia', [['Dia'], ...ETAPAS_P.map(([, r]) => [r, 1]), ['Mudas que chegaram', 1], ['Pessoas-dia', 1]], D.map((d) => [fmtData(d.data), ...ETAPAS_P.map(([k]) => num(d[k] || 0)), num(d.mudas || 0), num(d.pessoas_dia || 0)]));
+  const Q = new Map(); for (const x of X.por_equipa || []) { const o = Q.get(x.equipa) || { equipa: x.equipa }; o[x.etapa] = x; Q.set(x.equipa, o); }
+  const rit = (x) => (x && x.pessoas_dia ? Math.round(x.quantidade / x.pessoas_dia) : '—');
+  if (!Q.size) $('#t-plt-eq').innerHTML = '<div class="vazio">Nenhum registo no período.</div>';
+  else tabela('#t-plt-eq', [['Equipa'], ...ETAPAS_P.flatMap(([, r]) => [[r, 1], ['Por pessoa por dia', 1]])],
+    [...Q.values()].sort((a, b) => (a.equipa || '').localeCompare(b.equipa || '')).map((o) => [o.equipa ? `<span class="sem-trad">${esc(o.equipa)}</span>` : '<span>Sem equipa (registado pelo técnico ou supervisor)</span>', ...ETAPAS_P.flatMap(([k]) => [num(o[k]?.quantidade || 0), rit(o[k])])]));
+  const C = X.por_campo || [];
+  const lk = (x, t) => `<a href="#" class="sem-trad" onclick="abrirCampoApp('${esc(x.area_id)}');return false">${esc(t)}</a>`;
+  if (!C.length) $('#t-plt-campo').innerHTML = '<div class="vazio">Nenhum campo.</div>';
+  else tabela('#t-plt-campo', [['Comunidade'], ['Produtor'], ['Campo'], ['Equipa'], ...ETAPAS_P.map(([, r]) => [r, 1]), ['Mudas que chegaram', 1], ['Último registo']],
+    C.map((x) => [esc(x.comunidade || '') + (x.zona ? ' › ' + esc(x.zona) : ''), lk(x, x.produtor || ''), lk(x, (x.pr || '') + '-' + (x.area_n ?? '')), `<span class="sem-trad">${esc(x.equipa || '')}</span>`,
+      ...ETAPAS_P.map(([k]) => num(x[k] || 0)), num(x.mudas || 0), x.ultima ? fmtData(x.ultima) : '—']));
+}
+async function verPltTeste(on) {
+  PLT_T = !!on;
+  if (on && !DPTT) { desenharPlantio(); const [de, ate] = datasDe(P); const r = await sb.rpc('painel_plantio', { p_de: de, p_ate: ate, p_teste: true }); DPTT = r.error ? null : r.data; if (r.error) PLT_T = false; }
+  desenharPlantio();
+}
+function descarregarPlt() {
+  const X = PLT_T ? DPTT : DPT, L = (X && X.registos) || [], cel = (v) => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const T = (x) => (window.trEN ? window.trEN(x) : x), hr = (t) => (t ? new Date(t).toLocaleTimeString('pt-PT', { timeZone: 'Africa/Maputo', hour: '2-digit', minute: '2-digit' }) : '');
+  const nomeE = Object.fromEntries(ETAPAS_P.map(([k, , r]) => [k, r.replace(/^\S+ /, '')]));
+  const cab = ['Data', 'Etapa', 'Comunidade', 'Produtor', 'PR', 'Campo', 'Equipa', 'Registado por', 'Início', 'Fim', 'Pessoas', 'Quantidade', 'Calcário (kg)', 'Superfosfato (kg)', 'Hidrogel (kg)', 'Observação'];
+  const linhas = L.map((x) => [x.data, nomeE[x.etapa] || x.etapa, x.comunidade, x.produtor, x.pr, x.area_n, x.equipa, x.quem, hr(x.entrada_em), hr(x.saida_em), x.pessoas, x.quantidade, x.insumos?.calcario_kg, x.insumos?.superfosfato_kg, x.insumos?.hidrogel_kg, x.observacao]);
+  const csv = '\ufeff' + [cab.map(T), ...linhas].map((l) => l.map(cel).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `Agrotecnia_plantio${PLT_T ? '_teste' : ''}_${diaMaputo().replace(/-/g, '')}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$('#b-plt-csv').onclick = descarregarPlt;
 // v279 (29/11/2026, Valdo: «Sim»): separadores «🌱 Agrotecnia» (por defeito) e «💧 Rega (histórico)»
-const AGRO_SEC = ['s-act', 's-sob', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva'];
+const AGRO_SEC = ['s-plt', 's-act', 's-sob', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva'];
 const SEC_FORA = ['s-pl', 's-med'];   // v279 (Valdo: «Isto deve sair»): o mapa das plantas e as medições com a vara saem do painel
 let ABA = 'agro'; try { ABA = localStorage.getItem('rega.painel.aba') === 'rega' ? 'rega' : 'agro'; } catch {}
 (function montarAbas() {
@@ -1448,7 +1513,8 @@ async function buscarPeriodo(p) {
   const mbx = await sb.rpc('painel_morbidas', { p_de: de, p_ate: ate });
   const max = await sb.rpc('painel_medicoes_area', { p_de: de, p_ate: ate });
   const aqx = await sb.rpc('painel_agro_progresso');
-  return { DAQ: aqx.error ? null : aqx.data, DMA: max.error ? null : max.data, DMB: mbx.error ? null : mbx.data, DSO: sox.error ? null : sox.data, DAG: agx.error ? null : agx.data, DAP: apx.error ? null : apx.data, DTK: tk.error ? null : tk.data, DAC: ac.error ? null : ac.data, DPV: pv.error ? null : pv.data, DMX: mx.error ? null : mx.data, DNA: na.error ? null : na.data, DCU: cu.error ? null : cu.data, DMC: mc.error ? null : mc.data, DCT: ct.error ? null : ct.data, D: r.data, DM: mon.error || !mon.data || typeof mon.data !== 'object' || mon.data.amostrados == null ? null : mon.data, DP: pde.error ? null : pde.data, DT: tem.error ? null : tem.data, DZ: zon.error ? null : zon.data, DC: chu.error ? null : chu.data, DR, DPL, DTP: tp.error ? null : tp.data, DMN: mn.error ? null : mn.data, DMD: md.error ? null : md.data, DSR: dsr.error ? null : dsr.data, em: Date.now() };
+  const ptx = await sb.rpc('painel_plantio', { p_de: de, p_ate: ate, p_teste: false });
+  return { DPT: ptx.error ? null : ptx.data, DAQ: aqx.error ? null : aqx.data, DMA: max.error ? null : max.data, DMB: mbx.error ? null : mbx.data, DSO: sox.error ? null : sox.data, DAG: agx.error ? null : agx.data, DAP: apx.error ? null : apx.data, DTK: tk.error ? null : tk.data, DAC: ac.error ? null : ac.data, DPV: pv.error ? null : pv.data, DMX: mx.error ? null : mx.data, DNA: na.error ? null : na.data, DCU: cu.error ? null : cu.data, DMC: mc.error ? null : mc.data, DCT: ct.error ? null : ct.data, D: r.data, DM: mon.error || !mon.data || typeof mon.data !== 'object' || mon.data.amostrados == null ? null : mon.data, DP: pde.error ? null : pde.data, DT: tem.error ? null : tem.data, DZ: zon.error ? null : zon.data, DC: chu.error ? null : chu.data, DR, DPL, DTP: tp.error ? null : tp.data, DMN: mn.error ? null : mn.data, DMD: md.error ? null : md.data, DSR: dsr.error ? null : dsr.data, em: Date.now() };
 }
 // uma só cópia por período (v168, 01/11/2026: o espaço do aparelho encheu): apaga as cópias desse período de outros dias e, se
 // mesmo assim não couber, as outras cópias do painel; períodos escolhidos à mão (de… até…) só fica o que se está a ver
@@ -1486,7 +1552,7 @@ function semPeriodoGuardado() {
 async function carregar(mudou = false) {
   const c = (!D || mudou) && lerCache();
   if (mudou && !c && !navigator.onLine) { semPeriodoGuardado(); return; }
-  if (c) { D = c.D; DM = c.DM; DP = c.DP; DT = c.DT; DZ = c.DZ; DC = c.DC; DR = c.DR || null; DPL = c.DPL || null; DTP = c.DTP || null; DMN = c.DMN || null; DMD = c.DMD || null; DSR = c.DSR || null; DCT = c.DCT || null; DMC = c.DMC || null; DCU = c.DCU || null; DNA = c.DNA || null; DMX = c.DMX || null; DPV = c.DPV || null; DAC = c.DAC || null; DTK = c.DTK || null; DAP = c.DAP || null; DAG = c.DAG || null; DSO = c.DSO || null; DMB = c.DMB || null; DMA = c.DMA || null; DAQ = c.DAQ || null; $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas(); }
+  if (c) { D = c.D; DM = c.DM; DP = c.DP; DT = c.DT; DZ = c.DZ; DC = c.DC; DR = c.DR || null; DPL = c.DPL || null; DTP = c.DTP || null; DMN = c.DMN || null; DMD = c.DMD || null; DSR = c.DSR || null; DCT = c.DCT || null; DMC = c.DMC || null; DCU = c.DCU || null; DNA = c.DNA || null; DMX = c.DMX || null; DPV = c.DPV || null; DAC = c.DAC || null; DTK = c.DTK || null; DAP = c.DAP || null; DAG = c.DAG || null; DSO = c.DSO || null; DMB = c.DMB || null; DMA = c.DMA || null; DAQ = c.DAQ || null; DPT = c.DPT || null; DPTT = null; PLT_T = false; $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas(); }
   if (!navigator.onLine) { if (D) avisoRede(c || { antigo: null }); else semRedeSemPainel(); return; }   // sem rede: não espera pelo servidor
   document.body.style.opacity = D && !c ? '.6' : '';
   const [de, ate] = datasDe(P);
@@ -1510,6 +1576,7 @@ async function carregar(mudou = false) {
   const pMb = sb.rpc('painel_morbidas', { p_de: de, p_ate: ate });
   const pMa = sb.rpc('painel_medicoes_area', { p_de: de, p_ate: ate });
   const pAq = sb.rpc('painel_agro_progresso');
+  const pPt = sb.rpc('painel_plantio', { p_de: de, p_ate: ate, p_teste: false });   // v301
   const [{ data, error }, mon, pde, tem, zon, chu] = await Promise.all([sb.rpc('painel_resumo_periodo', { p_de: de, p_ate: ate }), sb.rpc('painel_monitoria', { p_de: de, p_ate: ate }), sb.rpc('painel_plantas_dia_equipa', { p_de: de, p_ate: ate }), sb.rpc('painel_tempos_equipa2', { p_de: de, p_ate: ate }), sb.rpc('painel_zonas', { p_de: de, p_ate: ate }), sb.rpc('painel_chuva', { p_de: de, p_ate: ate })]);
   const rec = await pRec; DR = rec.error ? null : rec.data;
   const pl = await pPl; DPL = pl.error ? null : pl.data;
@@ -1524,16 +1591,16 @@ async function carregar(mudou = false) {
   const mx = await pMx; DMX = mx.error ? null : mx.data;
   const pv = await pPv; DPV = pv.error ? null : pv.data;
   const acx = await pAc; DAC = acx.error ? null : acx.data;
-  const tkx = await pTk; DTK = tkx.error ? null : tkx.data; const apy = await pAp; DAP = apy.error ? null : apy.data; const agy = await pAg; DAG = agy.error ? null : agy.data; const soy = await pSo; DSO = soy.error ? null : soy.data; const mby = await pMb; DMB = mby.error ? null : mby.data; const may = await pMa; DMA = may.error ? null : may.data; const aqy = await pAq; DAQ = aqy.error ? null : aqy.data;
+  const tkx = await pTk; DTK = tkx.error ? null : tkx.data; const apy = await pAp; DAP = apy.error ? null : apy.data; const agy = await pAg; DAG = agy.error ? null : agy.data; const soy = await pSo; DSO = soy.error ? null : soy.data; const mby = await pMb; DMB = mby.error ? null : mby.data; const may = await pMa; DMA = may.error ? null : may.data; const aqy = await pAq; DAQ = aqy.error ? null : aqy.data; const pty = await pPt; DPT = pty.error ? null : pty.data; DPTT = null; PLT_T = false;
   DP = pde.error ? null : pde.data; DT = tem.error ? null : tem.data; DZ = zon.error ? null : zon.data; DC = chu.error ? null : chu.data;
   DM = mon.error || !mon.data || typeof mon.data !== 'object' || mon.data.amostrados == null ? null : mon.data;
   document.body.style.opacity = '';
   if (error && D && !/sem acesso|JWT|sess/i.test(error.message)) { if (erroDeRede(error)) avisoRede(c || { antigo: null }); return; }   // sem rede: fica o último painel guardado
   if (error && erroDeRede(error)) { semRedeSemPainel(); return; }
   if (error) { mostrarLogin(/sem acesso/i.test(error.message) ? 'Este utilizador não tem acesso ao painel.' : error.message); return; }
-  D = data; avisoRede(null); $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas();
+  D = data; avisoRede(null); $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas();
   arrumarCache();   // fica uma cópia por período (a mais recente), para ver sem rede
-  guardarCache(P, { D, DM, DP, DT, DZ, DC, DR, DPL, DTP, DMN, DMD, DSR, DCT, DMC, DCU, DNA, DMX, DPV, DAC, DTK, DAP, DAG, DSO, DMB, DMA, DAQ, em: Date.now() });
+  guardarCache(P, { D, DM, DP, DT, DZ, DC, DR, DPL, DTP, DMN, DMD, DSR, DCT, DMC, DCU, DNA, DMX, DPV, DAC, DTK, DAP, DAG, DSO, DMB, DMA, DAQ, DPT, em: Date.now() });
   setTimeout(() => guardarOutrosPeriodos().catch(() => {}), 1500);
   sb.rpc('registar_visita_painel').then(() => {}, () => {});   // quem viu o painel (no máximo 1 registo por pessoa a cada 30 min)
 }
@@ -1549,7 +1616,7 @@ $('#l-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar()
 $('#b-act').onclick = carregar;
 $('#b-sair').onclick = async () => { try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {} await sb.auth.signOut(); location.reload(); };
 document.querySelectorAll('#v-meta button').forEach((b) => b.onclick = () => { VM = b.dataset.v; try { localStorage.setItem('rega.painel.meta', VM); } catch {} desenharMeta(); });
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); }, 150); });
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); }, 150); });
 // dentro da app (separador Painel): sem botão Sair próprio; a app pede para actualizar ao voltar ao separador
 const EMBUTIDO = new URLSearchParams(location.search).has('embutido');
 if (EMBUTIDO) { $('#b-sair').style.display = 'none'; $('#b-lingua').style.display = 'none'; window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'actualizar') carregar(); }); }

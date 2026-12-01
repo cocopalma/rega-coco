@@ -10,6 +10,7 @@ select json_build_object(
   'hora_chegada', (select c.valor #>> '{}' from public.config c where c.chave = 'hora_chegada_equipa'),
   'hora_limite', (select c.valor #>> '{}' from public.config c where c.chave = 'hora_limite_inicio'),
   'actividades', public.painel_actividades('__DIA__'::date, '__DIA__'::date),
+  'plantio', public.painel_plantio('__DIA__'::date, '__DIA__'::date, false),   -- v301: plantio (só registos reais)
   'dias_sem_actividade', public.dias_sem_rega_lista('__DIA__'::date, '__DIA__'::date),
   'equipa_campo', public.gestao_equipa_campo('__DIA__'::date),
   'morbidas', public.painel_morbidas('__DIA__'::date, '__DIA__'::date),
