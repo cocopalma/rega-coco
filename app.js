@@ -1896,7 +1896,7 @@ function desenharExpansao() {
       L.circleMarker([+c.lat, +c.lon], { radius: 6, color: '#fff', weight: 1.5, fillColor: c.nao_existe ? '#bdbdbd' : '#757575', fillOpacity: .9 })
         .on('click', (ev) => { if (S.regua) { L.DomEvent.stopPropagation(ev); pontoRegua([+c.lat, +c.lon], c.produtor || c.id); return; } L.DomEvent.stopPropagation(ev); fichaCampoExp(e.id, c.id); }).addTo(expPts);
     }
-    L.marker(centroPol(e.poligono), { icon: L.divIcon({ className: '', html: `<span class="ic-exp"><span>${esc(e.nome)}</span> · ${haExp(e)} ha</span>`, iconSize: null, iconAnchor: [70, 10] }) })
+    L.marker(centroPol(e.poligono), { icon: L.divIcon({ className: '', html: `<span class="ic-exp"><span>${esc(e.nome)}</span> · ${haExp(e)} ha</span>`, iconSize: null, iconAnchor: [0, 0] }) })
       .on('click', clique).addTo(camada);
   }
   zoomExpPts();
