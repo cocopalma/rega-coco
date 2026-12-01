@@ -953,6 +953,9 @@ function iniciarMapa() {
   // rotate: o mapa pode rodar com a direcção (leaflet-rotate; sem o complemento fica como antes, norte em cima)
   mapa = L.map('mapa', { zoomControl: true, preferCanvas: true, rotate: true, rotateControl: false, touchRotate: false, compassBearing: false }).setView([-10.75, 40.45], 11);
   mapa.on('dragstart', () => { S.seguirCentro = false; S.euVisivel = false; });
+  // v312 (01/12/2026, sugestão do Valdo: escolhida a área de Mbuize, o mapa voltava para onde ele estava): depois de o mapa ir para outro sítio
+  // (área de expansão, campo, percurso…), o ponto azul fica fora e a leitura seguinte do GPS já não puxa o mapa de volta
+  mapa.on('moveend', () => { if (S.pos && !S.seguir) S.euVisivel = mapa.getBounds().pad(-0.08).contains(S.pos); });
   // fundo do mapa: ruas (OpenStreetMap) ou satélite (Esri World Imagery) — v102, 23/10/2026, Valdo; a escolha fica no telefone
   const fundos = {
     mapa: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
@@ -1931,7 +1934,9 @@ function desenharExpansao() {
     // responde ao toque (o toque vai para o campo que está por baixo); a ficha da área abre-se pela etiqueta
     // v295: também na vista «Áreas de expansão» há campos por baixo (os que caem dentro): o limite não responde ao toque
     const est = estExp(e), cor = EST_EXP[est].cor, desc = est === 'descartada';   // v311: cor pelo estado; descartada fica apagada
-    L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: cor, weight: desc ? 2 : 3, dashArray: '10 6', opacity: S.modoPerc || desc ? .5 : .95, fillColor: cor, fillOpacity: desc ? .03 : soExpMapa() ? .12 : .05, interactive: false }).addTo(camada);
+    // v312 (01/12/2026, Valdo: «o verde… fica perdido na vegetação» no satélite): prioritária a amarelo, com um contorno escuro por baixo
+    if (est === 'prioritaria') L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: '#212121', weight: 6, opacity: S.modoPerc ? .4 : .75, fill: false, interactive: false }).addTo(camada);
+    L.polygon(e.poligono.map(([x, y]) => [y, x]), { color: cor, weight: desc ? 2 : est === 'prioritaria' ? 3.5 : 3, dashArray: '10 6', opacity: S.modoPerc || desc ? .5 : .95, fillColor: cor, fillOpacity: desc ? .03 : soExpMapa() ? .12 : .05, interactive: false }).addTo(camada);
     const u = e.ultimo || {};                               // v311: limites medidos na última avaliação (parte limpa a verde, área total a tracejado)
     if (Array.isArray(u.poligono_total) && u.poligono_total.length > 2) L.polygon(u.poligono_total.map(([x, y]) => [y, x]), { color: '#4a148c', weight: 2, dashArray: '4 4', fill: false, opacity: .9, interactive: false }).addTo(camada);
     if (Array.isArray(u.poligono_limpo) && u.poligono_limpo.length > 2) L.polygon(u.poligono_limpo.map(([x, y]) => [y, x]), { color: '#1b5e20', weight: 2, fillColor: '#43a047', fillOpacity: .3, opacity: .95, interactive: false }).addTo(camada);
@@ -2069,7 +2074,7 @@ async function ecraRetirarExp(pre) {
 //    o que falta e prazo, outras informações, até 4 fotografias pequenas (1024 px, JPEG 60 %). Valdo (18:16): «se uma parte está limpa e a
 //    outra não, é importante medir as duas… Não fica apenas discurso»: mede-se a parte limpa e a área total andando pela borda (como a
 //    medição dos campos). Técnico, supervisor e gestor; funciona sem rede (fila filaExp; fotografias no telefone exp-<id>-<n>).
-const EST_EXP = { avaliacao: { ic: '🔎', t: 'Em avaliação', cor: '#ad1457' }, prioritaria: { ic: '⭐', t: 'Prioritária', cor: '#2e7d32' },
+const EST_EXP = { avaliacao: { ic: '🔎', t: 'Em avaliação', cor: '#ad1457' }, prioritaria: { ic: '⭐', t: 'Prioritária', cor: '#ffd600' },
   espera: { ic: '⏳', t: 'Em espera', cor: '#ef8f00' }, descartada: { ic: '✕', t: 'Descartada', cor: '#9e9e9e' } };
 const estExp = (e) => (EST_EXP[e?.estado] ? e.estado : 'avaliacao');
 const podeEstadoExp = () => S.perfil?.papel === 'gestor' && !S.perfil?.so_teste;
@@ -2078,7 +2083,7 @@ const MAX_FOTOS_EXP = 4;
 const LIMPEZA_EXP = [['limpa', 'Está limpa'], ['parcial', 'Só uma parte está limpa'], ['por_limpar', 'Está por limpar']];
 const GARANTE_EXP = [['sim', 'Sim'], ['nao', 'Não'], ['nao_sabe', 'Não sabe']];
 const AGUA_EXP = [['furo', 'Furo'], ['poco', 'Poço'], ['linha_agua', 'Linha de água / baixa'], ['tanque', 'Tanque'], ['nenhuma', 'Não há água'], ['outra', 'Outra']];
-const AGUA_QUEM_EXP = [['dono', 'O dono'], ['projecto', 'O projecto'], ['por_decidir', 'Por decidir']];
+const AGUA_QUEM_EXP = [['dono', 'O dono da área'], ['projecto', 'O projecto'], ['por_decidir', 'Ainda não se sabe']];   // v312 (Valdo: a pergunta «Quem faz ou paga a água?» não tinha nexo)
 const DONO_EXP = [['engajado', 'Engajado'], ['interessado', 'Interessado'], ['por_contactar', 'Por contactar'], ['nao_interessado', 'Não interessado']];
 const txtOp = (L, v) => (L.find((x) => x[0] === v) || [null, v || '—'])[1];
 const haM2 = (m2) => (m2 / 1e4).toLocaleString(LOC, { maximumFractionDigits: 2 });
@@ -2094,7 +2099,7 @@ function resumoRegExp(r) {
   L.push(`<div class="lin"><span>Limpeza</span><b><span>${txtOp(LIMPEZA_EXP, r.limpeza)}</span>${r.limpeza !== 'limpa' && r.limpeza_garantida ? ` · <span>o dono garante limpar:</span> <span>${txtOp(GARANTE_EXP, r.limpeza_garantida)}</span>` : ''}</b></div>`);
   if (r.area_limpa_m2 != null || r.ha_limpos != null) L.push(`<div class="lin"><span>Parte limpa</span><b>${r.area_limpa_m2 != null ? `${haM2(r.area_limpa_m2)} ha <span>(medida)</span>` : `${num(r.ha_limpos)} ha <span>(estimativa)</span>`}</b></div>`);
   if (r.area_total_m2 != null || r.ha_possiveis != null) L.push(`<div class="lin"><span>Área total</span><b>${r.area_total_m2 != null ? `${haM2(r.area_total_m2)} ha <span>(medida)</span>` : `${num(r.ha_possiveis)} ha <span>(estimativa)</span>`}</b></div>`);
-  L.push(`<div class="lin"><span>Água</span><b><span>${txtOp(AGUA_EXP, r.agua)}</span>${r.agua_quem ? ` · <span>quem faz:</span> <span>${txtOp(AGUA_QUEM_EXP, r.agua_quem)}</span>` : ''}${r.agua_prazo ? ` · <span>até</span> ${fmtData(r.agua_prazo)}` : ''}</b></div>`);
+  L.push(`<div class="lin"><span>Água</span><b><span>${txtOp(AGUA_EXP, r.agua)}</span>${r.agua_quem ? ` · <span>furo ou poço a cargo de:</span> <span>${txtOp(AGUA_QUEM_EXP, r.agua_quem)}</span>` : ''}${r.agua_prazo ? ` · <span>até</span> ${fmtData(r.agua_prazo)}` : ''}</b></div>`);
   if (r.agua_obs) L.push(`<p class="pequeno sem-trad" style="margin:2px 0">${esc(r.agua_obs)}</p>`);
   if (r.dono || r.dono_situacao) L.push(`<div class="lin"><span>Dono</span><b><span class="sem-trad">${esc(r.dono || '—')}</span>${r.dono_situacao ? ` · <span>${txtOp(DONO_EXP, r.dono_situacao)}</span>` : ''}</b></div>`);
   if (r.falta || r.prazo) L.push(`<div class="lin"><span>O que falta fazer</span><b><span class="sem-trad">${esc(r.falta || '—')}</span>${r.prazo ? ` · <span>até</span> ${fmtData(r.prazo)}` : ''}</b></div>`);
@@ -2196,7 +2201,7 @@ function ecraRegExp(eid, r) {
       <label>Hectares limpos (estimativa)<input id="rx2-hal" type="number" inputmode="decimal" min="0" step="0.1"></label>
       <label>Hectares totais (estimativa)<input id="rx2-hat" type="number" inputmode="decimal" min="0" step="0.1"></label></details></div>
     <label>Água (obrigatório)</label>${escolha('rx2-agua', AGUA_EXP)}
-    <label>Quem faz ou paga a água?</label>${escolha('rx2-aquem', AGUA_QUEM_EXP)}
+    <label>Se for preciso abrir um furo ou poço, quem fica responsável?</label>${escolha('rx2-aquem', AGUA_QUEM_EXP)}
     <label>Prazo para a água (furo ou poço pronto)<input id="rx2-apz" type="date"></label>
     <textarea id="rx2-aobs" rows="2" placeholder="Água: observação (ex.: furo prometido pelo dono, 2 furos)"></textarea>
     <label>Dono da área<input id="rx2-dono" autocomplete="off" placeholder="Nome do dono"></label>
