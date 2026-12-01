@@ -23,4 +23,9 @@ select json_build_object(
      'por_validar', (select count(*) from public.recontagens r where r.estado = 'enviada')),
   'acompanhamentos', (select coalesce(json_agg(json_build_object('quem', p.nome, 'area_id', a.area_id, 'actividade', a.actividade, 'outra', a.actividade_outra, 'em', to_char(a.feito_em at time zone 'Africa/Maputo', 'HH24:MI'))), '[]')
      from public.acompanhamentos a join public.perfis p on p.id = a.perfil_id where a.data = '__DIA__'::date and not a.removido and not coalesce(a.teste, false)),
+  -- v302: telefones com registos recusados pelo servidor há mais de 1 hora (o registo continua no telefone)
+  'telefones', (select coalesce(json_agg(json_build_object('nome', pf.nome, 'papel', pf.papel, 'equipa', t.nome, 'tecnico', t.tecnico, 'supervisor', t.supervisor,
+     'recusados', te.recusados, 'desde', to_char(te.recusa_desde at time zone 'Africa/Maputo', 'DD/MM HH24:MI'), 'versao', te.versao, 'recusas', te.recusas) order by te.recusa_desde), '[]')
+     from public.telefones_estado te join public.perfis pf on pf.id = te.perfil_id left join public.activistas t on t.id = te.activista_id
+     where te.recusados > 0 and te.recusa_desde < now() - interval '1 hour'),
   'progresso', public.painel_agro_progresso()) dados;

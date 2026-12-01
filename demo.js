@@ -448,6 +448,7 @@
     plantio_campo: (a) => ({ registos: (DB.plt || []).filter((x) => x.area_id === a.p_area && !x.removido).slice().reverse(), mudas: (DB.mudas || []).filter((x) => x.area_id === a.p_area && !x.removido).slice().reverse() }),
     plantio_campos: () => totPlt(false),
     plantio_campos_teste: () => totPlt(true),   // v301
+    gravar_estado_telefone: () => null,   // v302
     definir_plantio_teste: (a) => { DB.pltTeste = !!a.p_ligado; return DB.pltTeste; },
     painel_plantio: (a) => painelPlt(a.p_de, a.p_ate, !!a.p_teste),
     // v279: estado da cava-roda por campo (lista e mapa sem rega) e medições da área no painel

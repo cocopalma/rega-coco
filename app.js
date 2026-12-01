@@ -437,14 +437,19 @@ function erroPassageiro(e) {
 }
 const erroSessao = (e) => !!e && (/^PGRST3/.test(String(e.code || '')) || /JWT/i.test(String(e.message || '')));
 // marca o registo recusado na própria fila (não sai do telefone: o activista não o pode descartar) e regista o problema
-function marcarRecusa(fila, item, e, tabela) {
+function marcarRecusa(fila, item, e, tabela, igual = (x) => x.id === item.id) {
   const agora = new Date().toISOString();
-  LS.set(fila, LS.get(fila, []).map((x) => x.id !== item.id ? x : { ...x, _recusa: { codigo: String(e.code || ''), msg: String(e.message || '').slice(0, 300), tabela, desde: x._recusa?.desde || agora, ultima: agora, tentativas: (x._recusa?.tentativas || 0) + 1 } }));
+  LS.set(fila, LS.get(fila, []).map((x) => !igual(x) ? x : { ...x, _recusa: { codigo: String(e.code || ''), msg: String(e.message || '').slice(0, 300), tabela, desde: x._recusa?.desde || agora, ultima: agora, tentativas: (x._recusa?.tentativas || 0) + 1 } }));
   problemaApp('envio_recusado', `${tabela}: ${e.message}`, { codigo: e.code || null, id: item.id, area: item.area_id || null, fila });
 }
 // os envios que ainda deitam fora o que o servidor recusa passam a deixar rasto em problemas_app
 function avisoRecusado(e, txt, tipo) { problemaApp('envio_descartado', String(e?.message || ''), { codigo: e?.code || null }); aviso(txt, tipo); }
-const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas'];
+// v302 (01/12/2026, Valdo: «Trata disto»): todas as filas guardam o que o servidor recusa (antes, queimadas, acompanhamentos,
+// inventários, sugestões, manutenção, coqueiros, medições, recontagens e monitorias deitavam-no fora)
+const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon'];
+// v302: fotografia recusada pelo armazenamento (4xx: formato, tamanho, permissão) = recusa como as outras; sem rede ou servidor ocupado pára o envio
+function fotoRecusada(e) { const st = +(e?.status || e?.statusCode || 0), m = String(e?.message || ''); return st >= 400 && st < 500 && ![401, 408, 429].includes(st) && !/JWT|fetch|network|abort|timeout/i.test(m); }
+const erroFoto = (e) => ({ code: 'FOTO' + (e?.status || e?.statusCode || ''), message: 'Fotografia: ' + String(e?.message || '') });
 const recusados = () => FILAS_RECUSA.flatMap((f) => (LS.get(f, []) || []).filter((x) => x && x._recusa).map((x) => ({ fila: f, x })));
 let aSincronizar = false, aSincronizarDesde = 0, sincN = 0;
 const LIMITE_SINC_MS = 5 * 60 * 1000;
@@ -465,7 +470,7 @@ async function sincronizarAgora(silencioso) {
     for (const [tipo, em] of Object.entries(fotos || {})) {   // fotografias da rega (entrada, rega, saída) primeiro
       const k = `${reg.id}-${tipo}`, caminho = `${S.perfil.id}/${k}.jpg`;
       let b = null; try { b = await FOTOS.ler(k); } catch {} b = b || S.fotosMem?.[k] || null;
-      if (b) { const up = await sb.storage.from('rega-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) { erro = up.error.message; break envio; } }
+      if (b) { const up = await sb.storage.from('rega-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) { erro = up.error.message; break envio; } marcarRecusa('fila', reg, erroFoto(up.error), 'rega-fotos'); recusadas++; continue envio; } }
       linha['foto_' + tipo] = b ? caminho : null; linha['foto_' + tipo + '_em'] = em;
     }
     const r1 = await sb.from('registos_rega').upsert(linha, { onConflict: 'id', ignoreDuplicates: true });
@@ -565,7 +570,7 @@ async function sincronizarAgora(silencioso) {
     for (const c of LS.get('filaChuva', [])) {
       let foto = null; try { foto = await FOTOS.ler(c.id); } catch {} foto = foto || S.fotosMem?.[c.id] || null;
       const caminho = `${S.perfil.id}/${c.id}.jpg`;
-      if (foto) { const up = await sb.storage.from('chuva-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) { erro = up.error.message; break; } }
+      if (foto) { const up = await sb.storage.from('chuva-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) { erro = up.error.message; break; } marcarRecusa('filaChuva', c, erroFoto(up.error), 'chuva-fotos'); recusadas++; continue; } }
       const { _recusa, ...cc } = c;
       const r5 = await sb.from('chuva').upsert({ ...cc, zona: c.zona ?? null, teste: !!c.teste, foto_path: foto ? caminho : null }, { onConflict: c.teste ? 'id' : 'data,comunidade,zona,activista_id' });
       if (r5.error && erroPassageiro(r5.error)) { erro = r5.error.message; sessao = erroSessao(r5.error); break; }
@@ -584,7 +589,8 @@ async function sincronizarAgora(silencioso) {
   if (!erro) erro = await enviarGestaoRecontagens();
   if (!erro) erro = await enviarRecontagens();
   if (!erro && (LS.get('filaTrilho', []) || []).length) await enviarTrilhos();
-  if (erro && recusadas && !sessao) await enviarProblemas();   // o servidor respondeu às recusas: o relatório delas também deve chegar
+  if (erro && recusadas && !sessao) await enviarProblemas();
+  if (!sessao && (!erro || recusadas)) enviarEstadoTelefone().catch(() => {});   // v302 (passo C)   // o servidor respondeu às recusas: o relatório delas também deve chegar
   if (!erro) { LS.set('ultimaSync', new Date().toISOString()); if (alteradas) await recarregarAreas(); if (S.manutMudou) { S.manutMudou = false; await carregarManut().catch(() => {}); } await carregarEstado(); if (Date.now() - _msgEm > 5 * 60000) carregarMensagens().then(() => avisoMensagens(0, true)).catch(() => {}); }
   actSync();
   if (sessao) aviso('A sessão expirou. Feche a app, abra-a de novo e tente outra vez.', 'erro');
@@ -592,8 +598,30 @@ async function sincronizarAgora(silencioso) {
   else if (!silencioso) aviso(erro ? 'Falhou o envio: ' + erro : enviados ? `${enviados} registo(s) enviados.` : 'Tudo sincronizado.', erro ? 'erro' : 'ok');
   if ($('#pe-lista')) ecraPorEnviar();   // ecrã «Registos por enviar» aberto: actualiza
 }
+function nPorEnviar() {
+  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
+}
+// v302 (passo C, decisão do Valdo de 10/11/2026: aviso depois de 1 hora, para o técnico e o supervisor): o telefone diz ao servidor
+// quantos registos tem por enviar e quais o servidor recusou; no máximo de 30 em 30 min, ou logo que isso muda
+async function enviarEstadoTelefone() {
+  if (!navigator.onLine || !S.perfil || window.DEMO) return;
+  const rec = recusados(), n = nPorEnviar(), desde = rec.map((r) => r.x._recusa?.desde).filter(Boolean).sort()[0] || null;
+  const assin = JSON.stringify([n, rec.length, desde]), ult = LS.get('estadoTelEnv', null);
+  if (ult && ult.a === assin && Date.now() - ult.t < 30 * 60e3) return;
+  const recusas = rec.slice(0, 20).map(({ fila, x }) => ({ fila: NOMES_FILA[fila] || fila, tabela: x._recusa?.tabela || null, codigo: x._recusa?.codigo || null,
+    msg: String(x._recusa?.msg || '').slice(0, 200), desde: x._recusa?.desde || null, tentativas: x._recusa?.tentativas || 0, area_id: x.area_id || null,
+    produtor: x.produtor || (x.area_id ? (S.areas || []).find((a) => a.id === x.area_id)?.produtor : null) || null }));
+  const r = await sb.rpc('gravar_estado_telefone', { p: { versao: versaoApp(), por_enviar: n, recusados: rec.length, recusa_desde: desde, recusas, ultima_sync: LS.get('ultimaSync') || null } });
+  if (!r.error) LS.set('estadoTelEnv', { a: assin, t: Date.now() });
+}
+// lista dos telefones com registos recusados há mais de 1 hora (O meu dia e Gestão › Equipa de campo)
+function linhasTelefones(L) {
+  return (L || []).map((t) => `<div class="sub tel-rec"><b class="sem-trad">${esc(t.nome || '')}</b>${t.equipa && t.equipa !== t.nome ? ` · <span class="sem-trad">${esc(t.equipa)}</span>` : ''} · <b>${num(t.recusados)}</b> <span>recusados desde</span> ${fmtDataHora(t.desde)}${t.versao ? ` · v${esc(t.versao)}` : ''}
+    ${(t.recusas || []).slice(0, 3).map((r) => `<div class="pequeno" style="margin-left:8px">⚠️ <span>${esc(r.fila || '')}</span>${r.produtor ? ` · <span class="sem-trad">${esc(r.produtor)}</span>` : ''}: <span class="sem-trad">${esc(r.msg || '')}</span></div>`).join('')}</div>`).join('');
+}
+const NOTA_TEL = '<p class="pequeno">O servidor recusou estes registos e eles continuam no telefone (não se perdem). Avise o gestor com o nome e a mensagem: o problema resolve-se no servidor e o telefone volta a enviar sozinho.</p>';
 function actSync() {
-  const n = filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length, b = $('#h-sync'), u = LS.get('ultimaSync');
+  const n = nPorEnviar(), b = $('#h-sync'), u = LS.get('ultimaSync');
   const nr = recusados().length;
   b.textContent = n ? (nr ? `${n} por enviar · ${nr} recusado(s)` : `${n} por enviar`) : (u ? 'Sinc. ' + fmtHora(u) : 'Sincronizar');
   b.classList.toggle('pend', n > 0 && !nr); b.classList.toggle('recusa', nr > 0);
@@ -2168,25 +2196,26 @@ function apagarUltimoCoq() {
   removerCoq(l.reduce((m, c) => (c.marcado_em > m.marcado_em ? c : m)).id);
 }
 async function enviarCoq() {
-  for (const x of filaCoq()) {
+  const iguCoq = (x) => (y) => y.fid === x.fid;
+  L: for (const x of filaCoq()) {
     let r;
     if (x.op === 'gravar') {
       let caminho = null;
       if (x.foto) {
         let b = null; try { b = await FOTOS.ler('coq-' + x.c.id); } catch {} b = b || S.fotosMem?.['coq-' + x.c.id] || null;
-        if (b) { caminho = `${S.perfil.id}/${x.c.id}.jpg`; const up = await sb.storage.from('coqueiros-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message; }
+        if (b) { caminho = `${S.perfil.id}/${x.c.id}.jpg`; const up = await sb.storage.from('coqueiros-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaCoq', x, erroFoto(up.error), 'coqueiros-fotos', iguCoq(x)); continue L; } }
       }
       const extras = [];
       for (const k of x.extras || []) {
         let b = null; try { b = await FOTOS.ler(k); } catch {} b = b || S.fotosMem?.[k] || null; if (!b) continue;
-        const cam = `${S.perfil.id}/${k.slice(4)}.jpg`, up = await sb.storage.from('coqueiros-fotos').upload(cam, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message;
+        const cam = `${S.perfil.id}/${k.slice(4)}.jpg`, up = await sb.storage.from('coqueiros-fotos').upload(cam, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaCoq', x, erroFoto(up.error), 'coqueiros-fotos', iguCoq(x)); continue L; }
         extras.push(cam);
       }
       r = await sb.rpc('gravar_coqueiro2', { p_id: x.c.id, p_lat: x.c.lat, p_lon: x.c.lon, p_precisao: x.c.precisao_m, p_estado: x.c.estado, p_local: x.c.local, p_obs: x.c.observacao, p_foto: caminho, p_em: x.c.marcado_em,
         p_tratamento: x.c.tratamento ?? null, p_cachos: x.c.cachos ?? null, p_cocos: x.c.cocos ?? null, p_fotos_extra: extras });
     } else r = await sb.rpc('remover_coqueiro', { p_id: x.id });
     if (r.error && erroPassageiro(r.error)) return r.error.message;
-    if (r.error) avisoRecusado(r.error, `Coqueiro não gravado: ${r.error.message}`, 'erro');
+    if (r.error) { marcarRecusa('filaCoq', x, r.error, 'coqueiros', iguCoq(x)); continue; }
     LS.set('filaCoq', filaCoq().filter((y) => y.fid !== x.fid));
     if (x.op === 'gravar' && x.foto) try { await FOTOS.apagar('coq-' + x.c.id); } catch {}
     for (const k of (x.op === 'gravar' && x.extras) || []) try { await FOTOS.apagar(k); } catch {}
@@ -2349,11 +2378,11 @@ async function enviarMed() {
     let b = null; try { b = await FOTOS.ler('med-' + m.id); } catch {} b = b || S.fotosMem?.['med-' + m.id] || null;
     if (!b) { LS.set('filaMed', filaMed().filter((x) => x.id !== m.id)); aviso('Uma medição perdeu a fotografia no telefone. Meça de novo.', 'erro'); continue; }
     const caminho = `${S.perfil.id}/${m.id}.jpg`;
-    const up = await sb.storage.from('medicoes-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message;
+    const up = await sb.storage.from('medicoes-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaMed', m, erroFoto(up.error), 'medicoes-fotos'); continue; }
     const r = await sb.rpc('gravar_medicao', { p_id: m.id, p_tipo: m.tipo, p_alvo: m.alvo, p_area: m.area, p_altura: m.altura_cm, p_diametro: m.diametro_cm, p_copa: m.copa_cm,
       p_vara: VARA_CM, p_pontos: m.pontos, p_foto: caminho, p_em: m.medido_em });
     if (r.error && erroPassageiro(r.error)) return r.error.message;
-    if (r.error) avisoRecusado(r.error, `Medição não gravada: ${r.error.message}`, 'erro');
+    if (r.error) { marcarRecusa('filaMed', m, r.error, 'medicoes'); continue; }
     LS.set('filaMed', filaMed().filter((x) => x.id !== m.id));
     try { await FOTOS.apagar('med-' + m.id); } catch {}
     if (!r.error) { const t = LS.get('medicoes', {}) || {}; t[m.alvo] = [{ ...m, foto_path: caminho }, ...(t[m.alvo] || []).filter((x) => x.id !== m.id)]; LS.set('medicoes', t); }
@@ -3242,12 +3271,12 @@ async function enviarManut() {
       let foto = null; try { foto = await FOTOS.ler('man-' + x.id); } catch {} foto = foto || S.fotosMem?.['man-' + x.id] || null;
       if (!foto) { aviso('Um registo da manutenção ficou sem fotografia no telefone e não foi enviado. Registe de novo.', 'erro'); LS.set('filaMan', filaMan().filter((y) => y.id !== x.id)); continue; }
       const caminho = `${S.perfil.id}/${x.id}.jpg`;
-      const up = await sb.storage.from('manutencao-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message;
+      const up = await sb.storage.from('manutencao-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaMan', x, erroFoto(up.error), 'manutencao-fotos'); continue; }
       r = await sb.rpc('gravar_manutencao', { p_id: x.id, p_area: x.area_id, p_data: x.data, p_cavaroda: x.cavaroda, p_mulching: x.mulching, p_pessoas: x.pessoas, p_obs: x.obs, p_foto: caminho, p_lat: x.lat, p_lon: x.lon, p_precisao: x.precisao, p_em: x.em });
     } else if (x.tipo === 'feito') r = await sb.rpc('marcar_manutencao_feita', { p_area: x.area_id, p_feito: x.feito, p_em: x.em });
     else r = { error: null };
     if (r.error && erroPassageiro(r.error)) return r.error.message;
-    if (r.error) avisoRecusado(r.error, `Manutenção não gravada: ${r.error.message}`, 'erro');
+    if (r.error) { marcarRecusa('filaMan', x, r.error, 'manutencao'); continue; }
     LS.set('filaMan', filaMan().filter((y) => y.id !== x.id)); mudou = true;
     if (x.tipo === 'reg') try { await FOTOS.apagar('man-' + x.id); } catch {}
   }
@@ -5406,8 +5435,8 @@ async function enviarGestaoRecontagens() {
       : x.op === 'validar' ? await sb.rpc('validar_recontagem2', { p_id: x.id, p_validar: x.sim, p_motivo: x.motivo, p_vivas: x.vivas, p_mortas: x.mortas, p_em: x.em })
       : await sb.rpc('cancelar_recontagem', { p_id: x.id });
     if (r.error && erroPassageiro(r.error)) return r.error.message;                 // sem rede: fica na fila
-    if (r.error) avisoRecusado(r.error, `Recontagem: ${r.error.message}`, 'erro');           // recusado pelo servidor: sai da fila
-    else if (x.op === 'validar' && x.sim) mudouVivas = true;
+    if (r.error) { marcarRecusa('filaRecG', x, r.error, 'recontagens_' + x.op, (y) => y.id === x.id && y.op === x.op && y.em === x.em); continue; }   // v302: fica no telefone, marcada
+    if (x.op === 'validar' && x.sim) mudouVivas = true;
     LS.set('filaRecG', filaRecG().filter((y) => !(y.id === x.id && y.op === x.op && y.em === x.em))); fez = true;
   }
   if (fez) { await carregarRecontagens(); if (mudouVivas) await recarregarAreas(); }
@@ -5478,7 +5507,7 @@ async function gravarRecontagem(rid) {
   abrirFicha(r.area_id, `<div class="msg ok">Recontagem guardada${navigator.onLine ? '' : ' no telefone: é enviada quando houver rede'}.${g ? '' : ' Sem GPS.'}</div>`); actHoje();
 }
 async function enviarRecontagens() {
-  for (const x of filaRec()) {
+  L: for (const x of filaRec()) {
     const kd = recKey(x.id, 'decl', false), kc = recKey(x.id, 'campo', false);
     const fd = await lerFotoRec(kd), fc = await lerFotoRec(kc);
     if (!fd || !fc) {          // sem as duas fotografias no telefone o servidor não aceita: tem de registar de novo
@@ -5487,12 +5516,12 @@ async function enviarRecontagens() {
       LS.set('filaRec', filaRec().filter((y) => y.id !== x.id)); continue;
     }
     const cd = `${S.perfil.id}/${x.id}.jpg`, cc = `${S.perfil.id}/${x.id}-campo.jpg`;
-    for (const [c, f] of [[cc, fc], [cd, fd]]) { const up = await sb.storage.from('recontagem-fotos').upload(c, f, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message; }
+    for (const [c, f] of [[cc, fc], [cd, fd]]) { const up = await sb.storage.from('recontagem-fotos').upload(c, f, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaRec', x, erroFoto(up.error), 'recontagem-fotos'); continue L; } }
     // contagens guardadas por versões anteriores (sem a marca do NAVUNA) continuam pela enviar_recontagem2
     const r = x.navuna ? await sb.rpc('enviar_recontagem3', { p_id: x.id, p_vivas: x.vivas, p_mortas: x.mortas, p_foto: cd, p_foto_campo: cc, p_lat: x.lat, p_lon: x.lon, p_precisao: x.precisao, p_em: x.em, p_navuna: true })
       : await sb.rpc('enviar_recontagem2', { p_id: x.id, p_vivas: x.vivas, p_mortas: x.mortas, p_foto: cd, p_foto_campo: cc, p_lat: x.lat, p_lon: x.lon, p_precisao: x.precisao, p_em: x.em });
     if (r.error && erroPassageiro(r.error)) return r.error.message;
-    if (r.error) avisoRecusado(r.error, `Recontagem não gravada: ${r.error.message}`, 'erro');
+    if (r.error) { marcarRecusa('filaRec', x, r.error, 'recontagens'); continue; }
     LS.set('filaRec', filaRec().filter((y) => y.id !== x.id));
     for (const k of [kd, kc]) { try { await FOTOS.apagar(k); } catch {} if (S.fotosMem) delete S.fotosMem[k]; }
   }
@@ -5590,11 +5619,11 @@ async function enviarQueimadas() {
   for (const q of queimadasLocais()) {
     let foto = null; try { foto = await FOTOS.ler(q.id); } catch {} foto = foto || S.fotosMem?.[q.id] || null;
     const caminho = `${S.perfil.id}/queimada-${q.id}.jpg`;
-    if (foto) { const up = await sb.storage.from('rega-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message; }
+    if (foto) { const up = await sb.storage.from('rega-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaQueim', q, erroFoto(up.error), 'rega-fotos'); continue; } }
     const r = await sb.rpc('gravar_queimada2', { p_id: q.id, p_area: q.area_id, p_data: q.data, p_obs: q.observacao, p_foto: foto ? caminho : null, p_lat: q.lat, p_lon: q.lon, p_precisao: q.precisao_m, p_afectadas: q.plantas_afectadas ?? null, p_mortas: q.plantas_mortas ?? null });
     if (r.error && erroPassageiro(r.error)) return r.error.message;
-    if (r.error) avisoRecusado(r.error, `Queimada não gravada: ${r.error.message}`, 'erro');
-    else { S.queimadas = [...(S.queimadas || []), { id: q.id, area_id: q.area_id, data: q.data, observacao: q.observacao, foto_path: foto ? caminho : null, registada_por: S.perfil.id, plantas_afectadas: q.plantas_afectadas ?? null, plantas_mortas: q.plantas_mortas ?? null }]; LS.set('queimadas', S.queimadas); }
+    if (r.error) { marcarRecusa('filaQueim', q, r.error, 'queimadas'); continue; }   // v302: fica no telefone, marcada
+    { S.queimadas = [...(S.queimadas || []), { id: q.id, area_id: q.area_id, data: q.data, observacao: q.observacao, foto_path: foto ? caminho : null, registada_por: S.perfil.id, plantas_afectadas: q.plantas_afectadas ?? null, plantas_mortas: q.plantas_mortas ?? null }]; LS.set('queimadas', S.queimadas); }
     LS.set('filaQueim', queimadasLocais().filter((y) => y.id !== q.id));
     try { await FOTOS.apagar(q.id); } catch {}
   }
@@ -5656,19 +5685,19 @@ async function gravarSugestao() {
   LS.set('filaSug', f); S.sugFotos = []; fecharFolha(); actSync(); aviso('Obrigado! A sugestão foi guardada.', 'ok'); sincronizar(true);
 }
 async function enviarSugestoes() {
-  for (const g of LS.get('filaSug', [])) {
+  L: for (const g of LS.get('filaSug', [])) {
     const caminhos = [], nf = g.nfotos ?? (g.foto ? 1 : 0);
     for (let i = 0; i < nf; i++) {
       const k = 'sug-' + g.id + (i ? '-' + (i + 1) : ''); let foto = null;
       try { foto = await FOTOS.ler(k); } catch {} foto = foto || S.fotosMem?.[k] || null; if (!foto) continue;
       const cam = `${S.perfil.id}/${g.id}${i ? '-' + (i + 1) : ''}.jpg`;
-      const up = await sb.storage.from('sugestoes-fotos').upload(cam, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message;
+      const up = await sb.storage.from('sugestoes-fotos').upload(cam, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaSug', g, erroFoto(up.error), 'sugestoes-fotos'); continue L; }
       caminhos.push(cam);
     }
     const args = { p_id: g.id, p_texto: g.texto, p_foto: caminhos[0] || null, p_ecra: g.ecra, p_area: g.area_id, p_versao: g.versao, p_telefone: g.telefone, p_lingua: g.lingua, p_em: g.em, p_diag: g.diag || null };
     const r = caminhos.length > 1 ? await sb.rpc('enviar_sugestao3', { ...args, p_fotos_extra: caminhos.slice(1) }) : await sb.rpc('enviar_sugestao2', args);
     if (r.error && erroPassageiro(r.error)) return r.error.message;
-    if (r.error) avisoRecusado(r.error, `Sugestão não enviada: ${r.error.message}`, 'erro');
+    if (r.error) { marcarRecusa('filaSug', g, r.error, 'sugestoes'); continue; }
     LS.set('filaSug', LS.get('filaSug', []).filter((y) => y.id !== g.id));
     for (let i = 0; i < MAX_FOTOS_SUG; i++) { const k = 'sug-' + g.id + (i ? '-' + (i + 1) : ''); try { await FOTOS.apagar(k); } catch {} if (S.fotosMem) delete S.fotosMem[k]; }
   }
@@ -5692,9 +5721,12 @@ function explicaRecusa(r) {
   if (c.startsWith('22')) return 'Um dos valores deste registo tem um formato que o servidor não aceita.';
   return 'O servidor não aceitou este registo.';
 }
+const NOMES_FILA = { fila: 'Rega', filaJ: 'Início do dia', filaChuva: 'Chuva', filaAct: 'Cava-roda e mulching', filaPlt: 'Plantio', filaMudas: 'Chegada das mudas',
+  filaQueim: 'Queimada', filaAcomp: 'Acompanhamento', filaMorb: 'Inventário de plantas mórbidas', filaSug: 'Sugestão', filaMan: 'Manutenção', filaCoq: 'Coqueiro',
+  filaMed: 'Medição com a vara', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
 function linhaRecusado({ fila, x }) {
   const r = x._recusa, a = x.area_id ? (S.areas || []).find((y) => y.id === x.area_id) : null;
-  const tipo = fila === 'fila' ? 'Rega' : fila === 'filaJ' ? 'Início do dia' : fila === 'filaChuva' ? 'Chuva' : fila === 'filaAct' ? 'Cava-roda e mulching' : fila === 'filaPlt' ? 'Plantio' : fila === 'filaMudas' ? 'Chegada das mudas' : 'Alteração';
+  const tipo = NOMES_FILA[fila] || 'Alteração';
   const quem = a ? a.produtor : (x.produtor || x.comunidade || '');
   const sub = [a?.pr || '', x.data ? fmtData(x.data) : ''].filter(Boolean).join(' · ');
   return `<div class="item" style="border-left:4px solid #b42318;display:block">
@@ -6390,11 +6422,11 @@ async function enviarAcomp() {
     let foto = null; try { foto = await FOTOS.ler('acomp-' + x.id); } catch {} foto = foto || S.fotosMem?.['acomp-' + x.id] || null;
     if (!foto) { LS.set('filaAcomp', LS.get('filaAcomp', []).filter((y) => y.id !== x.id)); aviso('Um acompanhamento perdeu a fotografia no telefone e não foi gravado. Registe-o de novo.', 'erro'); continue; }
     const caminho = `${S.perfil.id}/acomp-${x.id}.jpg`;
-    const up = await sb.storage.from('rega-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message;
+    const up = await sb.storage.from('rega-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaAcomp', x, erroFoto(up.error), 'rega-fotos'); continue; }
     const arg = { p_id: x.id, p_area: x.area_id, p_feito_em: x.feito_em, p_lat: x.lat, p_lon: x.lon, p_precisao: x.precisao_m, p_distancia: x.distancia_m, p_foto: caminho, p_obs: x.observacao };
     const r = x.actividade ? await sb.rpc('gravar_acompanhamento2', { ...arg, p_actividade: x.actividade, p_outra: x.actividade_outra || null }) : await sb.rpc('gravar_acompanhamento', arg);   // v277
     if (r.error && erroPassageiro(r.error)) return r.error.message;
-    if (r.error) avisoRecusado(r.error, `Acompanhamento não gravado: ${r.error.message}`, 'erro');
+    if (r.error) { marcarRecusa('filaAcomp', x, r.error, 'acompanhamentos'); continue; }
     LS.set('filaAcomp', LS.get('filaAcomp', []).filter((y) => y.id !== x.id));
     try { await FOTOS.apagar('acomp-' + x.id); } catch {}
   }
@@ -6513,19 +6545,19 @@ async function removerMorb(cid) {
   aviso('Inventário removido.', 'ok'); if (S.fichaAberta) abrirFicha(S.fichaAberta);
 }
 async function enviarMorb() {
-  for (const x of LS.get('filaMorb', [])) {
+  L: for (const x of LS.get('filaMorb', [])) {
     const fotos = {};
     for (const k of ['campo', 'equipa']) { let f = null; try { f = await FOTOS.ler(`morb-${x.id}-${k}`); } catch {} fotos[k] = f || S.fotosMem?.[`morb-${x.id}-${k}`] || null; }
     if (!fotos.campo || !fotos.equipa) { LS.set('filaMorb', LS.get('filaMorb', []).filter((y) => y.id !== x.id)); aviso('Um inventário de plantas mórbidas perdeu as fotografias no telefone e não foi gravado. Registe-o de novo.', 'erro'); continue; }
     const cam = { campo: `${S.perfil.id}/morb-${x.id}-campo.jpg`, equipa: `${S.perfil.id}/morb-${x.id}-equipa.jpg` };
-    for (const k of ['campo', 'equipa']) { const up = await sb.storage.from('rega-fotos').upload(cam[k], fotos[k], { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message; }
+    for (const k of ['campo', 'equipa']) { const up = await sb.storage.from('rega-fotos').upload(cam[k], fotos[k], { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaMorb', x, erroFoto(up.error), 'rega-fotos'); continue L; } }
     const base = { p_id: x.id, p_area: x.area_id, p_feito_em: x.feito_em, p_amostra: x.amostra, p_morbidas: x.morbidas, p_lat: x.lat, p_lon: x.lon,
       p_precisao: x.precisao_m, p_distancia: x.distancia_m, p_foto_campo: cam.campo, p_foto_equipa: cam.equipa, p_obs: x.observacao };
     // v254: com o percurso e as plantas a verificar; um registo da v251–v253 ainda na fila (sem percurso) vai pela função antiga
     const r = x.metodo ? await sb.rpc('gravar_inventario_morbidas2', { ...base, p_metodo: x.metodo, p_plantas_campo: x.plantas_campo ?? null, p_plantas_alvo: x.plantas_alvo ?? null, p_campo_corrigido: !!x.campo_corrigido })
       : await sb.rpc('gravar_inventario_morbidas', base);
     if (r.error && erroPassageiro(r.error)) return r.error.message;
-    if (r.error) avisoRecusado(r.error, `Inventário de plantas mórbidas não gravado: ${r.error.message}`, 'erro');
+    if (r.error) { marcarRecusa('filaMorb', x, r.error, 'inventarios_morbidas'); continue; }
     LS.set('filaMorb', LS.get('filaMorb', []).filter((y) => y.id !== x.id));
     for (const k of ['campo', 'equipa']) { try { await FOTOS.apagar(`morb-${x.id}-${k}`); } catch {} }
     S._morbEnviado = true;
@@ -6801,12 +6833,12 @@ async function marcarFimAct() {
 }
 // envio: as três fotografias para rega-fotos e depois a RPC; recusado fica no telefone, marcado (como a rega, v233)
 async function enviarAct() {
-  for (const x of [...filaAct()].sort((p, q) => (p._recusa ? 1 : 0) - (q._recusa ? 1 : 0))) {
+  L: for (const x of [...filaAct()].sort((p, q) => (p._recusa ? 1 : 0) - (q._recusa ? 1 : 0))) {
     const { _recusa, fotos, produtor, comunidade, ...p } = x, cam = {};
     for (const t of ['entrada', 'durante', 'saida']) {
       const k = `act-${x.id}-${t}`; let b = null; try { b = await FOTOS.ler(k); } catch {} b = b || S.fotosMem?.[k] || null;
       const caminho = `${S.perfil.id}/${k}.jpg`;
-      if (b) { const up = await sb.storage.from('rega-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message; cam[t] = caminho; }
+      if (b) { const up = await sb.storage.from('rega-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaAct', x, erroFoto(up.error), 'rega-fotos'); continue L; } cam[t] = caminho; }
       else if (x._enviadas?.[t]) cam[t] = x._enviadas[t];
     }
     if (!cam.entrada || !cam.durante || !cam.saida) {
@@ -7085,12 +7117,12 @@ function ecraMudas(id, msg = '', r = null, teste = null) {
 }
 // envio (como a cava-roda): fotografias para rega-fotos e depois a RPC; recusado fica no telefone, marcado
 async function enviarPlt() {
-  for (const x of [...filaPlt()].sort((p, q) => (p._recusa ? 1 : 0) - (q._recusa ? 1 : 0))) {
+  L: for (const x of [...filaPlt()].sort((p, q) => (p._recusa ? 1 : 0) - (q._recusa ? 1 : 0))) {
     const { _recusa, _enviadas, fotos, produtor, comunidade, ...p } = x, cam = {};
     for (const t of ['entrada', 'durante', 'saida']) {
       const k = `plt-${x.id}-${t}`; let b = null; try { b = await FOTOS.ler(k); } catch {} b = b || S.fotosMem?.[k] || null;
       const caminho = `${S.perfil.id}/${k}.jpg`;
-      if (b) { const up = await sb.storage.from('rega-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message; cam[t] = caminho; }
+      if (b) { const up = await sb.storage.from('rega-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaPlt', x, erroFoto(up.error), 'rega-fotos'); continue L; } cam[t] = caminho; }
       else if (_enviadas?.[t]) cam[t] = _enviadas[t];
     }
     if (!cam.entrada || !cam.durante || !cam.saida) {
@@ -7109,7 +7141,7 @@ async function enviarPlt() {
     const { _recusa, _enviada, produtor, ...p } = x, k = `mudas-${x.id}`;
     let b = null; try { b = await FOTOS.ler(k); } catch {} b = b || S.fotosMem?.[k] || null;
     let caminho = _enviada || null;
-    if (b) { caminho = `${S.perfil.id}/${k}.jpg`; const up = await sb.storage.from('rega-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message; }
+    if (b) { caminho = `${S.perfil.id}/${k}.jpg`; const up = await sb.storage.from('rega-fotos').upload(caminho, b, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaMudas', x, erroFoto(up.error), 'rega-fotos'); continue; } }
     const r = await sb.rpc('gravar_mudas', { p: { ...p, foto_path: caminho || '' } });
     if (r.error && erroPassageiro(r.error)) return r.error.message;
     if (r.error) { LS.set('filaMudas', filaMudas().map((y) => y.id === x.id ? { ...y, _enviada: caminho } : y)); marcarRecusa('filaMudas', x, r.error, 'plantio_mudas'); continue; }
@@ -7387,7 +7419,7 @@ function ecraDiaSemRega(pre) {
 async function enviarDiaSemRega(d) {
   let foto = null, caminho = null;
   if (d.foto) { try { foto = await FOTOS.ler('dsr-' + d.id); } catch {} foto = foto || S.fotosMem?.['dsr-' + d.id] || null; }
-  if (foto) { caminho = `${S.perfil.id}/dsr-${d.id}.jpg`; const up = await sb.storage.from('rega-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) return { error: { message: up.error.message } }; }
+  if (foto) { caminho = `${S.perfil.id}/dsr-${d.id}.jpg`; const up = await sb.storage.from('rega-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) return { error: fotoRecusada(up.error) ? erroFoto(up.error) : { message: up.error.message } }; }
   const arg = { p_id: d.id, p_activista: d.activista_id, p_data: d.data, p_motivo: d.motivo, p_todo_dia: d.todo_dia, p_descricao: d.descricao, p_lat: d.lat, p_lon: d.lon, p_foto: caminho,
     p_area: d.area_id || null, p_entrada: d.entrada_em || null, p_ate: d.ate || null };
   const r = d.sem_act ? await sb.rpc('gravar_dia_sem_rega5', { ...arg, p_sem_act: d.sem_act }) : await sb.rpc('gravar_dia_sem_rega4', arg);   // v247
@@ -8308,6 +8340,7 @@ function cartaoMeuDia() {
   // 3. campos sem equipa: v249 passou para «Mais» (não muda de dia para dia)
   // 4. medições por aprovar (v138). v249: só as medidas hoje aqui
   const paHoje = pa.filter((x) => diaDe(x.proposta_em) === d.data), paAnt = pa.filter((x) => diaDe(x.proposta_em) !== d.data);
+  if ((d.telefones || []).length) L.push(['tel', 'Telefones com registos recusados há mais de 1 hora', d.telefones.length, 'a', linhasTelefones(d.telefones) + NOTA_TEL]);   // v302
   L.push(['me', 'Medições de área de hoje por aprovar', paHoje.length, 'b', paHoje.length ? paHoje.map(itemMedicaoMD).join('') : '<p class="pequeno">Nenhuma.</p>']);
   const A = [];                                         // v249: por tratar de dias anteriores
   if (alAnt.length) A.push(['ala', 'Regas com ⚠️ por confirmar', alAnt.length, 'a', alAnt.map(itemAlertaMD).join('')]);
@@ -8589,11 +8622,11 @@ async function enviarMonitorias() {
   for (const x of LS.get('filaMon', [])) {
     let foto = null; try { foto = await FOTOS.ler(x.id); } catch {} foto = foto || S.fotosMem?.[x.id] || null;
     const caminho = `${S.perfil.id}/${x.id}.jpg`;
-    if (foto) { const up = await sb.storage.from('monitoria-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) return up.error.message; }
-    const { sem_foto_local, ...linha } = x;
+    if (foto) { const up = await sb.storage.from('monitoria-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaMon', x, erroFoto(up.error), 'monitoria-fotos'); continue; } }
+    const { sem_foto_local, _recusa, ...linha } = x;
     const r = await sb.from('monitorias').insert({ ...linha, foto_path: foto ? caminho : null });
     if (r.error && erroPassageiro(r.error)) return r.error.message;                         // sem rede: fica na fila
-    if (r.error && r.error.code !== '23505') avisoRecusado(r.error, `Verificação não gravada: ${r.error.message}`, 'erro');   // 23505 = já estava no servidor
+    if (r.error && r.error.code !== '23505') { marcarRecusa('filaMon', x, r.error, 'monitorias'); continue; }   // 23505 = já estava no servidor
     LS.set('monFeitas', [...LS.get('monFeitas', []), x.amostra_id].slice(-50));
     LS.set('filaMon', LS.get('filaMon', []).filter((y) => y.id !== x.id));
     try { await FOTOS.apagar(x.id); } catch {}
@@ -8731,6 +8764,7 @@ function htmlEquipaCampo(d) {
     <div class="kpis-eq"><div><b>${fecharam}</b> <span>de</span> <b>${pessoas.length}</b><small>fecharam o dia hoje</small></div><div><b class="${comPend ? 'erro-txt' : ''}">${comPend}</b><small>com coisas por fazer</small></div></div>
     <div class="leg-eq"><span><i style="background:${corCel.ok}"></i>Fechou até às 18:00</span><span><i style="background:${corCel.tarde}"></i>Fechou depois das 18:00</span><span><i style="background:${corCel.nao}"></i>Não fechou</span><span><i style="background:${corCel.pend}"></i>Hoje, ainda pode fechar</span></div>
     ${d.monitoria_pausa ? '<p class="pequeno">⏸ <span>A monitoria está parada: não conta.</span></p>' : ''}</div>
+  ${(d.telefones || []).length ? `<div class="cartao" id="eq-tel">${linhaTar('eq-tel', 'Telefones com registos recusados há mais de 1 hora', d.telefones.length, 'a', linhasTelefones(d.telefones) + NOTA_TEL)}</div>` : ''}
   ${pessoas.map(({ p, dh, f, npend, ef }) => {
     const dias = [...(p.dias || [])].sort((a, b) => (a.data < b.data ? -1 : 1));
     const faixa = dias.map((x) => { const e = estadoFecho(x.data, x.fecho, hoje, depois), dw = DIAS_SEM[new Date(x.data + 'T12:00:00').getDay() - 1] || '';

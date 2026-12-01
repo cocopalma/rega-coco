@@ -19,6 +19,7 @@ Repositório cocopalma/rega-coco (CLAUDE.md, secções v277 a v289) para percebe
 - `medicoes_area`: medições da área do dia (`eventos`: proposta / aprovada / recusada / medida, quem) e `por_aprovar` (hoje).
 - `recontagens`: pedidas, contadas e validadas hoje; por encaminhar e por validar (estado de hoje).
 - `acompanhamentos`: «Acompanhei…» do dia (quem, actividade).
+- `telefones`: telefones com registos que o servidor recusou há mais de 1 hora (nome, equipa, técnico, supervisor, quantos, desde quando, mensagens). Os registos não se perdem: ficam no telefone até o problema ser resolvido no servidor. Se houver algum, pôr no fim do email a secção «Telefones com registos recusados» (Pessoa · Equipa · Quantos · Desde · Mensagem) e dizer que o problema se resolve no servidor (não é incumprimento de ninguém).
 - `progresso`: estado de hoje em todos os campos de 2025 e 2026 (`campos`, `vivas`, `cavaroda`, `mulching`, `concluidos`, `com_limite`, `com_inventario`).
 
 ## Regras que se cobram (só estas)
