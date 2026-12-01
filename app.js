@@ -2099,7 +2099,7 @@ function resumoRegExp(r) {
   L.push(`<div class="lin"><span>Limpeza</span><b><span>${txtOp(LIMPEZA_EXP, r.limpeza)}</span>${r.limpeza !== 'limpa' && r.limpeza_garantida ? ` · <span>o dono garante limpar:</span> <span>${txtOp(GARANTE_EXP, r.limpeza_garantida)}</span>` : ''}</b></div>`);
   if (r.area_limpa_m2 != null || r.ha_limpos != null) L.push(`<div class="lin"><span>Parte limpa</span><b>${r.area_limpa_m2 != null ? `${haM2(r.area_limpa_m2)} ha <span>(medida)</span>` : `${num(r.ha_limpos)} ha <span>(estimativa)</span>`}</b></div>`);
   if (r.area_total_m2 != null || r.ha_possiveis != null) L.push(`<div class="lin"><span>Área total</span><b>${r.area_total_m2 != null ? `${haM2(r.area_total_m2)} ha <span>(medida)</span>` : `${num(r.ha_possiveis)} ha <span>(estimativa)</span>`}</b></div>`);
-  L.push(`<div class="lin"><span>Água</span><b><span>${txtOp(AGUA_EXP, r.agua)}</span>${r.agua_quem ? ` · <span>furo ou poço a cargo de:</span> <span>${txtOp(AGUA_QUEM_EXP, r.agua_quem)}</span>` : ''}${r.agua_prazo ? ` · <span>até</span> ${fmtData(r.agua_prazo)}` : ''}</b></div>`);
+  L.push(`<div class="lin"><span>Água</span><b><span>${txtOp(AGUA_EXP, r.agua)}</span>${r.agua_quem ? ` · <span>furo ou poço a cargo de:</span> <span>${txtOp(AGUA_QUEM_EXP, r.agua_quem)}</span>` : ''}${r.agua_prazo ? ` · <span>pronto até</span> ${fmtData(r.agua_prazo)}` : ''}</b></div>`);
   if (r.agua_obs) L.push(`<p class="pequeno sem-trad" style="margin:2px 0">${esc(r.agua_obs)}</p>`);
   if (r.dono || r.dono_situacao) L.push(`<div class="lin"><span>Dono</span><b><span class="sem-trad">${esc(r.dono || '—')}</span>${r.dono_situacao ? ` · <span>${txtOp(DONO_EXP, r.dono_situacao)}</span>` : ''}</b></div>`);
   if (r.falta || r.prazo) L.push(`<div class="lin"><span>O que falta fazer</span><b><span class="sem-trad">${esc(r.falta || '—')}</span>${r.prazo ? ` · <span>até</span> ${fmtData(r.prazo)}` : ''}</b></div>`);
@@ -2202,7 +2202,7 @@ function ecraRegExp(eid, r) {
       <label>Hectares totais (estimativa)<input id="rx2-hat" type="number" inputmode="decimal" min="0" step="0.1"></label></details></div>
     <label>Água (obrigatório)</label>${escolha('rx2-agua', AGUA_EXP)}
     <label>Se for preciso abrir um furo ou poço, quem fica responsável?</label>${escolha('rx2-aquem', AGUA_QUEM_EXP)}
-    <label>Prazo para a água (furo ou poço pronto)<input id="rx2-apz" type="date"></label>
+    <label>Até quando fica pronto o furo ou poço?<input id="rx2-apz" type="date"></label>
     <textarea id="rx2-aobs" rows="2" placeholder="Água: observação (ex.: furo prometido pelo dono, 2 furos)"></textarea>
     <label>Dono da área<input id="rx2-dono" autocomplete="off" placeholder="Nome do dono"></label>
     <label>Situação do dono</label>${escolha('rx2-dsit', DONO_EXP)}

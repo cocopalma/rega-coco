@@ -85,7 +85,7 @@ with sync_playwright() as p:
     # 6 a pergunta da água reformulada (v312)
     pg.evaluate("ecraRegExp('exp-mbuize')"); pg.wait_for_timeout(600)
     tf = pg.inner_text("#folha")
-    if LING == "pt": verifica("6 pergunta da água", "Se for preciso abrir um furo ou poço, quem fica responsável?" in tf and "O dono da área" in tf and "Ainda não se sabe" in tf and "Quem faz ou paga" not in tf)
+    if LING == "pt": verifica("6 pergunta da água", "Se for preciso abrir um furo ou poço, quem fica responsável?" in tf and "O dono da área" in tf and "Ainda não se sabe" in tf and "Quem faz ou paga" not in tf and "Até quando fica pronto o furo ou poço?" in tf and "Prazo para a água" not in tf)
     else: verifica("6 pergunta traduzida", "furo ou poço" not in tf and "Ainda não se sabe" not in tf, tf[:120])
     if SHOT: pg.screenshot(path=f"{SHOT}/v312_form_{LING}.png", full_page=True)
     pg.evaluate("fecharFolha()")
