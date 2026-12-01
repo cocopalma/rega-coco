@@ -331,6 +331,7 @@ function abrirListaExp(bar) {
   const d = document.createElement('div'); d.id = 'dd-exp';
   d.innerHTML = `<div class="dd-h">Escolha a área de expansão</div>` + it('', 'Todas as áreas de expansão', `${L.length} áreas · ${uni} campos dentro`)
     + L.map((e) => it(e.id, esc(nomeCurtoExp(e)), `<span>${esc(e.comunidade || 'sem comunidade')}</span> · <span>${ha(e)} ha · ${(e.campos || []).length} campos dentro</span>`, e.ano && !nomeCurtoExp(e).includes(String(e.ano)) ? String(e.ano) : '')).join('');
+  if (souGestorPrincipal()) d.innerHTML += `<button class="dd-i dd-ret" id="dd-ret" onclick="fecharListaExp();ecraRetirarExp()">🗑 <span>Retirar áreas de expansão…</span></button>`;   // v310
   document.body.appendChild(d);
   const r = $('#' + bar)?.getBoundingClientRect(), nv = $('#nav')?.getBoundingClientRect();
   d.style.top = Math.round((r ? r.bottom : 60) + 6) + 'px'; d.style.bottom = Math.round((nv ? innerHeight - nv.top : 0) + 8) + 'px';
@@ -2004,7 +2005,54 @@ function fichaExpansao(id) {
     <h3 style="font-size:15px;margin:12px 0 4px" id="exp-h-rega"><span>${rg ? 'Na rega' : 'Estavam na rega'}</span> (${naRega.length})${areaGrupo(naRega)}</h3>${naRega.length ? naRega.map(linha).join('') : '<p class="pequeno">Nenhum.</p>'}
     <h3 style="font-size:15px;margin:12px 0 4px" id="exp-h-fora"><span>${rg ? 'Fora do plano de rega' : 'Não estavam na rega'}</span> (${fora.length})${areaGrupo(fora.filter((c) => !c.nao_existe))}</h3>${fora.length ? fora.map(linha).join('') : '<p class="pequeno">Nenhum.</p>'}
     <p class="pequeno">Só entram os campos da base com coordenada dentro do limite. Os produtores sem campo na base não aparecem.</p>
+    ${souGestorPrincipal() ? `<button class="btn aviso" id="exp-ret" onclick="ecraRetirarExp('${esc(e.id)}')">🗑 Retirar esta área de expansão</button>` : ''}
     <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
+}
+// v310 (01/12/2026, Valdo: «coloca um botao para eu retirar as areas de expansao que eu quiser retirar»): só o gestor principal;
+// a área sai para todos (não se apaga: fica com quem, quando e porquê) e pode voltar com «Repor». Precisa de rede.
+async function ecraRetirarExp(pre) {
+  if (!souGestorPrincipal()) return;
+  const L = [...(S.expansao || [])].sort((a, b) => nomeCurtoExp(a).localeCompare(nomeCurtoExp(b), 'pt', { sensitivity: 'base' }));
+  folha(`<h2>Retirar áreas de expansão</h2>
+    <p class="pequeno">Escolha as áreas que quer retirar. Saem do mapa e das listas para todos. Não se apagam: podem voltar em «Áreas retiradas», mais abaixo.</p>
+    <div class="cartao" id="rx-lista">${L.length ? L.map((e) => `<label class="rx-i" style="display:flex;gap:10px;align-items:flex-start;margin:6px 0"><input type="checkbox" value="${esc(e.id)}"${e.id === pre ? ' checked' : ''} style="width:auto;margin-top:3px">
+      <span><b><span class="sem-trad">${esc(nomeCurtoExp(e))}</span></b><br><small><span class="sem-trad">${esc(e.comunidade || '')}</span>${e.comunidade ? ' · ' : ''}${haExp(e)} ha · ${(e.campos || []).length} <span>campos dentro</span></small></span></label>`).join('') : '<p class="pequeno">Não há áreas de expansão no mapa.</p>'}</div>
+    <label>Motivo (obrigatório)<textarea id="rx-mot" rows="2" placeholder="Ex.: área repetida; área que já não vai ser avaliada"></textarea></label>
+    <div id="rx-msg"></div>
+    <button class="btn aviso" id="rx-ok">🗑 Retirar as áreas escolhidas</button>
+    <h3 style="font-size:15px;margin:14px 0 4px">Áreas retiradas</h3><div id="rx-ret"><p class="pequeno">A carregar…</p></div>
+    <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
+  $('#rx-ok').onclick = async () => {
+    const ids = [...document.querySelectorAll('#rx-lista input:checked')].map((i) => i.value), mot = $('#rx-mot').value.trim(), m = $('#rx-msg');
+    if (!ids.length) return (m.innerHTML = '<div class="msg erro">Escolha pelo menos uma área.</div>');
+    if (mot.length < 3) return (m.innerHTML = '<div class="msg erro">Escreva o motivo.</div>');
+    if (!navigator.onLine) return (m.innerHTML = '<div class="msg erro">Sem rede. Tente de novo quando tiver rede.</div>');
+    if (!confirm(ids.length === 1 ? 'Retirar esta área de expansão?' : `Retirar ${ids.length} áreas de expansão?`)) return;
+    const b = $('#rx-ok'); b.disabled = true;
+    const r = await sb.rpc('retirar_areas_expansao', { p_ids: ids, p_motivo: mot });
+    b.disabled = false;
+    if (r.error) return (m.innerHTML = `<div class="msg erro">${semRede(r.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : esc(r.error.message)}</div>`);
+    const fora = new Set(ids);
+    S.expansao = (S.expansao || []).filter((e) => !fora.has(e.id)); LS.set('expansao', S.expansao);
+    if (fora.has(S.expSel ?? LS.get('expSel', ''))) { S.expSel = ''; LS.set('expSel', ''); }
+    desenharMapa(); desenharLista();
+    aviso(ids.length === 1 ? 'Área de expansão retirada.' : `${ids.length} áreas de expansão retiradas.`);
+    ecraRetirarExp();
+  };
+  const r = await sb.rpc('areas_expansao_retiradas'), d = $('#rx-ret'); if (!d) return;
+  if (r.error || !Array.isArray(r.data)) return (d.innerHTML = '<p class="pequeno">Sem rede: as áreas retiradas aparecem quando houver rede.</p>');
+  d.innerHTML = r.data.length ? r.data.map((e) => `<div class="cartao" style="margin:6px 0"><b><span class="sem-trad">${esc(nomeCurtoExp(e))}</span></b>
+    <div class="pequeno"><span>Retirada a</span> ${fmtData(e.removida_em)} · <span class="sem-trad">${esc(e.por || '—')}</span></div>
+    <div class="pequeno"><span>Motivo:</span> <span class="sem-trad">${esc(e.motivo || '—')}</span></div>
+    <button class="btn sec rx-rep" style="margin:6px 0 0" data-id="${esc(e.id)}">↩️ Repor</button></div>`).join('') : '<p class="pequeno">Nenhuma área retirada.</p>';
+  d.querySelectorAll('.rx-rep').forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    const x = await sb.rpc('repor_area_expansao', { p_id: b.dataset.id });
+    if (x.error) { b.disabled = false; return aviso(semRede(x.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : x.error.message, 'erro'); }
+    await carregarExpansao(); desenharLista();
+    aviso('Área de expansão reposta.');
+    ecraRetirarExp();
+  }));
 }
 function navegarCampo(id) { fecharFolha(); mudar('mapa'); setTimeout(() => { mapa.invalidateSize(); navegar('campo', id); }, 80); }
 function navArrastou() { if (S.nav) S.nav.arrastou = Date.now(); }
