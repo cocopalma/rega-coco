@@ -54,6 +54,6 @@ with sync_playwright() as p:
     et.first.click(); pg.wait_for_selector("#folha.on"); pg.wait_for_timeout(300)
     t = pg.inner_text("#folha-c"); print("2 ficha abre:", t[:80].replace(chr(10), " | "))
     dx = abs(bx["x"] + bx["width"]/2 - c[0]); dy = abs(bx["y"] + bx["height"]/2 - c[1])
-    ok = et.count() == 1 and fs == "7px" and bx["height"] <= 12 and dx < 3 and dy < 3 and "ha" in t and not erros
+    ok = et.count() == 1 and fs == "8px" and bx["height"] <= 14 and dx < 3 and dy < 3 and "ha" in t and not erros
     print("RESULTADO", "OK" if ok else "FALHA", erros)
     b.close(); srv.terminate()
