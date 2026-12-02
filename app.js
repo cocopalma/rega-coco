@@ -3676,6 +3676,7 @@ const podeVoltarRega = () => ['supervisor', 'gestor', 'tecnico'].includes(S.perf
 function ecraAccoesLista() {
   folha(`<h2>Campos · mais acções</h2>
     ${podeVoltarRega() ? `<button class="btn sec" onclick="ecraVoltarRega()">${regaOn() ? '➕ Voltar a pôr um campo na rega' : '➕ Voltar a pôr um campo no projecto'}</button>` : ''}
+    ${podeAtribuirVarios() ? `<button class="btn sec" id="b-atr-varios" onclick="fecharFolha();atribuirVarios(true)">👤 Atribuir vários campos a um activista</button>` : ''}
     ${podeRetirarVarios() ? `<button class="btn sec" onclick="fecharFolha();retirarVarios(true)">🗑 ${regaOn() ? 'Retirar vários campos da rega' : 'Retirar vários campos do projecto'}</button>` : ''}`);
 }
 const RAPIDOS = ['por', 'nunca', 'terminar', 'nolim', 'crpor', 'crcurso', 'crfeito', 'pltpor', 'pltcurso', 'pltfeito', 'mbfeito', 'mbsem', 'exdentro', 'sem'];
@@ -3693,7 +3694,7 @@ function avisosLista(sit) {
 }
 function ecraAvisosLista() {
   const sit = $('#f-sit').value, r = avisosLista(sit);
-  const passo = (k) => k === 'apr' ? `<button class="chip" onclick="ecraPorAprovar()">Ver</button>` : k === 'atr' ? `<button class="chip" onclick="fecharFolha();filtroRapido('sem')">Ver</button>` : '';
+  const passo = (k) => k === 'apr' ? `<button class="chip" onclick="ecraPorAprovar()">Ver</button>` : k === 'atr' ? `<button class="chip" onclick="fecharFolha();filtroRapido('sem')">Ver</button>${podeAtribuirVarios() ? `<button class="chip" id="av-atr-varios" onclick="fecharFolha();$('#f-sit').value='sem';atribuirVarios(true)">👤 Atribuir vários de uma vez</button>` : ''}` : '';
   folha(`<h2>Avisos</h2>` + r.map((x) => x.k === 'lim' ? avisoSemLimite('').replace(/onclick="\$\('#f-sit'\)/g, `onclick="fecharFolha();$('#f-sit')`) :
     `<div class="msg info"><b>${num(x.n)}</b> <span>${x.t}</span>. ${passo(x.k)}</div>`).join(''));
 }
@@ -3790,7 +3791,7 @@ function desenharLista() {
   // v279: sem rega, primeiro a cava-roda em curso, depois a por fazer; concluídos no fim
   const ordem = (x) => (x.a._proj ? 4 : !regaOn() ? ({ crcurso: 0, crpor: 1, sem: 2, crfeito: 3, pltcurso: 0, pltpor: 1, pltfeito: 2, mbfeito: 0, mbsem: 1, exdentro: 0, exfora: 1 }[x.s.cod] ?? 2) : x.nun ? 0 : x.s.cod === 'terminar' ? 1 : x.s.cod === 'feita' ? 3 : 2);
   linhas.sort((x, y) => ordem(x) - ordem(y) || (regaOn() && ordem(x) === 2 ? x.ua.localeCompare(y.ua) : 0) || (x.d ?? 1e12) - (y.d ?? 1e12));
-  if (S.selRet) S.ultLista = linhas.slice(0, 300).map((x) => x.a).filter(podeRetirar).map((a) => a.id);
+  if (S.selRet) S.ultLista = linhas.slice(0, 300).map((x) => x.a).filter(podeSel).map((a) => a.id);
   S.nLista = linhas.length; actVerFiltros();
   // C2: filtros rápidos com o número (o número conta com a procura e os outros filtros)
   // v286 (29/11/2026, Valdo): sem filtro nenhum botão fica a verde («Todos» não se marca); tocar de novo no botão escolhido tira o filtro
@@ -3799,18 +3800,22 @@ function desenharLista() {
   if (sit && !RAPIDOS.includes(sit)) hr += `<button class="on" onclick="filtroRapido('')"><span class="sem-trad">${esc($('#f-sit').selectedOptions[0]?.textContent || '')}</span> ✕</button>`;
   $('#f-rap').innerHTML = hr;
   const nf = nFiltros(); $('#f-n').textContent = nf ? String(nf) : '';
-  $('#f-acc').style.display = podeVoltarRega() || podeRetirarVarios() ? '' : 'none';
+  $('#f-acc').style.display = podeVoltarRega() || podeRetirarVarios() || podeAtribuirVarios() ? '' : 'none';
   // C3: os avisos numa só linha
   const av = avisosLista(sit);
   const res = resumoLista(linhas); if (res.linhas) linhas = res.linhas;   // v240: «Resumo por»
   $('#lista').innerHTML = (souActivista() && S.perfil.activista_id && regaOn() ? `<div class="msg info">${textoRonda()}</div>` : '') + (pv !== 'rega' ? avisoProj(pv) : '') +
     (av.length ? `<button class="av-linha" id="av-lista" onclick="ecraAvisosLista()"><span>${av.map((x) => `<b>${num(x.n)}</b> <span>${x.t}</span>`).join(' · ')}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : '') +
-    (S.selRet ? `<div class="msg info" id="sel-ret" style="background:#fff6e5;color:#5d3a00;position:sticky;top:0;z-index:5"><b>🗑 ${regaOn() ? 'Retirar vários campos da rega' : 'Retirar vários campos do projecto'}</b><br><span>Toque nos campos para os escolher. Todos ficam com o mesmo motivo e a mesma justificação.</span><br>
+    (S.selRet && S.selAtr ? `<div class="msg info" id="sel-atr" style="background:#e8f4fd;color:#0b3d5c;position:sticky;top:0;z-index:5"><b>👤 Atribuir vários campos a um activista</b><br><span>Toque nos campos para os escolher. Todos passam para o mesmo activista.</span><br>
+      <b>${S.selRet.size}</b> <span>campos escolhidos</span>
+      <div class="chips" style="margin-top:6px"><button class="chip" onclick="retirarTodosMostrados()">Escolher todos os da lista</button>${S.selRet.size ? '<button class="chip" onclick="S.selRet=new Set();desenharLista()">Limpar</button>' : ''}</div>
+      <button class="btn" id="sel-atr-ok" ${S.selRet.size ? '' : 'disabled'} onclick="ecraAtribuirVarios([...S.selRet])">Continuar</button><button class="btn sec" onclick="atribuirVarios(false)">Cancelar</button></div>` : '') +
+    (S.selRet && !S.selAtr ? `<div class="msg info" id="sel-ret" style="background:#fff6e5;color:#5d3a00;position:sticky;top:0;z-index:5"><b>🗑 ${regaOn() ? 'Retirar vários campos da rega' : 'Retirar vários campos do projecto'}</b><br><span>Toque nos campos para os escolher. Todos ficam com o mesmo motivo e a mesma justificação.</span><br>
       <b>${S.selRet.size}</b> <span>campos escolhidos</span>
       <div class="chips" style="margin-top:6px"><button class="chip" onclick="retirarTodosMostrados()">Escolher todos os da lista</button>${S.selRet.size ? '<button class="chip" onclick="S.selRet=new Set();desenharLista()">Limpar</button>' : ''}</div>
       <button class="btn aviso" ${S.selRet.size ? '' : 'disabled'} onclick="ecraRetirar([...S.selRet])">Continuar</button><button class="btn sec" onclick="retirarVarios(false)">Cancelar</button></div>` : '') +
     res.html + (res.linhas ? `<p class="pequeno">${linhas.length} <span>campos</span> · <span>${regaOn() ? 'primeiro os que nunca receberam água, depois os que estão há mais tempo sem água' : ({ campos: 'os mais perto primeiro', man: 'primeiro a cava-roda em curso, depois a por fazer; os concluídos no fim', morb: 'primeiro os campos com inventário de plantas mórbidas', exp: 'primeiro os campos dentro das áreas de expansão' }[verAct()])}</span></p>` +
-    linhas.slice(0, 300).map(({ a, s, d, nun }) => `<div class="item${S.selRet && S.selRet.has(a.id) ? ' sel-ret' : ''}" data-id="${esc(a.id)}">${S.selRet ? (podeRetirar(a) ? `<input type="checkbox" class="cx-ret" ${S.selRet.has(a.id) ? 'checked' : ''} tabindex="-1">` : '<span class="cx-ret-no" title="Fora da sua lista">—</span>') : ''}<div class="it-c">
+    linhas.slice(0, 300).map(({ a, s, d, nun }) => `<div class="item${S.selRet && S.selRet.has(a.id) ? ' sel-ret' : ''}" data-id="${esc(a.id)}">${S.selRet ? (podeSel(a) ? `<input type="checkbox" class="cx-ret" ${S.selRet.has(a.id) ? 'checked' : ''} tabindex="-1">` : '<span class="cx-ret-no" title="Fora da sua lista">—</span>') : ''}<div class="it-c">
       <div class="it-cab"><div class="nome">${esc(a.produtor)}</div><span class="tag t-${s.cod}">${s.txt}</span></div>
       <div class="sub">${esc(a.pr)} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''} · ${plantasTxt(a)}${d != null ? ' · ' + (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') : ''}</div>
       <div class="it-tags">${nun ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) ? '<span class="tag t-novo">Novo na rega</span>' : ''}${queimadaDe(a.id) ? '<span class="tag t-fogo">🔥 Queimada</span>' : ''}${apoioDoCampo(a.id) ? `<span class="tag t-outra">🤝 <span>Apoio de</span> <span class="sem-trad">${esc(nomeAct(apoioDoCampo(a.id).ajuda_activista_id))}</span></span>` : ''}${verLimites() && semCoord(a) ? '<span class="tag t-outra">📍 <span>sem coordenada</span></span>' : verLimites() && soPonto(a) ? '<span class="tag t-outra">📐 <span>sem limite</span></span>' : ''}${verPlantas() && nPlantas(a.id) ? `<span class="tag t-plantas">🌴 <span>${nPlantas(a.id) === 1 ? '1 planta' : num(nPlantas(a.id)) + ' plantas'}</span></span>` : ''}${tagMorb(a.id)}${!regaOn() && verAct() === 'exp' ? tagEstavaRega(a) : ''}${a._proj ? tagProj(a) : !meuCampo(a) ? `<span class="tag t-outra">${esc(equipaDe(a))}</span>` : ''}</div>
@@ -4311,9 +4316,51 @@ function ecraRetirar(id) {
 }
 // v207: escolher vários campos na lista (Campos) para os retirar com o mesmo motivo e a mesma justificação
 const podeRetirarVarios = () => PODE_COORD.includes(S.perfil?.papel) && !S.perfil?.so_teste;
-function retirarVarios(on) { S.selRet = on ? new Set() : null; desenharLista(); }
+function retirarVarios(on) { S.selRet = on ? new Set() : null; S.selAtr = false; desenharLista(); }
+// v314 (02/12/2026, Valdo; sugestão do Essumaila de 02/12: 71 campos de Maganja por atribuir, um a um): escolher vários campos e passá-los ao mesmo activista
+const podeAtribuirVarios = () => !!S.perfil && podeAtribuir() && !S.perfil.so_teste;
+const podeAtribuirCampo = (a) => !!(a && !a._proj && podeAtribuirVarios() && LS.get('emCurso')?.area_id !== a.id);
+const podeSel = (a) => (S.selAtr ? podeAtribuirCampo(a) : podeRetirar(a));
+function atribuirVarios(on) { S.selRet = on ? new Set() : null; S.selAtr = !!on; desenharLista(); }
+function ecraAtribuirVarios(ids) {
+  const L = ids.map((id) => S.areas.find((x) => x.id === id)).filter(podeAtribuirCampo); if (!L.length) return;
+  const daEquipa = (t) => !S.visiveis || S.visiveis.includes(t);
+  const prox = activistasProximos(L.find((a) => a.latitude != null) || L[0]).filter((p) => daEquipa(p.id)).slice(0, 3);
+  const km = (d) => d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
+  const resto = S.activistas.filter((t) => activo(t) && daEquipa(t.id) && !prox.some((p) => p.id === t.id));
+  const comAct = L.filter((a) => a.activista_id).length, outra = L.filter((a) => listaPropria() && a.activista_id && !daEquipa(a.activista_id)).length;
+  const pl = L.reduce((s, a) => s + (Number(a.vivas) || 0), 0);
+  folha(`<h2>👤 Atribuir vários campos</h2>
+    <p class="pequeno"><b>${L.length}</b> <span>campos escolhidos</span> · <span>${num(pl)} plantas vivas</span></p>
+    <div class="pequeno" style="max-height:140px;overflow:auto;margin-bottom:8px">${L.map((a) => `<div><span class="sem-trad">${esc(a.produtor)}</span> · ${esc(a.pr)} · ${esc(a.comunidade)}${a.activista_id ? ` · <span>agora:</span> <span class="sem-trad">${esc(nomeAct(a.activista_id))}</span>` : ''}</div>`).join('')}</div>
+    <label>Atribuir a<select id="ta-act"><option value="">— Escolha o activista —</option>
+      ${prox.length ? `<optgroup label="Mais próximos (campo da lista mais perto)">${prox.map((p) => `<option value="${p.id}">${esc(nomeAct(p.id))} — ${km(p.d)} (${esc(p.com)})</option>`).join('')}</optgroup>` : ''}
+      <optgroup label="Todos">${resto.map((t) => `<option value="${t.id}">${esc(t.nome)} — ${esc(t.comunidade_principal || '')}</option>`).join('')}</optgroup>
+    </select></label>
+    ${outra ? `<div class="msg erro" id="ta-outra">${outra === 1 ? '1 campo é de outra equipa' : `${outra} campos são de outras equipas`}: ao gravar passam para a sua equipa.</div>` : ''}
+    <label><span id="ta-mot-l">${comAct ? 'Porque muda o activista destes campos? (obrigatório)' : 'Motivo (opcional)'}</span><textarea id="ta-motivo" rows="2" placeholder="Escreva o motivo"></textarea></label>
+    <p class="pequeno">Regra: rega o activista da comunidade onde o campo está. Confirme antes de gravar.</p>
+    <div id="ta-msg"></div>
+    <button class="btn" id="ta-ok">Gravar</button>
+    <button class="btn sec" onclick="fecharFolha()">Cancelar</button>`);
+  $('#ta-ok').onclick = () => {
+    const novo = $('#ta-act').value, motivo = $('#ta-motivo').value.trim();
+    if (!novo) return ($('#ta-msg').innerHTML = '<div class="msg erro">Escolha o activista.</div>');
+    const mudam = L.filter((a) => a.activista_id !== novo);
+    if (!mudam.length) return ($('#ta-msg').innerHTML = '<div class="msg erro">Estes campos já são deste activista.</div>');
+    if (mudam.some((a) => a.activista_id) && motivo.length < 3) return ($('#ta-msg').innerHTML = '<div class="msg erro">Escreva o motivo.</div>');
+    if (!confirm(`Atribuir ${mudam.length} campos a ${nomeAct(novo)}?`)) return;
+    const f = LS.get('filaAlt', []);
+    for (const a of mudam) { a.activista_id = novo; f.push({ id: crypto.randomUUID(), tipo: 'atrib', area_id: a.id, activista_id: novo, motivo: motivo || null }); }
+    LS.set('filaAlt', f); LS.set('areas', S.areas);
+    S.selRet = null; S.selAtr = false;
+    fecharFolha(); desenharMapa(); desenharLista(); if ($('#e-hoje').classList.contains('on')) desenharHoje();
+    actSync(); sincronizar(true);
+    aviso(`${mudam.length} campos atribuídos a ${nomeAct(novo)}.${navigator.onLine ? '' : ' Serão enviados quando houver rede.'}`, 'ok');
+  };
+}
 function marcarRetirar(id) {
-  if (!S.selRet) return; const a = S.areas.find((x) => x.id === id); if (!podeRetirar(a)) return;
+  if (!S.selRet) return; const a = S.areas.find((x) => x.id === id); if (!podeSel(a)) return;
   S.selRet.has(id) ? S.selRet.delete(id) : S.selRet.add(id); desenharLista();
 }
 function retirarTodosMostrados() { if (!S.selRet) return; for (const id of S.ultLista || []) S.selRet.add(id); desenharLista(); }
