@@ -478,6 +478,7 @@
     gravar_acompanhamento: (a) => ({ id: a.p_id, teste: false }), remover_acompanhamento: (a) => { DB.acomp = (DB.acomp || []).filter((c) => c.id !== a.p_id); return null; },
     gravar_acompanhamento2: (a) => { (DB.acomp ||= []).push({ id: a.p_id, area_id: a.p_area, data: String(a.p_feito_em || '').slice(0, 10), feito_em: a.p_feito_em, observacao: a.p_obs, actividade: a.p_actividade, actividade_outra: a.p_outra, papel }); return { id: a.p_id, teste: false }; },
     // v299: inventários e acompanhamentos que a própria pessoa fez num dia («O meu dia»)
+    telefones_equipas: () => [],   // v315
     meu_dia_feito: (a = {}) => { const dia = a.p_data || new Date().toLocaleDateString('sv-SE'), ex = (x) => { const ar = area(x.area_id) || {}; return { ...x, produtor: ar.produtor, comunidade: ar.comunidade, equipa: nomeAct(ar.activista_id) }; };
       return { data: dia, morbidas: (DB.morb || []).filter((x) => !x.removido && x.papel === papel && x.data === dia).map(ex), acompanhamentos: (DB.acomp || []).filter((x) => x.papel === papel && x.data === dia).map(ex) }; },
     definir_rega_activa: (a) => { DB.regaActiva = !!a.p_activa; return { rega_activa: DB.regaActiva }; },   // v277

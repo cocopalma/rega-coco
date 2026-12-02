@@ -7775,6 +7775,7 @@ function ecraDiaSemRega(pre) {
   if (!eq.length) return aviso('Sem equipas na sua lista.', 'erro');
   folha(`<h2>⚠️ <span>Dia sem actividade</span></h2>
     ${eq.length > 1 ? `<label>Equipa (activista)<select id="dsr-act" class="sem-trad"><option value="">—</option>${eq.map((t) => `<option value="${t.id}">${esc(t.nome)}</option>`).join('')}</select></label>` : `<p><b class="sem-trad">${esc(eq[0].nome)}</b></p><input type="hidden" id="dsr-act" value="${eq[0].id}">`}
+    <div id="dsr-tel"></div>
     <label>Dia<select id="dsr-dia">${diasRecentes(7).map((d, i) => `<option value="${d}">${i === 0 ? 'Hoje' : i === 1 ? 'Ontem' : fmtData(d)}</option>`).join('')}</select></label>
     <p class="pequeno">Pode registar até 7 dias depois.</p>
     <label>Porque não houve actividade?</label>
@@ -7787,9 +7788,11 @@ function ecraDiaSemRega(pre) {
     ${campoFoto('dsr-foto', 'Fotografia (opcional): a fonte sem água, a equipa à espera…')}<p class="pequeno" id="dsr-foto-ok"></p>
     <button class="btn" onclick="gravarDiaSemRega()">Guardar</button><button class="btn sec" onclick="fecharFolha()">Cancelar</button>`);
   S.dsrFoto = null; if (pre && $('#dsr-act') && $('#dsr-act').tagName === 'SELECT') $('#dsr-act').value = pre;
+  const telAviso = () => { const a = $('#dsr-act').value, h = $('#dsr-dia').value === hojeISO() && a ? linhaTelEq(a) : ''; $('#dsr-tel').innerHTML = h ? `<div class="msg info">${h}</div>` : ''; };   // v315
+  if ($('#dsr-act').tagName === 'SELECT') $('#dsr-act').addEventListener('change', telAviso);
   ligarObsDsr('dsr-m', 'dsr-obs', 'dsr-obs-l');
   const minAte = () => { const d = $('#dsr-dia').value; $('#dsr-ate').min = d; $('#dsr-ate').max = new Date(new Date(d + 'T12:00:00').getTime() + 30 * 864e5).toLocaleDateString('sv-SE'); };
-  $('#dsr-dia').onchange = minAte; minAte();
+  $('#dsr-dia').onchange = () => { minAte(); telAviso(); }; minAte(); telAviso();
   ligarFoto('dsr-foto', null, async (foto) => { S.dsrFoto = foto; $('#dsr-foto-ok').innerHTML = foto ? '<span style="color:var(--ok,#2e7d32)">✓ Fotografia junta</span>' : ''; });
 }
 // fotografia opcional (v117, 26/10/2026, Valdo: "Sim"): fica no telefone (IndexedDB dsr-<id>) até haver rede; rega-fotos/<perfil>/dsr-<id>.jpg
@@ -8417,8 +8420,9 @@ const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(
 const MEU_DIA = () => ['tecnico', 'supervisor'].includes(S.perfil?.papel) && !S.perfil?.ve_tudo;
 async function carregarMeuDia() {
   if (!MEU_DIA() || !navigator.onLine) return;
-  const [r, cn, ma, mx, fe] = await Promise.all([sb.rpc('meu_dia'), sb.rpc('correccoes_nome_lista'), sb.rpc('motivos_anteriores'), sb.rpc('meta_por_explicar'), sb.rpc('meu_dia_feito')]);
+  const [r, cn, ma, mx, fe, te] = await Promise.all([sb.rpc('meu_dia'), sb.rpc('correccoes_nome_lista'), sb.rpc('motivos_anteriores'), sb.rpc('meta_por_explicar'), sb.rpc('meu_dia_feito'), sb.rpc('telefones_equipas')]);
   if (!r.error) LS.set('meuDia', { em: new Date().toISOString(), d: r.data || null, dia: hojeISO() });
+  if (!te.error && Array.isArray(te.data)) LS.set('telEq', { em: new Date().toISOString(), d: te.data });   // v315
   if (!fe.error && fe.data) LS.set('mdFeito', fe.data);   // v299
   try { const al = !r.error && alertaHoras(r.data), k = al && `${hojeISO()}|${al.k}`;      // v247: aviso uma vez por limiar e dia
     if (al && LS.get('alarmeMD') !== k) { LS.set('alarmeMD', k); navigator.vibrate?.(300);
@@ -8658,6 +8662,21 @@ function itemMedicaoMD(x) {
       <div class="sub"><span class="sem-trad">${esc(x.equipa || '')}</span> · ${esc(x.comunidade || '')} · ${x.proposta_em ? fmtDataHora(x.proposta_em) : ''}${x.area_m2 ? ' · ' + textoArea(x.area_m2) : ''}${x.quem ? ` · <span>medida por</span> <span class="sem-trad">${esc(x.quem)}</span>` : ''}</div>
       <div class="chips"><button class="chip" onclick="abrirFicha('${esc(x.area_id)}')">Abrir a ficha e aprovar</button></div></div>`;
 }
+// v315 (02/12/2026, Valdo: «Para a linha A, concordo»; caso do Imo a 01/12: a cava-roda ficou no telefone das 14:55 às 16:34 e o
+// «O meu dia» mostrava a equipa sem actividade): por equipa sem actividade, a última vez que o telefone do activista falou com o
+// servidor e os registos que tem por enviar, para não se escrever um motivo quando o trabalho ainda está no telefone.
+const TEL_VELHO_MIN = 60;
+function telDe(act) {
+  const c = LS.get('telEq'); const t = c && Array.isArray(c.d) ? c.d.find((x) => x.activista_id === act) : null; if (!t) return null;
+  const ult = [t.ultima_sync, t.actualizado_em].filter(Boolean).sort().pop() || null;
+  const min = ult ? (Date.now() - new Date(ult).getTime()) / 60000 : null;
+  return { ult, por: t.por_enviar || 0, rec: t.recusados || 0, velho: min == null || min > TEL_VELHO_MIN, versao: t.versao };
+}
+const quandoTel = (t) => !t ? '—' : String(t).slice(0, 10) === new Date().toLocaleDateString('sv-SE') ? fmtHora(t) : fmtDataHora(t);
+function linhaTelEq(act) {
+  const t = telDe(act); if (!t || (!t.velho && !t.por)) return '';
+  return `<div class="pequeno tel-eq" data-act="${esc(act)}" style="margin:2px 0 6px 8px;color:#8a5a00">📱 <span>Última ligação do telefone ao servidor:</span> ${quandoTel(t.ult)}${t.por ? ` · <b>${num(t.por)}</b> <span>${t.por === 1 ? 'registo no telefone por enviar' : 'registos no telefone por enviar'}</span>` : ''}<br><span>Se a equipa trabalhou, o registo pode estar no telefone. Peça ao activista para abrir a app com rede antes de registar um motivo.</span></div>`;
+}
 function cartaoMeuDia() {
   if (!MEU_DIA()) return '';
   if (S.mdDia && S.mdDia < hojeISO()) return cartaoMeuDiaHist(S.mdDia);
@@ -8702,7 +8721,7 @@ function cartaoMeuDia() {
         : e.comecou ? `🟢 <span>Começou às</span> ${fmtHora(e.comecou)}`
         : ms.length ? `<span>Sem actividade</span>: ${esc(nomeMot(ms.map((m) => m.motivo).join(', ')))}`
         : cedo ? `<span style="color:var(--suave,#777)">Ainda sem actividade · pode começar até às 15:00</span> <button class="chip" onclick="ecraDiaSemRega('${e.id}')">Registar o motivo</button>`
-        : `<span style="color:var(--erro,#c62828)">Sem actividade hoje · falta o motivo</span> <button class="chip" onclick="ecraDiaSemRega('${e.id}')">Registar o motivo</button>`}</b></div>` + linhaActEquipa(e) + linhaHorasExtras(e) + ms.filter((m) => m.id).map((m) => linhaMot(e, m)).join(''); }).join('') +
+        : `<span style="color:var(--erro,#c62828)">Sem actividade hoje · falta o motivo</span> <button class="chip" onclick="ecraDiaSemRega('${e.id}')">Registar o motivo</button>`}</b></div>` + (!e.regas && !temAct(e) ? linhaTelEq(e.id) : '') + linhaActEquipa(e) + linhaHorasExtras(e) + ms.filter((m) => m.id).map((m) => linhaMot(e, m)).join(''); }).join('') +
     `<div class="pequeno" style="margin:6px 0">🟢 = <span>a equipa começou o dia na app</span> ${info('<span>A equipa começou o dia na app (trabalho em curso ou ainda por enviar). Se a equipa estiver sem rede, o início só chega quando o telefone tiver rede.</span>')}</div>`,
     `${eqs.length - falta.length} / ${eqs.length} <span>com actividade, a trabalhar ou com motivo</span>${porConf ? ` · ${num(porConf)} <span>motivos por confirmar</span>` : ''}`]);
   // v247 (20/11/2026, Valdo: «alarme» às 08:00 e às 10:00): às 08:00 as equipas que ainda não começaram o dia; às 10:00 as que não têm
