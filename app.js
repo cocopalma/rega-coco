@@ -632,8 +632,9 @@ async function sincronizarAgora(silencioso) {
   if (!erro) erro = await enviarRecontagens();
   if (!erro && (LS.get('filaTrilho', []) || []).length) await enviarTrilhos();
   if (erro && recusadas && !sessao) await enviarProblemas();
+  if (!erro) LS.set('ultimaSync', new Date().toISOString());   // v316: antes do estado do telefone, para o servidor receber a hora desta sincronização
   if (!sessao && (!erro || recusadas)) enviarEstadoTelefone().catch(() => {});   // v302 (passo C)   // o servidor respondeu às recusas: o relatório delas também deve chegar
-  if (!erro) { LS.set('ultimaSync', new Date().toISOString()); if (alteradas) await recarregarAreas(); if (S.manutMudou) { S.manutMudou = false; await carregarManut().catch(() => {}); } await carregarEstado(); if (Date.now() - _msgEm > 5 * 60000) carregarMensagens().then(() => avisoMensagens(0, true)).catch(() => {}); }
+  if (!erro) { if (alteradas) await recarregarAreas(); if (S.manutMudou) { S.manutMudou = false; await carregarManut().catch(() => {}); } await carregarEstado(); if (Date.now() - _msgEm > 5 * 60000) carregarMensagens().then(() => avisoMensagens(0, true)).catch(() => {}); }
   actSync();
   if (sessao) aviso('A sessão expirou. Feche a app, abra-a de novo e tente outra vez.', 'erro');
   else if (recusadas && !erro) aviso('Alguns registos foram recusados pelo servidor. Toque no botão vermelho do topo para ver quais.', 'erro');
@@ -7245,9 +7246,16 @@ const ETAPAS_PLT = [['demarcacao', 'Demarcação', 'Covas marcadas', '📍'], ['
   ['preparacao', 'Preparação das covas', 'Covas preparadas', '🧪'], ['plantio', 'Plantio', 'Mudas plantadas', '🌳']];
 const TRANSP_PLT = [['tuktuk', '🛺 Tuk-tuk'], ['camiao', '🚚 Camião'], ['tractor', '🚜 Tractor']];
 const DOSES_PLT = { calcario: 0.2, superfosfato: 0.3, hidrogel: 0.02 };   // só se o telefone ainda não tem a config do servidor
-const pltCfg = () => { const c = LS.get('plantioCfg', null) || {}; return { campanha: +(c.campanha || 2027), doses: { ...DOSES_PLT, ...(c.doses || {}) }, teste: c.teste === true }; };
+// v316 (02/12/2026, Guidion: «a app está congelada»): com 1 900 campos, ler o telefone (localStorage) uma vez por campo, várias vezes por
+// desenho, prendia a app vários segundos (num telefone fraco, mais de 20 s). A configuração lê-se no máximo uma vez por segundo e a lista dos
+// campos do plantio calcula-se uma vez por lista de campos.
+const pltCfg = () => {
+  const n = Date.now(); if (S._pltC && n - S._pltC.t < 1000) return S._pltC.v;
+  const c = LS.get('plantioCfg', null) || {}, v = { campanha: +(c.campanha || 2027), doses: { ...DOSES_PLT, ...(c.doses || {}) }, teste: c.teste === true };
+  S._pltC = { t: n, v }; return v;
+};
 const campoPlantio = (a) => !!a && a.campanha != null && +a.campanha === pltCfg().campanha;
-const camposPlantio = () => (S.areas || []).filter(campoPlantio);
+const camposPlantio = () => { const c = pltCfg().campanha, L = S.areas || []; if (S._cpC && S._cpC.a === L && S._cpC.c === c && S._cpC.n === L.length) return S._cpC.v; const v = L.filter(campoPlantio); S._cpC = { a: L, c, n: L.length, v }; return v; };
 // v301 (01/12/2026, Valdo: «O plantio vai começar em Fevereiro, mas eu queria que o módulo já estivesse ligado para teste»): com o teste
 // ligado (config plantio_teste), técnico, supervisor e gestor registam o plantio em qualquer campo que vêem, como teste: não conta para a
 // equipa nem nos relatórios; vê-se na ficha do campo e no painel («Ver os registos de teste»). Os campos da campanha 2027 ficam reais.
@@ -7274,7 +7282,7 @@ const textoInsumos = (i) => `<span>Calcário</span> ${String(i.calcario_kg).repl
 async function carregarPltCfg() {
   try { const r = await sb.from('config').select('chave,valor').in('chave', ['plantio_campanha', 'plantio_doses', 'plantio_teste']); if (r.error || !Array.isArray(r.data)) return;
     const c = {}; for (const x of r.data) { if (x.chave === 'plantio_campanha') c.campanha = +x.valor; if (x.chave === 'plantio_doses' && x.valor) c.doses = { calcario: +x.valor.calcario, superfosfato: +x.valor.superfosfato, hidrogel: +x.valor.hidrogel }; if (x.chave === 'plantio_teste') c.teste = x.valor === true || x.valor === 'true'; }
-    LS.set('plantioCfg', c); } catch {}
+    LS.set('plantioCfg', c); S._pltC = null; } catch {}
 }
 async function carregarPltTot() {
   if (!navigator.onLine || !S.perfil) return;
@@ -9071,7 +9079,7 @@ async function mudarPltTeste(on) {
   const b = $('#pt-btn'); if (b) b.disabled = true;
   const r = await sb.rpc('definir_plantio_teste', { p_ligado: !!on });
   if (r.error) { if (b) b.disabled = false; return aviso(semRede(r.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : r.error.message, 'erro'); }
-  const c = LS.get('plantioCfg', null) || {}; c.teste = !!on; LS.set('plantioCfg', c);
+  const c = LS.get('plantioCfg', null) || {}; c.teste = !!on; LS.set('plantioCfg', c); S._pltC = null;
   aviso(on ? 'Plantio em teste ligado.' : 'Plantio em teste desligado.', 'ok');
   const el = $('#plt-onoff'); if (el) el.outerHTML = cartaoPltTesteOnOff();
 }
