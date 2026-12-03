@@ -92,7 +92,6 @@ with sync_playwright() as p:
     pg.locator("#act-curso + .cartao button.chip").nth(1).click(); pg.wait_for_timeout(300)
     pg.set_input_files("#fa-foto", FOTO); pg.wait_for_selector("#act-curso", timeout=10000)
     pg.click("#b-act-fim"); pg.wait_for_selector("#af-ok")
-    passo("12a v320: mulching escondido sem «Faltou material de mulching»", not pg.is_visible("#af-mul")); pg.check("#af-fm"); pg.wait_for_timeout(100)
     pg.fill("#af-cav", "30"); pg.fill("#af-mul", "20"); pg.wait_for_timeout(100); fa = pg.inner_text("#af-falta")
     passo("12b saída: faltam 10 (cava-roda) e 25 (mulching), contando os dias anteriores", "10" in fa and "25" in fa and "✓" not in fa, fa.replace("\n", " | "))
     pg.fill("#af-cav", "40"); pg.wait_for_timeout(100); fa = pg.inner_text("#af-falta")
@@ -103,13 +102,17 @@ with sync_playwright() as p:
     if not pg.input_value("#af-pess"): pg.fill("#af-pess", "4")
     pg.click("#af-ok"); pg.wait_for_timeout(300)
     passo("6 mais plantas do que as vivas recusado", "50" in pg.inner_text("#af-msg") and len(aviso) > 0, pg.inner_text("#af-msg")[:80])
-    pg.fill("#af-cav", "30")
+    pg.fill("#af-cav", "30"); pg.wait_for_timeout(100)
+    passo("12e v321: números diferentes pedem o motivo", pg.is_visible("#af-dif"))
+    pg.click("#af-ok"); pg.wait_for_timeout(300)
+    passo("12f v321: sem motivo não grava", "diferentes" in pg.inner_text("#af-msg") or "different" in pg.inner_text("#af-msg").lower() or "tofauti" in pg.inner_text("#af-msg"), pg.inner_text("#af-msg")[:80])
+    pg.click("#af-dm .chip[data-k=cover]")
     rede["on"] = False; ctx.set_offline(True); pg.click("#af-ok"); pg.wait_for_timeout(2500)
     fila = pg.evaluate("JSON.parse(localStorage.getItem('rega.filaAct')||'[]')")
     passo("7 sem rede fica na fila", len(fila) == 1 and not rec["act"] and pg.evaluate("!localStorage.getItem('rega.actCurso')"), f"fila={len(fila)}")
     rede["on"] = True; ctx.set_offline(False); pg.evaluate("sincronizar(true)"); pg.wait_for_timeout(3000)
     a = rec["act"][0]["p"] if rec["act"] else {}
-    passo("8 enviado: 3 fotografias e gravar_actividade", len([f for f in rec["fotos"] if "/act-" in f]) == 3 and a.get("cavaroda") == 30 and a.get("mulching") == 20 and a.get("foto_durante") and (a.get("motivo_tecnico") if PAPEL != "activista" else True),
+    passo("8 enviado: 3 fotografias e gravar_actividade", len([f for f in rec["fotos"] if "/act-" in f]) == 3 and a.get("cavaroda") == 30 and a.get("mulching") == 20 and a.get("dif_motivo") == "cover" and a.get("foto_durante") and (a.get("motivo_tecnico") if PAPEL != "activista" else True),
           f"fotos={len(rec['fotos'])} p={ {k: a.get(k) for k in ['cavaroda', 'mulching', 'pessoas', 'motivo', 'motivo_tecnico']} }")
     passo("8b fila vazia", pg.evaluate("JSON.parse(localStorage.getItem('rega.filaAct')||'[]').length") == 0)
     pg.evaluate("abrirFicha('PR6-1')"); pg.wait_for_timeout(1200)

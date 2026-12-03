@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=320">
+<link rel="icon" href="icon-192.png?v=321">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -329,10 +329,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=320"></script>
-<script src="i18n.js?v=320"></script>
+<script src="i18n-sw.js?v=321"></script>
+<script src="i18n.js?v=321"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=320"></script>
+<script src="demo.js?v=321"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1370,9 +1370,11 @@ function desenharActividadesEm(L, sec, kEl, tEl, nEl, comMotivo) {
   const mot = (x) => (MOT_DSR[x.motivo] || esc(x.motivo)) + (x.motivo_texto ? ` · <span class="sem-trad">${esc(x.motivo_texto)}</span>` : '');
   tabela(tEl, [['Data'], ['Equipa (activista)'], ['Comunidade'], ['Produtor'], ['Horas']].concat(comMotivo ? [['Motivo']] : []).concat([['Pessoas', 1], ['Cava-roda', 1], ['Mulching', 1], ['Registado por'], ['Fotografias']]),
     L.map((x) => [fmtData(x.data), x.activista_id ? esc(x.equipa || '') : '<span>Sem equipa</span>', esc(x.comunidade || '') + (x.zona ? ' › ' + esc(x.zona) : ''), `<span class="sem-trad">${esc(x.produtor || '')}</span> · ${esc(x.area_id || '')}`,
-      `${h(x.entrada_em)}–${h(x.saida_em)}`].concat(comMotivo ? [mot(x)] : []).concat([num(x.pessoas || 0), num(x.cavaroda || 0), num(x.mulching || 0) + (x.falta_mulching ? ' ⚠️' : ''),
+      `${h(x.entrada_em)}–${h(x.saida_em)}`].concat(comMotivo ? [mot(x)] : []).concat([num(x.pessoas || 0), num(x.cavaroda || 0), num(x.mulching || 0) + (x.dif_motivo ? ` ⚠️ <span class="pequeno">${DIF_ACT[x.dif_motivo] || esc(x.dif_motivo)}${x.dif_texto ? ': <span class="sem-trad">' + esc(x.dif_texto) + '</span>' : ''}</span>` : x.falta_mulching ? ' ⚠️' : ''),
       esc(x.quem || '') + (x.motivo_tecnico ? ' 🤝' : ''), (f(x, 'foto_entrada', 'Início') + f(x, 'foto_durante', 'Durante') + f(x, 'foto_saida', 'Fim')) || '—'])));
 }
+// v321: motivo quando a cava-roda e o mulching do dia são diferentes
+const DIF_ACT = { material: 'Faltou material de mulching', cover: 'Refizemos o mulching (cover) em plantas que já tinham', outro: 'Outro motivo' };
 function desenharDiasSemRega() {
   const el = $('#s-dsr'); if (!el) return;
   const L = Array.isArray(DSR) ? DSR : null; el.hidden = !L; if (!L) return;

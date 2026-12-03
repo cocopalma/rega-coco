@@ -416,6 +416,8 @@
       const r = k && k.recontagem_id ? DB.recontagens.find((x) => x.id === k.recontagem_id) : null;
       return { cavaroda: l.reduce((n, x) => n + (x.cavaroda || 0), 0), mulching: l.reduce((n, x) => n + (x.mulching || 0), 0), fonte: 'actividades', instaladas: ar.instaladas || 0, vivas: ar.vivas || 0,
         pode: ['tecnico', 'supervisor', 'gestor'].includes(papel), conclusao: k ? { ...k, meu: true, recontagem: !!k.recontagem_id, recontagem_estado: r ? r.estado : null } : null }; },
+    concluir_cavaroda2: (a) => { const r = RPC.concluir_cavaroda(a); const k = (DB.conc || []).find((x) => x.area_id === a.p_area && !x.removido);   // v321
+      if (k && !r.ja) { k.motivo_mulching = a.p_mot_mulching || null; k.motivo_mulching_texto = a.p_mot_texto || null; } return r; },
     concluir_cavaroda: (a) => { const ar = area(a.p_area) || {}, l = (DB.act || []).filter((x) => x.area_id === a.p_area && !x.removido); DB.conc ||= [];
       if (DB.conc.some((x) => x.area_id === a.p_area && !x.removido)) return { ja: true };
       const inst = ar.instaladas || 0, cav = Math.min(l.reduce((n, x) => n + (x.cavaroda || 0), 0), inst || 1e9), viv = ar.vivas || 0; let rid = null;

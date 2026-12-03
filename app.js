@@ -578,7 +578,7 @@ async function sincronizarAgora(silencioso) {
         : x.tipo === 'agua' ? await sb.rpc('gravar_recolha_agua', { p_id: x.agua_id, p_activista: x.activista_id, p_em: x.em, p_lat: x.lat, p_lon: x.lon, p_precisao: x.precisao })   // v235
         : x.tipo === 'horas_extras' ? await sb.rpc('activar_horas_extras', { p_id: x.he_id, p_activista: x.activista_id, p_data: x.data, p_em: x.em })
         : x.tipo === 'it_fecho' ? await sb.rpc('fechar_itinerario_dia', { p_plano: x.plano_id, p_dia: x.dia_n, p_data: x.data, p_falhas: x.falhas })   // v248
-        : x.tipo === 'concluir' ? (filaAct().some((y) => y.area_id === x.area_id) ? { adiar: true } : await sb.rpc('concluir_cavaroda', { p_area: x.area_id, p_em: x.em }))   // v248
+        : x.tipo === 'concluir' ? (filaAct().some((y) => y.area_id === x.area_id) ? { adiar: true } : await sb.rpc('concluir_cavaroda2', { p_area: x.area_id, p_em: x.em, p_mot_mulching: x.mot_mul || null, p_mot_texto: x.mot_mul_txt || null }))   // v248, v321
         : x.tipo === 'chefe_man' ? { error: null }   // v239: já não há chefes de manutenção (14/11/2026, Valdo); o pedido antigo sai da fila
         : await sb.rpc('atribuir_area2', { p_area: x.area_id, p_activista: x.activista_id, p_motivo: x.motivo || null });
       if (r4.adiar) continue;                            // v248: a conclusão espera que a cava-roda desse campo seja enviada
@@ -598,7 +598,7 @@ async function sincronizarAgora(silencioso) {
   if (!erro && (filaPlt().length || filaMudas().length)) erro = await enviarPlt();   // v300: plantio e chegada das mudas
   if (!erro && (LS.get('filaAlt', []) || []).some((x) => x.tipo === 'concluir' && !x._recusa && !filaAct().some((y) => y.area_id === x.area_id))) {
     for (const x of LS.get('filaAlt', []).filter((y) => y.tipo === 'concluir')) {   // v248: conclusões que esperavam pela cava-roda
-      const r = await sb.rpc('concluir_cavaroda', { p_area: x.area_id, p_em: x.em });
+      const r = await sb.rpc('concluir_cavaroda2', { p_area: x.area_id, p_em: x.em, p_mot_mulching: x.mot_mul || null, p_mot_texto: x.mot_mul_txt || null });
       if (r.error && erroPassageiro(r.error)) { erro = r.error.message; break; }
       if (r.error) { marcarRecusa('filaAlt', x, r.error, 'concluir'); recusadas++; continue; }
       LS.set('filaAlt', LS.get('filaAlt', []).filter((y) => y.id !== x.id));
@@ -7159,6 +7159,10 @@ function linhaFaltaAct(rot, completo, feitas, n) {
 }
 const resumoFaltaAct = (a) => { const t = totaisAct(a.id), n = plantasN(a);
   return linhaFaltaAct('Cava-roda:', 'Cava-roda completa', t.c, n) + linhaFaltaAct('Mulching:', 'Mulching completo', t.m, n); };
+// v321 (03/12/2026, Valdo): números da cava-roda e do mulching diferentes no mesmo dia → motivo obrigatório
+const MOTIVOS_DIF_ACT = [['material', 'Faltou material de mulching'], ['cover', 'Refizemos o mulching (cover) em plantas que já tinham'], ['outro', 'Outro motivo']];
+const nomeDifAct = (k) => (MOTIVOS_DIF_ACT.find((m) => m[0] === k) || [k, k])[1];
+const MOTIVOS_MUL_CONC = [['material', 'Faltou material de mulching'], ['outro', 'Outro motivo']];
 const nomeMotivoAct = (k) => k === 'rega_desligada' ? 'Actividade do dia (sem rega)' : (MOTIVOS_ACT.find((m) => m[0] === k) || [k, k])[1];   // v277
 function anularAct() {
   const x = actCurso(); if (!x) return;
@@ -7178,9 +7182,12 @@ function ecraFimAct(msg = '', r = null) {
   S.actFoto = null;
   folha(`${msg}${r?.camara ? AVISO_CAMARA : ''}<h2>🌱 <span>Fim da cava-roda e do mulching</span></h2><p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || '')}-${a.area_n ?? '—'}</span> · <span>início às</span> ${fmtHora(x.entrada_em)}</p>
     <p class="pequeno"><span>Plantas vivas no campo:</span> <b>${n ? num(n) : '—'}</b></p>
-    <label>Plantas com cava-roda e mulching feitas hoje<input id="af-cav" type="number" inputmode="numeric" min="0" max="${n || 20000}" value="${rs.cav ?? ''}"></label>
-    <label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="checkbox" id="af-fm" style="width:24px;height:24px"${rs.fm ? ' checked' : ''}> <span>⚠️ Faltou material de mulching (constrangimento)</span></label>
-    <label id="af-mul-l"${rs.fm ? '' : ' style="display:none"'}><span>Destas, quantas plantas ficaram com mulching? (obrigatório; 0 se nenhuma)</span><input id="af-mul" type="number" inputmode="numeric" min="0" max="${n || 20000}" value="${rs.mul ?? ''}"></label>
+    <label>Plantas com cava-roda feitas hoje<input id="af-cav" type="number" inputmode="numeric" min="0" max="${n || 20000}" value="${rs.cav ?? ''}"></label>
+    <label>Plantas com mulching feitas hoje<input id="af-mul" type="number" inputmode="numeric" min="0" max="${n || 20000}" value="${rs.mul ?? ''}"></label>
+    <div id="af-dif"${rs.cav !== undefined && rs.cav !== '' && rs.mul !== undefined && rs.mul !== '' && String(rs.cav) !== String(rs.mul) ? '' : ' style="display:none"'}>
+      <label><span>Os números são diferentes. Porquê? (obrigatório)</span></label>
+      <div class="chips" id="af-dm">${MOTIVOS_DIF_ACT.map(([k, t]) => `<button class="chip${rs.dm === k ? ' on' : ''}" data-k="${k}">${t}</button>`).join('')}</div>
+      <textarea id="af-dt" rows="2" placeholder="Explique (obrigatório em «Outro motivo»)">${esc(rs.dt || '')}</textarea></div>
     <div id="af-aviso"></div>
     ${man ? `<div class="msg info"><span>Em Quiwia e Farol estes números somam-se ao total da manutenção deste campo, até às plantas vivas do campo.</span></div>` : ''}
     <label>Pessoas que trabalharam neste campo<input id="af-pess" type="number" inputmode="numeric" min="1" max="30" value="${pess}"></label>
@@ -7189,15 +7196,18 @@ function ecraFimAct(msg = '', r = null) {
     <img id="af-prev" alt="" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-top:8px">
     <div id="af-msg"></div>
     <button class="btn" id="af-ok" onclick="marcarFimAct()">Marcar o fim e guardar</button><button class="btn sec" onclick="abrirFicha('${esc(x.area_id)}')">Voltar</button>`);
-  // v320 (03/12/2026, Valdo): um só número para a cava-roda e o mulching; só quando falta o material de mulching se escreve o mulching à parte
-  const guardar = () => { const y = actCurso(); if (!y) return; $('#af-mul-l').style.display = $('#af-fm').checked ? '' : 'none';
-    y.rascFim = { cav: $('#af-cav').value, mul: $('#af-mul').value, fm: $('#af-fm').checked, pessoas: $('#af-pess').value, obs: $('#af-obs').value }; LS.set('actCurso', y); avisoAct(n); };
-  ['#af-cav', '#af-mul', '#af-pess', '#af-obs'].forEach((s) => $(s).addEventListener('input', guardar)); $('#af-fm').addEventListener('change', guardar); avisoAct(n);
+  // v321 (03/12/2026, Valdo): dois números (cava-roda e mulching do dia); se forem diferentes, a equipa diz porquê
+  let dm = rs.dm || null;
+  const guardar = () => { const y = actCurso(); if (!y) return; const c = $('#af-cav').value, m = $('#af-mul').value;
+    $('#af-dif').style.display = c !== '' && m !== '' && parseInt(c, 10) !== parseInt(m, 10) ? '' : 'none';
+    y.rascFim = { cav: c, mul: m, dm, dt: $('#af-dt').value, pessoas: $('#af-pess').value, obs: $('#af-obs').value }; LS.set('actCurso', y); avisoAct(n); };
+  document.querySelectorAll('#af-dm .chip').forEach((b) => b.onclick = () => { dm = b.dataset.k; document.querySelectorAll('#af-dm .chip').forEach((x) => x.classList.toggle('on', x === b)); guardar(); });
+  ['#af-cav', '#af-mul', '#af-pess', '#af-obs', '#af-dt'].forEach((s) => $(s).addEventListener('input', guardar)); avisoAct(n);
   rascGuardar('rascAct', { perfil: S.perfil?.id, tipo: 'saida', camara: false });
   ligarFoto('af-foto', 'rascAct', (foto, meta) => { S.actFoto = foto; S.actFotoMeta = meta; const img = $('#af-prev'); if (foto) { img.src = URL.createObjectURL(foto); img.style.display = ''; } else img.style.display = 'none'; });
 }
 function avisoAct(n) {
-  const c = parseInt($('#af-cav')?.value, 10) || 0, m = $('#af-fm')?.checked ? parseInt($('#af-mul')?.value, 10) || 0 : c, e = $('#af-aviso'); if (!e) return;
+  const c = parseInt($('#af-cav')?.value, 10) || 0, m = parseInt($('#af-mul')?.value, 10) || 0, e = $('#af-aviso'); if (!e) return;
   if (n && (c > n || m > n)) { e.innerHTML = `<div class="msg erro"><span>Escreveu mais plantas do que as plantas vivas do campo</span> (${num(n)}). <span>Conte de novo.</span></div>`; return; }
   const x = actCurso(); if (!n || !x) { e.innerHTML = ''; return; }
   const t = totaisAct(x.area_id), fc = Math.max(0, n - t.c - c), fm = Math.max(0, n - t.m - m);
@@ -7208,14 +7218,15 @@ function avisoAct(n) {
 async function marcarFimAct() {
   const x = actCurso(); if (!x) return;
   const a = S.areas.find((y) => y.id === x.area_id); if (!a) return fichaEmCursoFora(x.area_id);
-  const fm = $('#af-fm').checked, n = plantasN(a), cav = $('#af-cav').value === '' ? 0 : parseInt($('#af-cav').value, 10);
-  const mul = fm ? ($('#af-mul').value === '' ? NaN : parseInt($('#af-mul').value, 10)) : cav;
+  const n = plantasN(a), cav = $('#af-cav').value === '' ? 0 : parseInt($('#af-cav').value, 10), mul = $('#af-mul').value === '' ? 0 : parseInt($('#af-mul').value, 10);
   const pessoas = parseInt($('#af-pess').value, 10), erro = (t) => { $('#af-msg').innerHTML = `<div class="msg erro">${t}</div>`; };
-  if (!(cav >= 0)) return erro('Escreva números de plantas válidos.');
-  if (cav < 1) return erro('Escreva quantas plantas tiveram cava-roda e mulching hoje (pelo menos 1).');
-  if (fm && !(mul >= 0)) return erro('Faltou material de mulching: escreva quantas plantas ficaram com mulching (0 se nenhuma).');
-  if (fm && mul > cav) return erro('As plantas com mulching não podem ser mais do que as plantas com cava-roda.');
+  if (!(cav >= 0) || !(mul >= 0)) return erro('Escreva números de plantas válidos.');
+  if (cav + mul < 1) return erro('Escreva quantas plantas tiveram cava-roda ou mulching hoje (pelo menos 1).');
   if (n && (cav > n || mul > n)) return erro(`Escreveu mais plantas do que as plantas vivas do campo (${num(n)}). Conte de novo.`);
+  const dm = cav !== mul ? (actCurso()?.rascFim?.dm || null) : null, dt = cav !== mul ? $('#af-dt').value.trim() : '';
+  if (cav !== mul && !dm) return erro('Os números da cava-roda e do mulching são diferentes: escolha porquê.');
+  if (dm === 'outro' && dt.length < 3) return erro('Explique porque os números são diferentes.');
+  const fm = dm === 'material';
   if (!(pessoas >= 1 && pessoas <= 30)) return erro('Escreva quantas pessoas trabalharam (1 a 30).');
   if (!S.actFoto) return erro('Tire a fotografia do fim.');
   $('#af-ok').disabled = true; $('#af-msg').innerHTML = '<p class="pequeno">A ler o GPS…</p>';
@@ -7224,10 +7235,10 @@ async function marcarFimAct() {
   await guardarFotoAct('saida', S.actFoto, S.actFotoMeta);
   const y = actCurso() || x, { fotos, rascFim, ...base } = y;
   const reg = { ...base, saida_em: new Date().toISOString(), saida_lat: g.lat, saida_lon: g.lon, saida_precisao_m: g.precisao, saida_dist_m: g.dist,
-    cavaroda: cav, mulching: mul, falta_mulching: fm, pessoas, observacao: $('#af-obs').value.trim() || null, data: y.entrada_em ? new Date(y.entrada_em).toLocaleDateString('sv-SE') : hojeISO(), fotos: Object.keys(fotos || {}) };
+    cavaroda: cav, mulching: mul, falta_mulching: fm, dif_motivo: dm, dif_texto: dt || null, pessoas, observacao: $('#af-obs').value.trim() || null, data: y.entrada_em ? new Date(y.entrada_em).toLocaleDateString('sv-SE') : hojeISO(), fotos: Object.keys(fotos || {}) };
   const f = filaAct(); f.push(reg); LS.set('filaAct', f); LS.del('actCurso'); LS.del('rascAct'); S.actFoto = null;
   const j = jornadaHoje(); if (souActivista() && j && j.pessoas !== pessoas) { j.pessoas = pessoas; LS.set('jornada', j); }
-  actSync(); aviso(fm ? `Cava-roda e mulching guardados: ${num(cav)} cava-roda · ${num(mul)} mulching (faltou material de mulching).` : `Cava-roda e mulching guardados: ${num(cav)} plantas.`, 'ok'); abrirFicha(x.area_id); sincronizar(true);
+  actSync(); aviso(`Cava-roda e mulching guardados: ${num(cav)} cava-roda · ${num(mul)} mulching.`, 'ok'); abrirFicha(x.area_id); sincronizar(true);
 }
 // envio: as três fotografias para rega-fotos e depois a RPC; recusado fica no telefone, marcado (como a rega, v233)
 async function enviarAct() {
@@ -7588,7 +7599,7 @@ async function actividadesDoCampo(id) {
   if (!l.length) { el.innerHTML = `<div class="cartao" style="margin-top:10px"><h3 style="font-size:14px;margin:0 0 4px">🌱 <span>Cava-roda e mulching deste campo</span></h3>${res}</div>`; blocoConclusao(id, '#f-conc'); return; }
   const foto = (c, t) => c[`foto_${t}`] ? `<button class="chip" onclick="verFoto('rega-fotos', '${esc(c['foto_' + t])}', '${esc(FOTOS_ACT[t])}')">📷 <span>${{ entrada: 'Início', durante: 'Durante', saida: 'Fim' }[t]}</span></button>` : '';
   el.innerHTML = `<div class="cartao" style="margin-top:10px"><h3 style="font-size:14px;margin:0 0 4px">🌱 <span>Cava-roda e mulching deste campo</span></h3>${res}` + l.map((c) => `<div style="padding:4px 0;border-bottom:1px solid var(--linha,#e5e5e5)">
-    <div><b>${fmtData(c.data)}</b> · ${fmtHora(c.entrada_em)}–${fmtHora(c.saida_em)} · <span>cava-roda</span> ${num(c.cavaroda)} · <span>mulching</span> ${num(c.mulching)}${c.pessoas ? ` · ${num(c.pessoas)} <span>pessoas</span>` : ''}${c.falta_mulching ? ' · ⚠️ <span>faltou material de mulching</span>' : ''}</div>
+    <div><b>${fmtData(c.data)}</b> · ${fmtHora(c.entrada_em)}–${fmtHora(c.saida_em)} · <span>cava-roda</span> ${num(c.cavaroda)} · <span>mulching</span> ${num(c.mulching)}${c.pessoas ? ` · ${num(c.pessoas)} <span>pessoas</span>` : ''}${c.dif_motivo ? ` · ⚠️ <span>${esc(nomeDifAct(c.dif_motivo))}</span>${c.dif_texto ? `: <span class="sem-trad">${esc(c.dif_texto)}</span>` : ''}` : c.falta_mulching ? ' · ⚠️ <span>faltou material de mulching</span>' : ''}</div>
     <div class="pequeno"><span>${esc(nomeMotivoAct(c.motivo))}</span>${c.motivo_texto ? ` · <span class="sem-trad">${esc(c.motivo_texto)}</span>` : ''} · ${c.equipa ? `<span class="sem-trad">${esc(c.equipa)}</span>` : `<span>sem equipa</span> · <span>registado por</span> <span class="sem-trad">${esc(c.quem || '')}</span>`}${c.equipa && c.motivo_tecnico ? ` · 🤝 <span>registado por</span> <span class="sem-trad">${esc(c.quem || '')}</span>` : ''}${c.local ? ' · <span>no telefone (por enviar)</span>' : ''}${c.excedente ? ` · <span>a mais no total da manutenção:</span> ${num(c.excedente)}` : ''}</div>
     ${c.observacao ? `<div class="pequeno sem-trad">${esc(c.observacao)}</div>` : ''}${c.local ? '' : `<div class="chips" style="margin-top:4px">${foto(c, 'entrada')}${foto(c, 'durante')}${foto(c, 'saida')}</div>`}</div>`).join('') + '</div>';
   blocoConclusao(id, '#f-conc');
@@ -7606,10 +7617,12 @@ async function blocoConclusao(id, sel) {
   const el = $(sel); if (!el || S.fichaAberta !== id) return;
   const pend = (LS.get('filaAlt', []) || []).find((x) => x.tipo === 'concluir' && x.area_id === id);
   const t = totaisAct(id), cav = d ? Math.max(d.cavaroda || 0, d.fonte === 'actividades' ? t.c : 0) : t.c, inst = d ? d.instaladas : a.instaladas, viv = d ? d.vivas : a.vivas;
+  const mul = d ? Math.max(d.mulching || 0, d.fonte === 'actividades' ? t.m : 0) : t.m;
   const c = d?.conclusao;
   if (c) {
     el.innerHTML = `<div class="msg ok" style="margin-top:8px">🌱 <b><span>Sobrevivência indicativa:</span> ${c.sobrevivencia != null ? String(c.sobrevivencia).replace('.', ',') + ' %' : '—'}</b> (${num(c.cavaroda)} <span>de</span> ${num(c.instaladas)} <span>plantas instaladas</span>)<br>
       <span class="pequeno"><span>Concluído em</span> ${fmtData(String(c.em).slice(0, 10))}${c.quem ? ` · <span class="sem-trad">${esc(c.quem)}</span>` : ''} · <span>Vivas na base:</span> ${num(c.vivas_base || 0)}</span>
+      ${c.mulching != null && c.mulching < c.cavaroda ? `<br><span class="pequeno">⚠️ <span>Mulching em</span> ${num(c.mulching)} <span>de</span> ${num(c.cavaroda)} <span>plantas com cava-roda</span>${c.motivo_mulching ? ` · <span>${esc((MOTIVOS_MUL_CONC.find((m) => m[0] === c.motivo_mulching) || [0, c.motivo_mulching])[1])}</span>` : ''}${c.motivo_mulching_texto ? `: <span class="sem-trad">${esc(c.motivo_mulching_texto)}</span>` : ''}</span>` : ''}
       ${c.recontagem ? `<br><span class="pequeno">📋 <span>Recontagem pedida ao M&E (automática)</span>${c.recontagem_estado ? ` · <span>${esc(EST_REC_CONC[c.recontagem_estado] || c.recontagem_estado)}</span>` : ''}</span>` : ''}
       <br><span class="pequeno">É indicativa: não muda as plantas vivas da base. A sobrevivência real é a da recontagem do M&E.</span></div>
       ${(c.meu || S.perfil?.papel === 'gestor') && souConclui() ? `<button class="chip" onclick="ecraAnularConclusao('${esc(id)}','${esc(c.id)}')">↩️ Anular a conclusão (engano)</button>` : ''}`;
@@ -7619,20 +7632,30 @@ async function blocoConclusao(id, sel) {
   const pode = d ? d.pode : souConclui() && (S.perfil?.papel === 'gestor' || meuCampo(a));
   if (!pode || !(cav > 0)) { el.innerHTML = ''; return; }
   el.innerHTML = `<p class="pequeno" style="margin:8px 0 4px">Quando todas as plantas vivas encontradas no campo já têm cava-roda e mulching, conclua o campo: a app calcula a sobrevivência indicativa.</p>
-    <button class="btn sec" id="b-concluir" onclick="ecraConcluir('${esc(id)}', ${cav}, ${inst || 0}, ${viv || 0})">✓ <span>Concluir o campo: todas as plantas vivas já feitas</span></button>`;
+    <button class="btn sec" id="b-concluir" onclick="ecraConcluir('${esc(id)}', ${cav}, ${inst || 0}, ${viv || 0}, ${mul || 0})">✓ <span>Concluir o campo: todas as plantas vivas já feitas</span></button>`;
 }
-function ecraConcluir(id, cav, inst, viv) {
+function ecraConcluir(id, cav, inst, viv, mul = cav) {
   const a = S.areas.find((x) => x.id === id) || camposManut().find((x) => x.id === id) || {}, p = pctSob(cav, inst);
+  const cc = Math.min(cav, inst), mm = Math.min(mul, inst), faltaMul = mm < cc;   // v321: menos mulching do que cava-roda → motivo obrigatório
   if (!(inst > 0)) { aviso('Este campo não tem plantas instaladas na base: não se calcula a sobrevivência.', 'erro'); return; }
   folha(`<h2>🌱 <span>Concluir a cava-roda e o mulching</span></h2>
     <p class="pequeno sem-trad">${esc(a.produtor || id)} · ${esc(id)}</p>
-    <div class="cartao"><div class="lin"><span>Plantas com cava-roda</span><b>${num(Math.min(cav, inst))}</b></div>
+    <div class="cartao"><div class="lin"><span>Plantas com cava-roda</span><b>${num(cc)}</b></div><div class="lin"><span>Plantas com mulching</span><b>${num(mm)}</b></div>
       <div class="lin"><span>Plantas instaladas</span><b>${num(inst)}</b></div><div class="lin"><span>Plantas vivas na base</span><b>${num(viv)}</b></div>
       <div class="lin"><span>Sobrevivência indicativa</span><b>${p != null ? String(p).replace('.', ',') + ' %' : '—'}</b></div></div>
     <div class="msg info"><span>Confirme que todas as plantas vivas encontradas no campo já têm cava-roda e mulching.</span>${Math.min(cav, inst) < viv ? ` <span>Fica pedida uma recontagem ao M&E: há menos plantas com cava-roda do que as vivas da base.</span>` : ''}</div>
+    ${faltaMul ? `<div class="msg erro" id="cc-mul"><span>Há</span> ${num(cc - mm)} <span>plantas com cava-roda sem mulching. Todas as plantas devem ter cava-roda e mulching: diga porque faltam (obrigatório).</span></div>
+      <div class="chips" id="cc-mm">${MOTIVOS_MUL_CONC.map(([k, t]) => `<button class="chip" data-k="${k}">${t}</button>`).join('')}</div>
+      <textarea id="cc-mt" rows="2" placeholder="Explique (obrigatório em «Outro motivo»)"></textarea>` : ''}
+    <div id="cc-msg"></div>
     <button class="btn" id="cc-ok">✓ <span>Concluir</span></button><button class="btn sec" onclick="abrirFicha('${esc(id)}')">Voltar</button>`);
+  let mot = null;
+  document.querySelectorAll('#cc-mm .chip').forEach((b) => b.onclick = () => { mot = b.dataset.k; document.querySelectorAll('#cc-mm .chip').forEach((x) => x.classList.toggle('on', x === b)); });
   $('#cc-ok').onclick = () => {
-    const f = LS.get('filaAlt', []); if (!f.some((x) => x.tipo === 'concluir' && x.area_id === id)) f.push({ id: crypto.randomUUID(), tipo: 'concluir', area_id: id, em: new Date().toISOString() }); LS.set('filaAlt', f);
+    const mt = faltaMul ? $('#cc-mt').value.trim() : '', erro = (t) => { $('#cc-msg').innerHTML = `<div class="msg erro">${t}</div>`; };
+    if (faltaMul && !mot) return erro('Escolha porque faltam plantas com mulching.');
+    if (faltaMul && mot === 'outro' && mt.length < 3) return erro('Explique porque faltam plantas com mulching.');
+    const f = LS.get('filaAlt', []); if (!f.some((x) => x.tipo === 'concluir' && x.area_id === id)) f.push({ id: crypto.randomUUID(), tipo: 'concluir', area_id: id, em: new Date().toISOString(), mot_mul: faltaMul ? mot : null, mot_mul_txt: faltaMul && mt ? mt : null }); LS.set('filaAlt', f);
     aviso(navigator.onLine ? 'Campo concluído.' : 'Campo concluído. É enviado quando houver rede.', 'ok'); actSync(); sincronizar(true);
     camposManut().some((x) => x.id === id) && !S.areas.some((x) => x.id === id) ? abrirFichaManut(id) : abrirFicha(id);
   };
