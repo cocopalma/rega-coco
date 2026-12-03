@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=321">
+<link rel="icon" href="icon-192.png?v=322">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -102,6 +102,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .filtro .datas button{border-radius:8px}
 .filtro .legenda{flex-basis:100%;color:var(--ink);font-size:13px;font-weight:600}
 .leg-dia[hidden]{display:none}.leg-dia{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 6px;font-size:12px;color:var(--ink2)}.leg-dia i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+.abas-cm{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px}.abas-cm button{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--grid);background:transparent;color:inherit;cursor:pointer}.abas-cm button.on{background:var(--s1);border-color:var(--s1);color:#fff}
 .per-tag{font-size:12px;color:var(--muted);margin:-4px 0 8px}
 .sec.oculta{display:none!important}
 .esc-teste{float:right;font-size:12px;font-weight:400;margin-top:4px}
@@ -280,18 +281,21 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <p style="margin:8px 0"><button class="foto-btn" id="b-plt-csv" type="button">⬇ Descarregar os registos (Excel, .csv)</button></p></section>
 
   <section class="card sec" id="s-act" hidden><h2>🌱 Manutenção (cava-roda e mulching)</h2>
-    <p class="desc">Cava-roda e mulching feitos nos campos, pelas equipas ou, nos campos sem activista, pelo técnico ou pelo supervisor. Cada registo tem o GPS no campo e três fotografias (início, durante, fim). Os números são as plantas feitas nesse dia. O total por comunidade está em baixo. A fertilização e a pulverização entram aqui quando começarem.</p>
-    <div class="grelha kpis" id="k-act"></div>
-    <details id="d-act"><summary id="s-act-n">Ver os registos</summary><div class="tabela" id="t-act" style="max-height:none"></div></details>
-    <div id="act-man" hidden><h3 style="margin:14px 0 6px">Total da manutenção por comunidade</h3>
-      <p class="desc">Todos os campos de 2025 e 2026, em todas as comunidades. Um campo está a 100% quando todas as plantas vivas têm cava-roda e mulching; "Feito" = campo concluído (em Quiwia e Farol, confirmado pelo supervisor). Em Quiwia e Farol conta o último total da manutenção; nas outras comunidades soma-se o que as equipas registaram. A situação por comunidade é a de hoje; a tabela por dia segue o período escolhido.</p>
+    <p class="desc">Cava-roda e mulching feitos nos campos, pelas equipas ou, nos campos sem activista, pelo técnico ou pelo supervisor. Cada registo tem o GPS no campo e três fotografias (início, durante, fim). A fertilização e a pulverização entram aqui quando começarem.</p>
+    <div id="act-man" hidden><h3 style="margin:14px 0 6px">Quanto está feito (hoje)</h3>
+      <p class="desc">Todos os campos de 2025 e 2026, em todas as comunidades. Em cada campo conta no máximo as suas plantas vivas; um campo concluído conta todas. Em Quiwia e Farol conta o último total da manutenção; nas outras comunidades soma-se o que as equipas registaram. São os mesmos números dos cartões do topo do painel e não mudam com o período.</p>
       <div class="grelha kpis" id="k-man"></div>
-      <div class="tabela" id="t-man-com" style="max-height:none"></div>
-      <h3 style="margin:14px 0 6px">Trabalho por dia (todas as comunidades)</h3>
-      <div id="g-man-dia"></div>
-      <div class="leg-dia pequeno" id="leg-man-dia" hidden><span><i style="background:#2e7d32"></i>Cava-roda e mulching</span> <span><i style="background:#f9a825"></i>Só cava-roda (sem mulching)</span> <span><i style="background:#1565c0"></i>Só mulching</span></div>
-      <p class="desc" id="d-man-dia" hidden>Plantas feitas em cada dia. A barra verde são as plantas com cava-roda e mulching; quando os dois números são diferentes, a diferença fica por cima com outra cor. Por baixo de cada dia, os campos trabalhados.</p>
-      <details><summary>Ver a tabela por dia</summary><div class="tabela" id="t-man-dia" style="max-height:none"></div></details></div></section>
+      <div class="tabela" id="t-man-com" style="max-height:none"></div></div>
+    <h3 style="margin:18px 0 6px">Quanto se fez no período</h3>
+    <p class="desc" id="d-act-per">Plantas feitas em cada dia, desde 30/11/2026 (fim da rega). Antes disso estão no separador «Rega (histórico)». Em Quiwia e Farol conta o que cada registo da manutenção acrescentou ao total do campo. A mesma planta com o mulching refeito (cover) conta outra vez.</p>
+    <div class="grelha kpis" id="k-act"></div>
+    <div class="abas-cm" id="cm-modo" role="group"><button type="button" data-m="tot">Totais</button><button type="button" data-m="com">Por comunidade</button><button type="button" data-m="eq">Por equipa</button></div>
+    <div id="cm-escolha" hidden><label class="pequeno">Ver por dia: <select id="cm-sel"></select></label></div>
+    <div id="g-man-dia"></div>
+    <div class="leg-dia pequeno" id="leg-man-dia" hidden><span><i style="background:#2e7d32"></i>Cava-roda e mulching</span> <span><i style="background:#f9a825"></i>Só cava-roda (sem mulching)</span> <span><i style="background:#1565c0"></i>Só mulching</span></div>
+    <p class="desc" id="d-man-dia" hidden>A barra verde são as plantas com cava-roda e mulching; quando os dois números são diferentes, a diferença fica por cima com outra cor. O número por cima é «cava-roda · mulching» (um só número quando são iguais). Por baixo de cada dia, os campos trabalhados.</p>
+    <details><summary id="s-cm-tab">Ver a tabela</summary><div class="tabela" id="t-man-dia" style="max-height:none"></div></details>
+    <details id="d-act"><summary id="s-act-n">Ver os registos</summary><div class="tabela" id="t-act" style="max-height:none"></div></details></section>
 
   <section class="card sec" id="s-act-rega" hidden><h2>🌱 Cava-roda e mulching nos dias sem rega</h2>
     <p class="desc">Até 29/11/2026, quando não havia rega (o tuk-tuk não chegou, avaria, sem água…), as equipas faziam cava-roda e mulching nos campos. Cada registo tem o GPS no campo e três fotografias (início, durante, fim).</p>
@@ -332,10 +336,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=321"></script>
-<script src="i18n.js?v=321"></script>
+<script src="i18n-sw.js?v=322"></script>
+<script src="i18n.js?v=322"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=321"></script>
+<script src="demo.js?v=322"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -426,6 +430,12 @@ function passoLimpo(max, n = 4) {
   return { top: step * Math.ceil(max / step), step };
 }
 const compacto = (v) => v >= 1000 ? (v / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 }) + ' mil' : num(v);
+// v322 (03/12/2026, Valdo: "todos os gráficos têm que ter o label"): valor por cima de cada coluna; deitado quando não cabe
+const largTxt = (t, f = 6.6) => String(t).length * f + 4;
+function rotuloCol(xc, ytop, txt, deitado, estilo = '') {
+  return deitado ? `<text class="valor" transform="translate(${xc + 3.5},${ytop - 5}) rotate(-90)" text-anchor="start" style="font-size:10px;${estilo}">${txt}</text>`
+                 : `<text class="valor" x="${xc}" y="${ytop - 6}" text-anchor="middle" style="${estilo}">${txt}</text>`;
+}
 // barra com ponta arredondada (4px) e base recta
 function colunaPath(x, y, w, h) { const r = Math.min(4, w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
 function barraPath(x, y, w, h) { const r = Math.min(4, h / 2, w); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
@@ -434,10 +444,11 @@ function barraPath(x, y, w, h) { const r = Math.min(4, h / 2, w); return `M${x},
 function colunas(alvo, dados, { valor, rotulo, dicaDe, fmt = compacto, ref, refTxt, fundo }) {   // v227: fundo = coluna clara por trás (ex.: plantas vivas na base)
   const el = $(alvo);
   if (!dados.length) { el.innerHTML = '<div class="vazio">Ainda sem registos.</div>'; return; }
-  const W = Math.max(320, el.clientWidth || 520), H = 240, pl = 48, pr = 8, pt = 22, pb = 28;
-  const iw = W - pl - pr, ih = H - pt - pb;
-  const { top, step } = passoLimpo(Math.max(...dados.map(valor), ...(fundo ? dados.map((d) => fundo(d) || 0) : []), ref || 0));
+  const W = Math.max(320, el.clientWidth || 520), pl = 48, pr = 8, pb = 28, iw = W - pl - pr;
   const banda = iw / dados.length, bw = Math.max(3, Math.min(24, banda - 2));
+  const txts = dados.map((d) => fmt(valor(d))), deitado = txts.some((t) => largTxt(t) > banda);   // v322: valor em todas as colunas
+  const pt = deitado ? Math.max(22, Math.max(...txts.map((t) => largTxt(t, 5.8))) + 8) : 22, H = 240 + (pt - 22), ih = H - pt - pb;
+  const { top, step } = passoLimpo(Math.max(...dados.map(valor), ...(fundo ? dados.map((d) => fundo(d) || 0) : []), ref || 0));
   const salto = Math.ceil(dados.length / Math.max(1, Math.floor(iw / 46)));
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de colunas">`;
   for (let v = 0; v <= top + 1e-9; v += step) { const y = pt + ih - (v / top) * ih;
@@ -448,9 +459,9 @@ function colunas(alvo, dados, { valor, rotulo, dicaDe, fmt = compacto, ref, refT
     s += `<g class="marca-dados" tabindex="0" data-dica="${dica(dicaDe(d))}"><rect x="${pl + i * banda}" y="${pt}" width="${banda}" height="${ih}" fill="transparent"/>` +
       (fundo && fundo(d) > 0 ? `<path d="${colunaPath(x, pt + ih - (fundo(d) / top) * ih, bw, (fundo(d) / top) * ih)}" fill="var(--s1)" opacity=".28"/>` : '') +
       (h > 0 ? `<path class="vis" d="${colunaPath(x, y, bw, h)}" fill="var(--s1)"/>` : '') + '</g>';
-    if (i === iMax || i === dados.length - 1) s += `<text class="valor" x="${x + bw / 2}" y="${y - 6}" text-anchor="middle">${fmt(v)}</text>`;
+    s += rotuloCol(x + bw / 2, y, txts[i], deitado);
     // v229 (09/11/2026, Valdo: "Em cima do gráfico de plantas vivas devia ter também o label"): valor da coluna clara por cima dela
-    if (fundo && (i === iMax || i === dados.length - 1)) { const f = fundo(d) || 0, yf = pt + ih - (f / top) * ih;
+    if (fundo && !deitado && (i === iMax || i === dados.length - 1)) { const f = fundo(d) || 0, yf = pt + ih - (f / top) * ih;
       if (f > 0 && y - yf >= 16) s += `<text class="valor" x="${x + bw / 2}" y="${yf - 6}" text-anchor="middle" style="fill:var(--ink2);font-weight:500">${fmt(f)}</text>`; }
     if (i % salto === 0) s += `<text x="${pl + i * banda + banda / 2}" y="${H - 8}" text-anchor="middle">${esc(rotulo(d))}</text>`;
   });
@@ -462,10 +473,12 @@ function colunas(alvo, dados, { valor, rotulo, dicaDe, fmt = compacto, ref, refT
 // verde = plantas com os dois (o menor dos números); por cima, a diferença: laranja = só cava-roda, azul = só mulching
 function colunasCM(alvo, dados) {
   const el = $(alvo); if (!el) return;
-  const W = Math.max(320, el.clientWidth || 520), H = 260, pl = 48, pr = 8, pt = 22, pb = 42;
-  const iw = W - pl - pr, ih = H - pt - pb;
-  const { top, step } = passoLimpo(Math.max(...dados.map((d) => Math.max(d.cavaroda || 0, d.mulching || 0)), 1));
+  const W = Math.max(320, el.clientWidth || 520), pl = 48, pr = 8, pb = 42, iw = W - pl - pr;
   const banda = iw / dados.length, bw = Math.max(4, Math.min(34, banda - 6));
+  const txt = (d) => (d.cavaroda || 0) === (d.mulching || 0) ? num(d.cavaroda || 0) : `${num(d.cavaroda || 0)} · ${num(d.mulching || 0)}`;
+  const txts = dados.map(txt), deitado = txts.some((t) => largTxt(t) > banda);
+  const pt = deitado ? Math.max(22, Math.max(...txts.map((t) => largTxt(t, 5.8))) + 8) : 22, H = 260 + (pt - 22), ih = H - pt - pb;
+  const { top, step } = passoLimpo(Math.max(...dados.map((d) => Math.max(d.cavaroda || 0, d.mulching || 0)), 1));
   const salto = Math.ceil(dados.length / Math.max(1, Math.floor(iw / 46)));
   const yv = (v) => pt + ih - (v / top) * ih;
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de colunas">`;
@@ -479,8 +492,29 @@ function colunasCM(alvo, dados) {
     if (mx > b) s += `<path class="vis" d="${colunaPath(x, yv(mx), bw, yv(b) - yv(mx))}" fill="${cor}"/>`;
     if (b > 0) s += mx > b ? `<rect class="vis" x="${x}" y="${yv(b)}" width="${bw}" height="${pt + ih - yv(b)}" fill="#2e7d32"/>` : `<path class="vis" d="${colunaPath(x, yv(b), bw, pt + ih - yv(b))}" fill="#2e7d32"/>`;
     s += '</g>';
-    if ((banda >= 44 && dados.length <= 16) || i === dados.length - 1 || mx === Math.max(...dados.map((y) => Math.max(y.cavaroda || 0, y.mulching || 0)))) s += `<text class="valor" x="${x + bw / 2}" y="${yv(mx) - 6}" text-anchor="middle">${compacto(mx)}</text>`;
+    s += rotuloCol(x + bw / 2, yv(mx), txts[i], deitado);
     if (i % salto === 0) s += `<text x="${pl + i * banda + banda / 2}" y="${H - 22}" text-anchor="middle">${esc(fmtData(d.data).slice(0, 5))}</text><text x="${pl + i * banda + banda / 2}" y="${H - 7}" text-anchor="middle" style="fill:var(--ink2)">${num(d.campos)} c.</text>`;
+  });
+  el.innerHTML = s + '</svg>';
+}
+// v322: barras deitadas da cava-roda e do mulching por comunidade ou por equipa (total do período), com o valor no fim de cada barra
+function barrasCM(alvo, dados) {
+  const el = $(alvo); if (!el) return;
+  if (!dados.length) { el.innerHTML = '<div class="vazio">Ainda sem registos.</div>'; return; }
+  const W = Math.max(320, el.clientWidth || 520), linha = 40, H = dados.length * linha + 8;
+  const cx = (barrasCM.cx ||= document.createElement('canvas').getContext('2d')); cx.font = `12px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+  const largNome = Math.max(...dados.map((d) => cx.measureText(String(d.k)).width));
+  const pl = Math.min(Math.max(120, largNome + 14), W * (W < 600 ? 0.42 : 0.34)), pr = 104, iw = W - pl - pr;
+  const top = Math.max(...dados.map((d) => Math.max(d.cavaroda, d.mulching)), 1);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de barras"><line x1="${pl}" x2="${pl}" y1="0" y2="${H - 8}" stroke="var(--axis)"/>`;
+  dados.forEach((d, i) => {
+    const c = d.cavaroda, m = d.mulching, b = Math.min(c, m), mx = Math.max(c, m), y = i * linha + 4, bh = 18, wb = (b / top) * iw, wm = (mx / top) * iw;
+    const linhas = [[d.k], [num(c), 'plantas com cava-roda'], [num(m), 'plantas com mulching'], [`${num(d.dias)} dias`]];
+    s += `<g class="marca-dados" tabindex="0" data-dica="${dica(linhas)}"><rect x="0" y="${y - 3}" width="${W}" height="${linha}" fill="transparent"/>` +
+      `<text x="${pl - 8}" y="${y + 13}" text-anchor="end">${esc(d.k)}</text><text x="${pl - 8}" y="${y + 28}" text-anchor="end" style="fill:var(--ink2);font-size:11px">${num(d.dias)} <tspan>dias</tspan></text>` +
+      (wb > 0 ? `<rect class="vis" x="${pl}" y="${y}" width="${wb}" height="${bh}" fill="#2e7d32"/>` : '') +
+      (mx > b ? `<path class="vis" d="${barraPath(pl + wb, y, Math.max(1, wm - wb), bh)}" fill="${c > m ? '#f9a825' : '#1565c0'}"/>` : '') +
+      `<text class="valor" x="${pl + wm + 6}" y="${y + 13}">${c === m ? num(c) : num(c) + ' · ' + num(m)}</text></g>`;
   });
   el.innerHTML = s + '</svg>';
 }
@@ -627,6 +661,8 @@ function desenhar() {
     if (!t) { t = document.createElement('div'); t.className = 'per-tag'; t.innerHTML = '📅 <span></span>'; h.after(t); }
     t.querySelector('span').textContent = txtPer;
   });
+  { const t = document.querySelector('#s-act > .per-tag span');   // v322: a parte do período da Manutenção começa a 30/11 (fim da rega)
+    if (t) { const q = diasAgro(per.de || null, per.ate || null); t.textContent = !filtrado ? `Desde ${fmtData(AGRO_INICIO)} (fim da rega)` : per.ate && per.ate < AGRO_INICIO ? `Período: ${fmtData(per.de)} a ${fmtData(per.ate)} (antes de ${fmtData(AGRO_INICIO)}: ver «Rega (histórico)»)` : q.p_de === per.ate ? `Dia: ${fmtData(q.p_de)}` : `Período: ${fmtData(q.p_de)} a ${per.ate ? fmtData(per.ate) : 'hoje'}`; } }
   const hc = D.chegada_equipa?.hora_combinada || '06:00';
   $('#d-agua').textContent = `${filtrado ? 'No período escolhido.' : 'Últimos 14 dias.'} Espera = minutos entre a chegada da equipa ao campo e a chegada do tuk-tuk (água). As equipas devem chegar ao campo às ${hc}; atraso = minutos depois das ${hc} na chegada ao 1.º campo do dia.`;
   const eqR = D.por_equipa || [], rLista = eqR.reduce((t, e) => t + (e.lista || 0), 0), rReg = eqR.reduce((t, e) => t + (e.regadas_ronda || 0), 0), pR = pct(rReg, rLista);
@@ -1030,6 +1066,7 @@ function desenharPlantasMarcadas() {
 }
 // ---------- testes por pessoa (v91, 21/10/2026, Valdo: ver quem já testou e quem ainda não) ----------
 // Ao cliente o servidor devolve null e a secção fica escondida.
+let DCM = null;   // v322: cava-roda e mulching por dia, comunidade e equipa (desde 30/11)
 let DTP = null, DMN = null, DSR = null, DCT = null, DAC = null, DTK = null, DAP = null, DAG = null, DSO = null, DMB = null;
 const MOSTRAR_MANUT = true;   // v177 escondeu a secção por engano (Valdo queria tirar a manutenção do perfil de gestão, não do painel); v178 repôs
 // medições com a vara (v106, 23/10/2026, Valdo): só gestor, director e M&E (o servidor devolve null aos outros)
@@ -1101,8 +1138,7 @@ function desenharManut() {
   if (!MOSTRAR_MANUT) { el.hidden = true; return; }
   const M = DMN && typeof DMN === 'object' ? DMN : null; el.hidden = !M; if (!M) return;
   const C = M.por_comunidade || [], kpi = (rot, v, sub, b) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div>${b != null ? `<div class="barra"><i style="width:${Math.max(0, Math.min(100, b))}%"></i></div>` : ''}</div>`;
-  const pn = (v, n) => (!n ? 0 : v >= n ? 100 : Math.min(99, Math.round(v * 100 / n)));
-  const pc = (v, n) => pn(v, n) + '%';
+  const pn = pctMan, pc = (v, n) => pn(v, n) + ' %';
   const T = ['campos', 'feitos', 'completos', 'em_curso', 'por_fazer', 'sem_plantas', 'plantas', 'cavaroda', 'mulching'].reduce((o, k) => (o[k] = C.reduce((s, c) => s + (c[k] || 0), 0), o), {});
   $('#k-man').innerHTML = kpi('Plantas com cava-roda', pc(T.cavaroda, T.plantas), `${num(T.cavaroda)} <span>de</span> ${num(T.plantas)} <span>plantas</span>`, pn(T.cavaroda, T.plantas)) +
     kpi('Plantas com mulching', pc(T.mulching, T.plantas), `${num(T.mulching)} <span>de</span> ${num(T.plantas)} <span>plantas</span>`, pn(T.mulching, T.plantas)) +
@@ -1110,13 +1146,45 @@ function desenharManut() {
   const lin = (c, nome) => [nome, num(c.campos), num(c.feitos), num(c.completos), num(c.em_curso), num(c.por_fazer), num(c.sem_plantas || 0), num(c.plantas), `${num(c.cavaroda)} (${pc(c.cavaroda, c.plantas)})`, `${num(c.mulching)} (${pc(c.mulching, c.plantas)})`];
   tabela('#t-man-com', [['Comunidade'], ['Campos', 1], ['Feitos', 1], ['Completos por confirmar', 1], ['Em curso', 1], ['Por fazer', 1], ['Sem plantas', 1], ['Plantas', 1], ['Com cava-roda', 1], ['Com mulching', 1]],
     C.map((c) => lin(c, esc(c.comunidade))).concat(C.length > 1 ? [lin(T, '<b>Total</b>')] : []));
-  const D2 = M.por_dia || [];
-  $('#leg-man-dia').hidden = $('#d-man-dia').hidden = !D2.length;
-  if (!D2.length) { $('#g-man-dia').innerHTML = ''; $('#t-man-dia').innerHTML = '<div class="vazio">Ainda sem registos no período.</div>'; return; }
-  colunasCM('#g-man-dia', D2.slice(-31));
-  tabela('#t-man-dia', [['Dia'], ['Campos com registo', 1], ['Plantas com cava-roda feita', 1], ['Plantas com mulching feito', 1]],
-    [...D2].reverse().map((d) => [fmtData(d.data), num(d.campos), num(d.cavaroda), num(d.mulching)]));
 }
+// v322 (03/12/2026, Valdo: "Posso ver totais, posso ver por comunidade, posso ver por equipa"): quanto se fez no período, desde 30/11
+const pctMan = (v, n) => (!n ? 0 : v >= n ? 100 : Math.min(99, Math.round(v * 100 / n)));
+function diasAgro(de, ate) { const d = !de || de < AGRO_INICIO ? AGRO_INICIO : de; return { p_de: d, p_ate: ate || null }; }
+let CM_MODO = (() => { try { return localStorage.getItem('rega.painel.cmModo') || 'tot'; } catch { return 'tot'; } })(), CM_SEL = '';
+function porDiaCM(L) {
+  const m = new Map(); for (const x of L) { const o = m.get(x.data) || { data: x.data, campos: 0, cavaroda: 0, mulching: 0 }; o.campos += x.campos || 0; o.cavaroda += x.cavaroda || 0; o.mulching += x.mulching || 0; m.set(x.data, o); }
+  return [...m.values()].sort((a, b) => a.data.localeCompare(b.data));
+}
+function desenharCM() {
+  const L = Array.isArray(DCM) ? DCM : null, modo = $('#cm-modo'); if (!modo) return;
+  modo.hidden = !L; if (!L) { $('#k-act').innerHTML = ''; return; }
+  const kpi = (rot, v, sub) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`;
+  const soma = (A, k) => A.reduce((n, x) => n + (x[k] || 0), 0), dias = new Set(L.map((x) => x.data)).size;
+  const deq = new Set(L.filter((x) => x.equipa !== 'Sem equipa').map((x) => x.data + '|' + x.equipa)).size;
+  const fm = Array.isArray(DAC) ? DAC.filter((x) => (x.data || '') >= AGRO_INICIO && x.falta_mulching).length : 0;
+  $('#k-act').innerHTML = kpi('Plantas com cava-roda feitas', num(soma(L, 'cavaroda')), `<span>em</span> ${num(dias)} <span>dias de trabalho</span>`) +
+    kpi('Plantas com mulching feitas', num(soma(L, 'mulching')), `<span>em</span> ${num(dias)} <span>dias de trabalho</span>` + (fm ? ` · ⚠️ ${num(fm)} <span>registos com falta de material de mulching</span>` : '')) +
+    kpi('Dias de equipa com trabalho', num(deq), `${num(new Set(L.filter((x) => x.equipa !== 'Sem equipa').map((x) => x.equipa)).size)} <span>equipas</span>` + (L.some((x) => x.equipa === 'Sem equipa') ? ` · <span>e registos sem equipa</span>` : ''));
+  modo.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === CM_MODO));
+  const k = CM_MODO === 'com' ? 'comunidade' : CM_MODO === 'eq' ? 'equipa' : null, esc2 = $('#cm-escolha'), sel = $('#cm-sel');
+  esc2.hidden = !k;
+  $('#leg-man-dia').hidden = $('#d-man-dia').hidden = !L.length;
+  if (!L.length) { $('#g-man-dia').innerHTML = ''; $('#t-man-dia').innerHTML = '<div class="vazio">Ainda sem registos no período.</div>'; return; }
+  const cab = [['Dia'], ['Campos com registo', 1], ['Plantas com cava-roda feita', 1], ['Plantas com mulching feito', 1]];
+  const tabDias = (D2) => tabela('#t-man-dia', cab, [...D2].reverse().map((d) => [fmtData(d.data), num(d.campos), num(d.cavaroda), num(d.mulching)]));
+  if (!k) { const D2 = porDiaCM(L); colunasCM('#g-man-dia', D2.slice(-31)); $('#s-cm-tab').textContent = 'Ver a tabela por dia'; tabDias(D2); return; }
+  const g = new Map(); for (const x of L) { const o = g.get(x[k]) || { k: x[k], cavaroda: 0, mulching: 0, campos: 0, d: new Set() }; o.cavaroda += x.cavaroda || 0; o.mulching += x.mulching || 0; o.campos += x.campos || 0; o.d.add(x.data); g.set(x[k], o); }
+  const G = [...g.values()].map((o) => ({ ...o, dias: o.d.size })).sort((a, b) => Math.max(b.cavaroda, b.mulching) - Math.max(a.cavaroda, a.mulching) || a.k.localeCompare(b.k));
+  if (CM_SEL && !g.has(CM_SEL)) CM_SEL = '';
+  sel.innerHTML = `<option value="">${k === 'equipa' ? 'Comparar as equipas' : 'Comparar as comunidades'}</option>` + G.map((o) => `<option value="${esc(o.k)}" class="sem-trad">${esc(o.k)}</option>`).join('');
+  sel.value = CM_SEL;
+  if (!CM_SEL) { barrasCM('#g-man-dia', G); $('#s-cm-tab').textContent = k === 'equipa' ? 'Ver a tabela por equipa' : 'Ver a tabela por comunidade';
+    tabela('#t-man-dia', [[k === 'equipa' ? 'Equipa (activista)' : 'Comunidade'], ['Dias com trabalho', 1], ['Plantas com cava-roda feita', 1], ['Plantas com mulching feito', 1]],
+      G.map((o) => [`<span class="sem-trad">${esc(o.k)}</span>`, num(o.dias), num(o.cavaroda), num(o.mulching)]).concat([['<b>Total</b>', num(dias), num(soma(L, 'cavaroda')), num(soma(L, 'mulching'))]])); return; }
+  const D2 = porDiaCM(L.filter((x) => x[k] === CM_SEL)); colunasCM('#g-man-dia', D2.slice(-31)); $('#s-cm-tab').textContent = 'Ver a tabela por dia'; tabDias(D2);
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#cm-modo button'); if (!b) return; CM_MODO = b.dataset.m; CM_SEL = ''; try { localStorage.setItem('rega.painel.cmModo', CM_MODO); } catch {} desenharCM(); });
+document.addEventListener('change', (e) => { if (e.target.id !== 'cm-sel') return; CM_SEL = e.target.value; desenharCM(); });
 // Dias sem rega (v116, 26/10/2026, Valdo: "um campo de constrangimentos para casos de não haver rega para uma equipa, não chegar o tuk tuk")
 const MOT_DSR = { tuk_tuk: 'O tuk-tuk não chegou', avaria_tuk_tuk: 'Tuk-tuk avariado ou sem combustível', avaria_camiao: 'Camião avariado', sem_agua: 'Sem água na fonte ou no poço', chuva: 'Choveu: não foi preciso regar', material: 'Falta de material (bidões, regadores)', equipa: 'A equipa não compareceu', regou_sem_registo: 'A equipa regou, mas não registou na app', outro: 'Outro motivo' };
 // v241 (15/11/2026, Valdo): tuk-tuk em cada chegada da água — viagens por tuk-tuk e por equipa, por dia
@@ -1289,10 +1357,12 @@ function desenharAgroKpis() {
   const hoje = (a, b, txt) => Q ? `<br><b>${pct1(pc(a, b))}</b> ${txt} · ${num(a)} / ${num(b)} <span>(hoje · todos os campos de 2025 e 2026)</span>` : '';
   const bar = (a, b) => (Q ? pc(a, b) ?? 0 : null);
   const out = [];
-  if (Array.isArray(DAC)) { const soma = (k) => DAC.reduce((n, x) => n + (x[k] || 0), 0);
-    out.push(kpi('Plantas com cava-roda', num(soma('cavaroda')), `${num(new Set(DAC.map((x) => x.activista_id + '|' + x.data)).size)} <span>dias de equipa</span> · ${num(new Set(DAC.map((x) => x.area_id)).size)} <span>campos</span>` +
-      hoje(Q?.cavaroda, Q?.vivas, '<span>das plantas vivas já têm cava-roda</span>'), bar(Q?.cavaroda, Q?.vivas)));
-    out.push(kpi('Plantas com mulching', num(soma('mulching')), '<span>no período</span>' + hoje(Q?.mulching, Q?.vivas, '<span>das plantas vivas já têm mulching</span>'), bar(Q?.mulching, Q?.vivas))); }
+  // v322 (03/12/2026, Valdo: "3 sítios onde aparecem cava-roda e mulching. E os números são diferentes"): o número é o de hoje, igual ao da secção
+  // «Manutenção»; com um período escolhido, por baixo o que se fez nesse período (desde 30/11)
+  if (Q) { const per = D?.periodo || {}, filt = !!(per.de || per.ate), P2 = Array.isArray(DCM) ? DCM : null;
+    const fez = (k) => filt && P2 ? `<br>+${num(P2.reduce((n, x) => n + (x[k] || 0), 0))} <span>feitas no período</span>` : '';
+    out.push(kpi('Plantas com cava-roda', pctMan(Q.cavaroda, Q.vivas) + ' %', `${num(Q.cavaroda)} <span>de</span> ${num(Q.vivas)} <span>plantas vivas (hoje)</span>` + fez('cavaroda'), pctMan(Q.cavaroda, Q.vivas)));
+    out.push(kpi('Plantas com mulching', pctMan(Q.mulching, Q.vivas) + ' %', `${num(Q.mulching)} <span>de</span> ${num(Q.vivas)} <span>plantas vivas (hoje)</span>` + fez('mulching'), pctMan(Q.mulching, Q.vivas))); }
   // v317 (03/12/2026, Valdo): sai o cartão «Campos concluídos» (confuso); fica a secção «Sobrevivência indicativa»
   if (Array.isArray(DMB)) { const n = DMB.reduce((t, x) => t + (x.amostra || 0), 0), m = DMB.reduce((t, x) => t + (x.morbidas || 0), 0);
     out.push(kpi('Inventários de plantas mórbidas', num(DMB.length), `${n ? Math.round(100 * m / n) + ' %' : '—'} <span>de plantas mórbidas</span>` +
@@ -1385,8 +1455,9 @@ function desenharAgua() {
 function desenharActividades() {
   const A = Array.isArray(DAC) ? DAC : null;
   const Lr = A ? A.filter((x) => (x.data || '') < AGRO_INICIO) : null;
-  desenharActividadesEm(A ? A.filter((x) => (x.data || '') >= AGRO_INICIO) : null, '#s-act', '#k-act', '#t-act', '#s-act-n', false);
+  desenharActividadesEm(A ? A.filter((x) => (x.data || '') >= AGRO_INICIO) : (Array.isArray(DCM) ? [] : null), '#s-act', null, '#t-act', '#s-act-n', false);   // v322: cartões em desenharCM
   desenharActividadesEm(Lr && Lr.length ? Lr : null, '#s-act-rega', '#k-act-rega', '#t-act-rega', '#s-act-rega-n', true);
+  desenharCM();
 }
 function desenharActividadesEm(L, sec, kEl, tEl, nEl, comMotivo) {
   const el = $(sec); if (!el) return;
@@ -1394,7 +1465,7 @@ function desenharActividadesEm(L, sec, kEl, tEl, nEl, comMotivo) {
   if ($(nEl)) $(nEl).innerHTML = `<span>Ver os registos</span> (${num(L.length)})`;
   const kpi = (rot, v, sub) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`;
   const dias = new Set(L.filter((x) => x.activista_id).map((x) => x.activista_id + '|' + x.data)).size, soma = (k) => L.reduce((n, x) => n + (x[k] || 0), 0);
-  $(kEl).innerHTML = kpi('Dias de equipa com cava-roda e mulching', num(dias), `${num(new Set(L.map((x) => x.area_id)).size)} <span>campos</span>${L.some((x) => !x.activista_id) ? ` · ${num(L.filter((x) => !x.activista_id).length)} <span>registos sem equipa</span>` : ''}`) +
+  if (kEl) $(kEl).innerHTML = kpi('Dias de equipa com cava-roda e mulching', num(dias), `${num(new Set(L.map((x) => x.area_id)).size)} <span>campos</span>${L.some((x) => !x.activista_id) ? ` · ${num(L.filter((x) => !x.activista_id).length)} <span>registos sem equipa</span>` : ''}`) +
     kpi('Plantas com cava-roda', num(soma('cavaroda')), 'feitas nesses dias') + kpi('Plantas com mulching', num(soma('mulching')), 'feitas nesses dias' + (L.some((x) => x.falta_mulching) ? ` · ⚠️ ${num(L.filter((x) => x.falta_mulching).length)} <span>registos com falta de material de mulching</span>` : ''));   // v320
   if (!L.length) { $(tEl).innerHTML = '<div class="vazio">Nenhuma cava-roda nem mulching registados no período.</div>'; return; }
   const h = (t) => t ? new Date(t).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1550,9 +1621,10 @@ async function buscarPeriodo(p) {
   const mbx = await sb.rpc('painel_morbidas', { p_de: de, p_ate: ate });
   const max = await sb.rpc('painel_medicoes_area', { p_de: de, p_ate: ate });
   const aqx = await sb.rpc('painel_agro_progresso');
+  const cmx = await sb.rpc('painel_manutencao_dia', diasAgro(de, ate));   // v322
   const dtx = await sb.rpc('painel_dias_trabalho', { p_de: de, p_ate: ate });   // v320: com o período
   const ptx = await sb.rpc('painel_plantio', { p_de: de, p_ate: ate, p_teste: false });
-  return { DPT: ptx.error ? null : ptx.data, DAQ: aqx.error ? null : aqx.data, DDT: dtx.error ? null : dtx.data, DMA: max.error ? null : max.data, DMB: mbx.error ? null : mbx.data, DSO: sox.error ? null : sox.data, DAG: agx.error ? null : agx.data, DAP: apx.error ? null : apx.data, DTK: tk.error ? null : tk.data, DAC: ac.error ? null : ac.data, DPV: pv.error ? null : pv.data, DMX: mx.error ? null : mx.data, DNA: na.error ? null : na.data, DCU: cu.error ? null : cu.data, DMC: mc.error ? null : mc.data, DCT: ct.error ? null : ct.data, D: r.data, DM: mon.error || !mon.data || typeof mon.data !== 'object' || mon.data.amostrados == null ? null : mon.data, DP: pde.error ? null : pde.data, DT: tem.error ? null : tem.data, DZ: zon.error ? null : zon.data, DC: chu.error ? null : chu.data, DR, DPL, DTP: tp.error ? null : tp.data, DMN: mn.error ? null : mn.data, DMD: md.error ? null : md.data, DSR: dsr.error ? null : dsr.data, em: Date.now() };
+  return { DCM: cmx.error ? null : cmx.data, DPT: ptx.error ? null : ptx.data, DAQ: aqx.error ? null : aqx.data, DDT: dtx.error ? null : dtx.data, DMA: max.error ? null : max.data, DMB: mbx.error ? null : mbx.data, DSO: sox.error ? null : sox.data, DAG: agx.error ? null : agx.data, DAP: apx.error ? null : apx.data, DTK: tk.error ? null : tk.data, DAC: ac.error ? null : ac.data, DPV: pv.error ? null : pv.data, DMX: mx.error ? null : mx.data, DNA: na.error ? null : na.data, DCU: cu.error ? null : cu.data, DMC: mc.error ? null : mc.data, DCT: ct.error ? null : ct.data, D: r.data, DM: mon.error || !mon.data || typeof mon.data !== 'object' || mon.data.amostrados == null ? null : mon.data, DP: pde.error ? null : pde.data, DT: tem.error ? null : tem.data, DZ: zon.error ? null : zon.data, DC: chu.error ? null : chu.data, DR, DPL, DTP: tp.error ? null : tp.data, DMN: mn.error ? null : mn.data, DMD: md.error ? null : md.data, DSR: dsr.error ? null : dsr.data, em: Date.now() };
 }
 // uma só cópia por período (v168, 01/11/2026: o espaço do aparelho encheu): apaga as cópias desse período de outros dias e, se
 // mesmo assim não couber, as outras cópias do painel; períodos escolhidos à mão (de… até…) só fica o que se está a ver
@@ -1590,7 +1662,7 @@ function semPeriodoGuardado() {
 async function carregar(mudou = false) {
   const c = (!D || mudou) && lerCache();
   if (mudou && !c && !navigator.onLine) { semPeriodoGuardado(); return; }
-  if (c) { D = c.D; DM = c.DM; DP = c.DP; DT = c.DT; DZ = c.DZ; DC = c.DC; DR = c.DR || null; DPL = c.DPL || null; DTP = c.DTP || null; DMN = c.DMN || null; DMD = c.DMD || null; DSR = c.DSR || null; DCT = c.DCT || null; DMC = c.DMC || null; DCU = c.DCU || null; DNA = c.DNA || null; DMX = c.DMX || null; DPV = c.DPV || null; DAC = c.DAC || null; DTK = c.DTK || null; DAP = c.DAP || null; DAG = c.DAG || null; DSO = c.DSO || null; DMB = c.DMB || null; DMA = c.DMA || null; DAQ = c.DAQ || null; DDT = c.DDT || null; DPT = c.DPT || null; DPTT = null; PLT_T = false; $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas(); }
+  if (c) { D = c.D; DM = c.DM; DP = c.DP; DT = c.DT; DZ = c.DZ; DC = c.DC; DR = c.DR || null; DPL = c.DPL || null; DTP = c.DTP || null; DMN = c.DMN || null; DMD = c.DMD || null; DSR = c.DSR || null; DCT = c.DCT || null; DMC = c.DMC || null; DCU = c.DCU || null; DNA = c.DNA || null; DMX = c.DMX || null; DPV = c.DPV || null; DAC = c.DAC || null; DTK = c.DTK || null; DAP = c.DAP || null; DAG = c.DAG || null; DSO = c.DSO || null; DMB = c.DMB || null; DMA = c.DMA || null; DAQ = c.DAQ || null; DDT = c.DDT || null; DCM = c.DCM || null; DPT = c.DPT || null; DPTT = null; PLT_T = false; $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas(); }
   if (!navigator.onLine) { if (D) avisoRede(c || { antigo: null }); else semRedeSemPainel(); return; }   // sem rede: não espera pelo servidor
   document.body.style.opacity = D && !c ? '.6' : '';
   const [de, ate] = datasDe(P);
@@ -1614,6 +1686,7 @@ async function carregar(mudou = false) {
   const pMb = sb.rpc('painel_morbidas', { p_de: de, p_ate: ate });
   const pMa = sb.rpc('painel_medicoes_area', { p_de: de, p_ate: ate });
   const pAq = sb.rpc('painel_agro_progresso');
+  const pCm = sb.rpc('painel_manutencao_dia', diasAgro(de, ate));   // v322
   const pDt = sb.rpc('painel_dias_trabalho', { p_de: de, p_ate: ate });   // v320: com o período
   const pPt = sb.rpc('painel_plantio', { p_de: de, p_ate: ate, p_teste: false });   // v301
   const [{ data, error }, mon, pde, tem, zon, chu] = await Promise.all([sb.rpc('painel_resumo_periodo', { p_de: de, p_ate: ate }), sb.rpc('painel_monitoria', { p_de: de, p_ate: ate }), sb.rpc('painel_plantas_dia_equipa', { p_de: de, p_ate: ate }), sb.rpc('painel_tempos_equipa2', { p_de: de, p_ate: ate }), sb.rpc('painel_zonas', { p_de: de, p_ate: ate }), sb.rpc('painel_chuva', { p_de: de, p_ate: ate })]);
@@ -1621,6 +1694,7 @@ async function carregar(mudou = false) {
   const pl = await pPl; DPL = pl.error ? null : pl.data;
   const tp = await pTp; DTP = tp.error ? null : tp.data;
   const mn = await pMn; DMN = mn.error ? null : mn.data;
+  const cmy = await pCm; DCM = cmy.error ? null : cmy.data;
   const md = await pMd; DMD = md.error ? null : md.data;
   const ds = await pDsr; DSR = ds.error ? null : ds.data;
   const ct = await pCt; DCT = ct.error ? null : ct.data;
@@ -1639,7 +1713,7 @@ async function carregar(mudou = false) {
   if (error) { mostrarLogin(/sem acesso/i.test(error.message) ? 'Este utilizador não tem acesso ao painel.' : error.message); return; }
   D = data; avisoRede(null); $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas();
   arrumarCache();   // fica uma cópia por período (a mais recente), para ver sem rede
-  guardarCache(P, { D, DM, DP, DT, DZ, DC, DR, DPL, DTP, DMN, DMD, DSR, DCT, DMC, DCU, DNA, DMX, DPV, DAC, DTK, DAP, DAG, DSO, DMB, DMA, DAQ, DDT, DPT, em: Date.now() });
+  guardarCache(P, { D, DM, DP, DT, DZ, DC, DR, DPL, DTP, DMN, DMD, DSR, DCT, DMC, DCU, DNA, DMX, DPV, DAC, DTK, DAP, DAG, DSO, DMB, DMA, DAQ, DDT, DPT, DCM, em: Date.now() });
   setTimeout(() => guardarOutrosPeriodos().catch(() => {}), 1500);
   sb.rpc('registar_visita_painel').then(() => {}, () => {});   // quem viu o painel (no máximo 1 registo por pessoa a cada 30 min)
 }

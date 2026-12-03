@@ -54,13 +54,13 @@ with sync_playwright() as p:
         verif(w[3] == "50%", "2 recontagens: 50 % validadas (do período)")
     else:
         verif(len(cards) == 4 and all(x is not None for x in w), "1 os 4 cartões têm barra (v318: sem medições; dias só com painel_dias_trabalho)")
-        verif(w[0].startswith("16.06") and w[1].startswith("15.43"), "2 cava-roda 16,1 % e mulching 15,4 % das plantas vivas")
+        verif(w[0] == "16%" and w[1] == "15%", "2 cava-roda 16 % e mulching 15 % das plantas vivas (v322: arredondado como na secção)")
         verif(w[2].startswith("0.14"), "3 inventário 0,1 % dos campos")
         verif(w[3] == "50%", "4 recontagens 50 % validadas")
         if LING == "pt":
-            verif("16 %" in cards[0]["t"] and "14 230 / 88 598" in cards[0]["t"].replace("\u202f", " ").replace("\xa0", " ").replace(".", " "), "6 texto da cava-roda com % e N / M")
+            verif("16 %" in cards[0]["t"] and "14 230 de 88 598" in cards[0]["t"].replace("\u202f", " ").replace("\xa0", " ").replace(".", " "), "6 texto da cava-roda com % e N / M")
         if LING == "en":
-            verif("of the live plants already have ring weeding" in cards[0]["t"] and "(today · all 2025 and 2026 fields)" in cards[0]["t"], "6 inglês")
+            verif("live plants (today)" in cards[0]["t"], "6 inglês")
     verif(not erros, "sem erros JS " + str(erros[:2]))
     b.close()
 srv.kill()
