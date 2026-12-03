@@ -1,10 +1,10 @@
-# v322 (03/12/2026, Valdo): números da cava-roda e mulching iguais no topo e na secção; «quanto se fez no período» com Totais /
+# v322/v323 (03/12/2026, Valdo): números da cava-roda e mulching iguais no topo e na secção; «quanto se fez no período» com Totais /
 # Por comunidade / Por equipa (painel_manutencao_dia, desde 30/11); valor em todas as colunas dos gráficos. LING=en / sw.
 # LING=en / sw.
 import json, subprocess, time, sys, os
 from playwright.sync_api import sync_playwright
 NM = "/home/claude/rega-test/node_modules"; LING = os.environ.get("LING", "pt")
-srv = subprocess.Popen([sys.executable, "-m", "http.server", "8897", "--directory", "/home/claude/rega-coco"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+srv = subprocess.Popen([sys.executable, "-m", "http.server", "8898", "--directory", "/home/claude/rega-coco"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 D = {"gerado_em": "2026-11-29T12:00:00Z", "periodo": {"de": None, "ate": None}, "inicio": "2026-10-24", "fim": "2026-11-29", "universo": {"areas": 690, "vivas": 88000},
      "areas_regadas": 600, "vivas_regadas": 70000, "plantas_regadas_total": 90000, "pessoas_dia_total": 900, "registos": 1500, "por_dia": [{"data": "2026-10-%02d" % (d) if d < 32 else "", "plantas": 4000 + d * 37} for d in range(1, 31)], "por_comunidade": [], "por_equipa": [], "constrangimentos": {}, "chegadas_agua": []}
 MA = {"eventos": [
@@ -34,7 +34,11 @@ ARGS = []
 def mock(route):
     u = route.request.url; ok = lambda b: route.fulfill(status=200, content_type="application/json", body=json.dumps(b))
     if "/rpc/painel_manutencao_dia" in u: ARGS.append(json.loads(route.request.post_data or "{}")); return ok(CM)
-    if "/rpc/painel_manutencao2" in u: return ok(MN)
+    if "/rpc/painel_manutencao2" in u:
+        a = json.loads(route.request.post_data or "{}")
+        if a.get("p_de"):
+            return ok({"de": a["p_de"], "ate": a["p_ate"], "por_dia": [], "por_comunidade": [{**c, "cavaroda": c["cavaroda"] // 2, "mulching": c["mulching"] // 2, "cav_per": 100, "mul_per": 90, "feitos_per": 1} for c in MN["por_comunidade"]]})
+        return ok({**MN, "de": None, "ate": "2026-12-03", "por_comunidade": [{**c, "cav_per": 1000, "mul_per": 900, "feitos_per": 2} for c in MN["por_comunidade"]]})
     if "/rpc/painel_agro_progresso" in u: return ok(Q)
     if "/rpc/painel_resumo_periodo" in u:
         a = json.loads(route.request.post_data or "{}"); return ok({**D, "periodo": {"de": a.get("p_de"), "ate": a.get("p_ate")}})
@@ -57,7 +61,7 @@ with sync_playwright() as p:
     ctx.route("**/fonts.googleapis.com/**", lambda r: r.fulfill(status=200, content_type="text/css", body=""))
     ctx.route("**/fgzdqnvobgfzjetbbxcm.supabase.co/**", mock)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: erros.append(str(e)))
-    pg.goto("http://localhost:8897/painel.html?embutido=1"); pg.wait_for_selector("#l-entrar", state="visible")
+    pg.goto("http://localhost:8898/painel.html?embutido=1"); pg.wait_for_selector("#l-entrar", state="visible")
     pg.fill("#l-user", "g"); pg.fill("#l-pin", "x"); pg.click("#l-entrar"); pg.wait_for_selector("#kpis-agro .kpi", state="visible"); pg.wait_for_timeout(2500)
     top = pg.evaluate(TOP); sec = pg.evaluate("[...document.querySelectorAll('#k-man .kpi')].slice(0,2).map(k=>k.innerText.replace(/\\s+/g,' '))")
     print(top, sec)
@@ -65,9 +69,9 @@ with sync_playwright() as p:
     verif(top[0].split()[-0] and ("26 %" in top[0] or "26%" in top[0]) and "14 622" in top[0].replace(" ", " ").replace(",", " ") , "1 topo cava-roda = 26 % · 14 622 de 56 078 (hoje)")
     verif(("26 %" in sec[0]) and ("14 622" in sec[0].replace(" ", " ").replace(",", " ")), "2 secção mostra o mesmo número")
     verif(all("+" not in t for t in top), "3 Tudo: sem «feitas no período» no topo")
-    verif(ARGS and ARGS[-1].get("p_de") == "2026-11-30", "4 pede desde 30/11 " + str(ARGS[-1:]))
+    verif(ARGS and ARGS[0].get("p_de") is None, "4 Tudo: pede sem período (v323) " + str(ARGS[:1]))
     tag = pg.evaluate("document.querySelector('#s-act > .per-tag span')?.innerText")
-    verif(tag and ("30/11/2026" in tag), "5 etiqueta da secção: " + str(tag))
+    verif(tag and "30/11/2026" not in tag, "5 etiqueta da secção = a do painel (v323): " + str(tag))
     kact = pg.evaluate("[...document.querySelectorAll('#k-act .kpi')].map(k=>k.innerText.replace(/\\s+/g,' '))"); print(kact)
     verif(len(kact) == 3 and "10 300" in kact[0].replace(" ", " ").replace(",", " ") and "10 150" in kact[1].replace(" ", " ").replace(",", " "), "6 cartões do período = soma (10 300 / 10 150)")
     # Totais
@@ -96,8 +100,11 @@ with sync_playwright() as p:
     # Hoje: o topo mostra o que se fez no período
     pg.evaluate("document.querySelector('[data-p=hoje]')?.click()"); pg.wait_for_timeout(2500)
     top = pg.evaluate(TOP); print(top)
-    verif(all("+" in t for t in top), "15 com período: «+N feitas no período» no topo")
-    verif(("26 %" in top[0]), "16 o número de hoje não muda com o período")
+    verif(all("+300" in t.replace("\u202f","").replace(" ", "") or "+270" in t.replace("\u202f","").replace(" ", "") for t in top), "15 com período: «+N feitas no período» no topo (300 / 270)")
+    verif(("13 %" in top[0]), "16 v323: o número muda com o período (13 %)")
+    sec = pg.evaluate("[...document.querySelectorAll('#k-man .kpi')].slice(0,2).map(k=>k.innerText.replace(/\\s+/g,' '))"); print(sec)
+    verif("13 %" in sec[0] and "+300" in sec[0].replace("\u202f","").replace(" ", ""), "16b a secção mostra os mesmos números do topo")
+    verif(ARGS and ARGS[-1].get("p_de") and ARGS[-1]["p_de"] == ARGS[-1]["p_ate"], "16c o gráfico pede o período escolhido " + str(ARGS[-1:]))
     # rega (histórico): valor em todas as colunas
     pg.evaluate("document.querySelector('#abas-p [data-a=rega]').click()"); pg.wait_for_timeout(300)
     pg.evaluate("document.querySelector('[data-p=tudo]')?.click()"); pg.wait_for_timeout(2500)
