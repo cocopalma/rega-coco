@@ -279,7 +279,7 @@ function crCache() {
 // Valdo (29/11/2026): «neste mapa proponho colocarmos campos, manutenção, expansão, etc.»: «Campos» (os campos e as equipas) é a vista de partida
 const VER_ACT = [['campos', '🥥 Campos'], ['man', '🌱 Manutenção'], ['plt', '🌳 Plantio'], ['morb', '🩺 Plantas mórbidas'], ['exp', '🗺 Áreas de expansão']];
 // v300: «Plantio» só quando há campos da campanha do plantio no telefone (as áreas de 2027 vêm do NAVUNA)
-const actsVisiveis = () => VER_ACT.filter(([k]) => k === 'man' || (k === 'campos' && !souActivista()) || (k === 'plt' && camposPlantio().length > 0) || (k === 'morb' && verMorb()) || (k === 'exp' && verExpansao()));
+const actsVisiveis = () => VER_ACT.filter(([k]) => k === 'man' || (k === 'campos' && !souActivista()) || (k === 'plt' && (camposPlantio().length > 0 || pltTesteOn())) || (k === 'morb' && verMorb()) || (k === 'exp' && verExpansao()));
 function verAct() { const L = actsVisiveis(), v = S.verAct || LS.get('verAct', L[0][0]); return L.some(([k]) => k === v) ? v : L[0][0]; }
 function setVerAct(v) { S.verAct = v; LS.set('verAct', v); const fs = $('#f-sit'); if (fs) fs.value = ''; mostrarVerAct(); desenharMapa(v === 'exp'); desenharLista(); }
 // v292 (29/11/2026, Valdo): o 🩺 e a sua linha na legenda só nas vistas «Campos» e «Plantas mórbidas»
@@ -287,12 +287,12 @@ function verMorbMapa() { return regaOn() || ['campos', 'morb'].includes(verAct()
 function mostrarVerAct() {
   const L = regaOn() ? [] : actsVisiveis(), v = verAct();
   { const d = $('#ver-lista'); if (d) { d.style.display = L.length > 1 ? '' : 'none';
-    d.innerHTML = L.map(([k, t]) => botaoVerAct(k, t, v)).join(''); } }
+    d.innerHTML = L.map(([k, t]) => botaoVerAct(k, rotuloVerAct(k, t), v)).join(''); } }
   { const d = $('#ver-mapa'); if (d) { const vis = L.length > 1; d.style.display = vis ? '' : 'none';   // v290: no mapa os mesmos botões da lista, numa barra no topo
     const e = $('#e-mapa'); if (e) e.classList.toggle('com-ver', vis);
-    const kk = L.map((x) => x[0]).join() + v + '|' + (expSel()?.id || '') + ($('#dd-exp') ? '^' : '');
+    const kk = L.map((x) => x[0]).join() + v + (pltVistaTeste() ? 't' : '') + '|' + (expSel()?.id || '') + ($('#dd-exp') ? '^' : '');
     if (d.dataset.k !== kk) { d.dataset.k = kk;
-      d.innerHTML = L.map(([k, t]) => botaoVerAct(k, t, v)).join('');
+      d.innerHTML = L.map(([k, t]) => botaoVerAct(k, rotuloVerAct(k, t), v)).join('');
       }
     if (!d._ro && window.ResizeObserver) { d._ro = new ResizeObserver(() => { if (d.offsetHeight && e) e.style.setProperty('--ver-h', d.offsetHeight + 'px'); }); d._ro.observe(d); } } }
   const on = (c, x) => document.querySelectorAll(c).forEach((e) => { e.style.display = x ? '' : 'none'; });
@@ -309,6 +309,10 @@ function expDe(id) {
 const expSel = () => { const id = S.expSel ?? LS.get('expSel', ''); return id ? (S.expansao || []).find((e) => e.id === id) || null : null; };
 function naExp(id) { if (!expDe(id)) return false; const e = expSel(); return !e || !!S._expIdx.a[e.id]?.has(id); }
 function nomeCurtoExp(e) { let n = e.nome || ''; for (const p of ['Área de expansão 2027 · ', 'Área de expansão · ']) if (n.startsWith(p)) n = n.slice(p.length); return n.charAt(0).toUpperCase() + n.slice(1); }
+// v326 (03/12/2026, Valdo: «Aqui não está o módulo de plantio»): enquanto não há campos da campanha do plantio, com o plantio em teste
+// ligado, a vista «Plantio (teste)» aparece a técnicos, supervisores e gestores, com todos os campos e os registos de teste
+const pltVistaTeste = () => camposPlantio().length === 0 && pltTesteOn();
+const rotuloVerAct = (k, t) => (k === 'plt' && pltVistaTeste() ? '🌳 Plantio (teste)' : t);
 function botaoVerAct(k, t, v) {
   if (k !== 'exp') return `<button data-v="${k}" class="${k === v ? 'on' : ''}" onclick="setVerAct('${k}')">${t}</button>`;
   const e = expSel(), ab = $('#dd-exp') ? '▴' : '▾';
@@ -1374,7 +1378,7 @@ function desenharMapa(enquadrar = false) {
   const pts = [];
   const fa = $('#f-act')?.value;
   const pvm = verProj() ? S.projVer : 'rega';   // v268: retirados / fora do plano: só esses; todos: os da rega e os outros
-  const baseMapa = pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => naExp(x.id)) : !regaOn() && verAct() === 'plt' ? visiveis().filter(campoPlantio) : visiveis();
+  const baseMapa = pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => naExp(x.id)) : !regaOn() && verAct() === 'plt' && !pltVistaTeste() ? visiveis().filter(campoPlantio) : visiveis();
   const contaLeg = {}; let totLeg = 0, scLeg = 0;   // v319: nº e % de cada cor na legenda
   for (const a of baseMapa) {   // v295 (Valdo, 30/11): vista «Áreas de expansão» = as áreas e só os campos que caem dentro delas
     // v139 (29/10/2026, Valdo): a área medida pelo activista aparece a tracejado enquanto não é aprovada (também nos campos sem coordenada)
@@ -3775,8 +3779,14 @@ function infoExpLista() {   // v309: cartão da área de expansão escolhida, po
     <div>${C.length} campos dentro da área (${nr} estavam na rega)</div>
     <div class="ex-acc"><a onclick="verExpNoMapa('${esc(e.id)}')">📍 Ver a área no mapa</a> · <a onclick="fichaExpansao('${esc(e.id)}')">Abrir a área de expansão</a></div>`;
 }
+function infoPltLista() {   // v326: aviso da vista «Plantio (teste)»
+  const d = $('#plt-info'); if (!d) return;
+  const on = !regaOn() && verAct() === 'plt' && pltVistaTeste();
+  d.style.display = on ? '' : 'none';
+  d.innerHTML = on ? '🧪 <span>Plantio em teste: ainda não há campos da campanha do plantio. Aqui aparecem todos os campos, com os registos de teste do plantio. Os testes não contam para as equipas nem nos relatórios.</span>' : '';
+}
 function desenharLista() {
-  infoExpLista();
+  infoExpLista(); infoPltLista();
   rotulosProj();
   if (modoManut()) return desenharListaManut();
   { const on = regaOn(), fs = $('#f-sit');   // v279: as situações da rega só com a rega ligada; sem rega, as da cava-roda
@@ -3790,7 +3800,7 @@ function desenharLista() {
   if (pv === 'ret' || pv === 'fora') L2 = projLista(pv); else if (pv === 'proj') L2 = [...L2, ...projLista('proj')];
   const fa = $('#f-act').value; if (fa) L2 = L2.filter((a) => (fa === '__sem' ? !a.activista_id : a.activista_id === fa));
   if (com) { const [c, z] = com.split('|'); L2 = L2.filter((a) => a.comunidade === c && (z === undefined || (a.zona || '') === z)); }
-  if (!regaOn() && verAct() === 'plt') L2 = L2.filter(campoPlantio);   // v300: só os campos da campanha do plantio
+  if (!regaOn() && verAct() === 'plt' && !pltVistaTeste()) L2 = L2.filter(campoPlantio);   // v300: só os campos da campanha do plantio
   if (!regaOn() && verAct() === 'exp') L2 = L2.filter((a) => naExp(a.id));   // v295 (Valdo, 30/11): só os campos que caem dentro das áreas de expansão
   if (txt) L2 = L2.filter((a) => (a.produtor || '').toLowerCase().includes(txt) || a.pr.toLowerCase().includes(txt));
   const todas = L2.map((a) => ({ a, s: situacao(a), d: S.pos ? distCampo(a, S.pos) : null }));
@@ -7330,7 +7340,7 @@ function totaisPlt(id, teste = false) {   // v301: teste = só os registos de te
 function somarPltTot(id, k, q, teste = false) { const ch = teste ? 'pltTotT' : 'pltTot', o = LS.get(ch, {}) || {}, t = o[id] || {}; t[k] = (t[k] || 0) + q; o[id] = t; LS.set(ch, o); }
 // situação do campo na vista «Plantio»: a etapa mais adiantada com trabalho
 function situacaoPlt(a) {
-  const t = totaisPlt(a.id), c = pltCurso();
+  const t = totaisPlt(a.id, pltTeste(a)), c = pltCurso();   // v326: fora da campanha do plantio, os registos de teste
   if (t.plantio) return { cod: 'pltfeito', txt: `Plantio: ${num(t.plantio)} mudas plantadas` };
   for (const [k, nome, q] of ETAPAS_PLT.slice(0, 3).reverse()) if (t[k]) return { cod: 'pltcurso', txt: `${nome}: ${num(t[k])} ${q.toLowerCase()}` };
   if ((c && c.area_id === a.id) || t.mudas) return { cod: 'pltcurso', txt: t.mudas ? `Mudas no campo: ${num(t.mudas)}` : 'Plantio em curso' };
