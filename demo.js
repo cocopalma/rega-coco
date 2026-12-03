@@ -582,7 +582,13 @@
     remover_manutencao: (a) => { const x = (DB.manut || []).find((y) => y.id === a.p_id); if (x) x.removido = true; return null; },
     marcar_manutencao_feita: (a) => { DB.manutFeitos = (DB.manutFeitos || []).filter((f) => f.area_id !== a.p_area); if (a.p_feito) DB.manutFeitos.push({ area_id: a.p_area, feito: true, marcado_em: a.p_em || new Date().toISOString(), marcado_por: EU }); return null; },
     painel_dias_trabalho: () => null,   // v318
-    painel_manutencao2: (a) => RPC.painel_manutencao(a),   // v317: todas as comunidades (na simulação, a manutenção está desligada)
+    painel_manutencao2: (a) => RPC.painel_manutencao(a),
+    painel_manutencao_dia: (a) => { if (['activista', 'oficial_me'].includes(papel)) return null;   // v322: cava-roda e mulching por dia, comunidade e equipa
+      const m = new Map(); for (const x of (DB.act || []).filter((x) => !x.removido && (!a?.p_de || x.data >= a.p_de) && (!a?.p_ate || x.data <= a.p_ate))) {
+        const ar = (DB.areas || []).find((y) => y.id === x.area_id) || {}, eq = ((DB.activistas || []).find((y) => y.id === x.activista_id) || {}).nome || 'Sem equipa';
+        const k = x.data + '|' + (ar.comunidade || '—') + '|' + eq, o = m.get(k) || { data: x.data, comunidade: ar.comunidade || '—', equipa: eq, campos: 0, cavaroda: 0, mulching: 0, _a: new Set() };
+        o._a.add(x.area_id); o.campos = o._a.size; o.cavaroda += x.cavaroda || 0; o.mulching += x.mulching || 0; m.set(k, o); }
+      return [...m.values()].map(({ _a, ...o }) => o).sort((p, q) => p.data.localeCompare(q.data)); },   // v317: todas as comunidades (na simulação, a manutenção está desligada)
     painel_manutencao: (a) => { const M = manutCampos(); if (!M) return null; const C = M.campos, pl = (c) => c.plantas || 0;
       const por_comunidade = [...new Set(C.map((c) => c.comunidade))].map((com) => { const l = C.filter((c) => c.comunidade === com), e = (c) => (c.feito ? 'feito' : c.cavaroda == null ? 'por' : c.cavaroda >= pl(c) && c.mulching >= pl(c) ? 'completo' : 'curso');
         return { comunidade: com, campos: l.length, feitos: l.filter((c) => e(c) === 'feito').length, completos: l.filter((c) => e(c) === 'completo').length, em_curso: l.filter((c) => e(c) === 'curso').length, por_fazer: l.filter((c) => e(c) === 'por').length,
