@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=316">
+<link rel="icon" href="icon-192.png?v=317">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -280,14 +280,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <p style="margin:8px 0"><button class="foto-btn" id="b-plt-csv" type="button">⬇ Descarregar os registos (Excel, .csv)</button></p></section>
 
   <section class="card sec" id="s-act" hidden><h2>🌱 Manutenção (cava-roda e mulching)</h2>
-    <p class="desc">Cava-roda e mulching feitos nos campos, pelas equipas ou, nos campos sem activista, pelo técnico ou pelo supervisor. Cada registo tem o GPS no campo e três fotografias (início, durante, fim). Os números são as plantas feitas nesse dia. Em Quiwia e Farol somam-se também ao total da manutenção desses campos (em baixo). A fertilização e a pulverização entram aqui quando começarem.</p>
+    <p class="desc">Cava-roda e mulching feitos nos campos, pelas equipas ou, nos campos sem activista, pelo técnico ou pelo supervisor. Cada registo tem o GPS no campo e três fotografias (início, durante, fim). Os números são as plantas feitas nesse dia. O total por comunidade está em baixo. A fertilização e a pulverização entram aqui quando começarem.</p>
     <div class="grelha kpis" id="k-act"></div>
     <details id="d-act"><summary id="s-act-n">Ver os registos</summary><div class="tabela" id="t-act" style="max-height:none"></div></details>
-    <div id="act-man" hidden><h3 style="margin:14px 0 6px">Quiwia e Farol: total da manutenção por campo</h3>
-      <p class="desc">Todos os campos das duas comunidades. Um campo está a 100% quando todas as plantas têm cava-roda e mulching; "Feito" é confirmado pelo supervisor. A situação por comunidade é a actual; a tabela por dia segue o período escolhido.</p>
+    <div id="act-man" hidden><h3 style="margin:14px 0 6px">Total da manutenção por comunidade</h3>
+      <p class="desc">Todos os campos de 2025 e 2026, em todas as comunidades. Um campo está a 100% quando todas as plantas vivas têm cava-roda e mulching; "Feito" = campo concluído (em Quiwia e Farol, confirmado pelo supervisor). Em Quiwia e Farol conta o último total da manutenção; nas outras comunidades soma-se o que as equipas registaram. A situação por comunidade é a de hoje; a tabela por dia segue o período escolhido.</p>
       <div class="grelha kpis" id="k-man"></div>
       <div class="tabela" id="t-man-com" style="max-height:none"></div>
-      <h3 style="margin:14px 0 6px">Quiwia e Farol: trabalho por dia</h3>
+      <h3 style="margin:14px 0 6px">Trabalho por dia (todas as comunidades)</h3>
       <div class="tabela" id="t-man-dia" style="max-height:none"></div></div></section>
 
   <section class="card sec" id="s-act-rega" hidden><h2>🌱 Cava-roda e mulching nos dias sem rega</h2>
@@ -329,10 +329,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=316"></script>
-<script src="i18n.js?v=316"></script>
+<script src="i18n-sw.js?v=317"></script>
+<script src="i18n.js?v=317"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=316"></script>
+<script src="demo.js?v=317"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1066,19 +1066,23 @@ function descarregarMed() {
 $('#b-med-csv').onclick = descarregarMed;
 // manutenção (v96, 22/10/2026, pedido do Raul via Valdo): só para quem tem acesso (o servidor devolve null aos outros)
 function desenharManut() {
-  const el = $('#act-man'); if (!el) return;   // v288: dentro da secção «Manutenção» (uma só)
+  const el = $('#act-man'); if (!el) return;   // v288: dentro da secção «Manutenção» (uma só); v317: todas as comunidades (painel_manutencao2)
   if (!MOSTRAR_MANUT) { el.hidden = true; return; }
   const M = DMN && typeof DMN === 'object' ? DMN : null; el.hidden = !M; if (!M) return;
-  const C = M.por_comunidade || [], kpi = (rot, v, sub) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`;
-  const pc = (v, n) => (!n ? 0 : v >= n ? 100 : Math.min(99, Math.round(v * 100 / n))) + '%';
-  $('#k-man').innerHTML = C.map((c) => kpi(esc(c.comunidade), `${num(c.feitos)} <span style="font-size:15px">de</span> ${num(c.campos)}`,
-    `campos feitos · cava-roda ${pc(c.cavaroda, c.plantas)} · mulching ${pc(c.mulching, c.plantas)}`)).join('');
+  const C = M.por_comunidade || [], kpi = (rot, v, sub, b) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div>${b != null ? `<div class="barra"><i style="width:${Math.max(0, Math.min(100, b))}%"></i></div>` : ''}</div>`;
+  const pn = (v, n) => (!n ? 0 : v >= n ? 100 : Math.min(99, Math.round(v * 100 / n)));
+  const pc = (v, n) => pn(v, n) + '%';
+  const T = ['campos', 'feitos', 'completos', 'em_curso', 'por_fazer', 'sem_plantas', 'plantas', 'cavaroda', 'mulching'].reduce((o, k) => (o[k] = C.reduce((s, c) => s + (c[k] || 0), 0), o), {});
+  $('#k-man').innerHTML = kpi('Plantas com cava-roda', pc(T.cavaroda, T.plantas), `${num(T.cavaroda)} <span>de</span> ${num(T.plantas)} <span>plantas</span>`, pn(T.cavaroda, T.plantas)) +
+    kpi('Plantas com mulching', pc(T.mulching, T.plantas), `${num(T.mulching)} <span>de</span> ${num(T.plantas)} <span>plantas</span>`, pn(T.mulching, T.plantas)) +
+    kpi('Campos', `${num(T.feitos + T.completos)} <span style="font-size:15px">de</span> ${num(T.campos)}`, `<span>com tudo feito</span> · ${num(T.em_curso)} <span>em curso</span> · ${num(T.por_fazer)} <span>por fazer</span>`, pn(T.feitos + T.completos, T.campos));
+  const lin = (c, nome) => [nome, num(c.campos), num(c.feitos), num(c.completos), num(c.em_curso), num(c.por_fazer), num(c.sem_plantas || 0), num(c.plantas), `${num(c.cavaroda)} (${pc(c.cavaroda, c.plantas)})`, `${num(c.mulching)} (${pc(c.mulching, c.plantas)})`];
   tabela('#t-man-com', [['Comunidade'], ['Campos', 1], ['Feitos', 1], ['Completos por confirmar', 1], ['Em curso', 1], ['Por fazer', 1], ['Sem plantas', 1], ['Plantas', 1], ['Com cava-roda', 1], ['Com mulching', 1]],
-    C.map((c) => [esc(c.comunidade), num(c.campos), num(c.feitos), num(c.completos), num(c.em_curso), num(c.por_fazer), num(c.sem_plantas || 0), num(c.plantas), `${num(c.cavaroda)} (${pc(c.cavaroda, c.plantas)})`, `${num(c.mulching)} (${pc(c.mulching, c.plantas)})`]));
+    C.map((c) => lin(c, esc(c.comunidade))).concat(C.length > 1 ? [lin(T, '<b>Total</b>')] : []));
   const D2 = M.por_dia || [];
   if (!D2.length) { $('#t-man-dia').innerHTML = '<div class="vazio">Ainda sem registos no período.</div>'; return; }
-  tabela('#t-man-dia', [['Dia'], ['Campos com registo', 1], ['Plantas com cava-roda feita', 1], ['Plantas com mulching feito', 1], ['Sazonais', 1]],
-    [...D2].reverse().map((d) => [fmtData(d.data), num(d.campos), num(d.cavaroda), num(d.mulching), d.pessoas != null ? num(d.pessoas) : '—']));
+  tabela('#t-man-dia', [['Dia'], ['Campos com registo', 1], ['Plantas com cava-roda feita', 1], ['Plantas com mulching feito', 1]],
+    [...D2].reverse().map((d) => [fmtData(d.data), num(d.campos), num(d.cavaroda), num(d.mulching)]));
 }
 // Dias sem rega (v116, 26/10/2026, Valdo: "um campo de constrangimentos para casos de não haver rega para uma equipa, não chegar o tuk tuk")
 const MOT_DSR = { tuk_tuk: 'O tuk-tuk não chegou', avaria_tuk_tuk: 'Tuk-tuk avariado ou sem combustível', avaria_camiao: 'Camião avariado', sem_agua: 'Sem água na fonte ou no poço', chuva: 'Choveu: não foi preciso regar', material: 'Falta de material (bidões, regadores)', equipa: 'A equipa não compareceu', regou_sem_registo: 'A equipa regou, mas não registou na app', outro: 'Outro motivo' };
@@ -1256,9 +1260,7 @@ function desenharAgroKpis() {
     out.push(kpi('Plantas com cava-roda', num(soma('cavaroda')), `${num(new Set(DAC.map((x) => x.activista_id + '|' + x.data)).size)} <span>dias de equipa</span> · ${num(new Set(DAC.map((x) => x.area_id)).size)} <span>campos</span>` +
       hoje(Q?.cavaroda, Q?.vivas, '<span>das plantas vivas já têm cava-roda</span>'), bar(Q?.cavaroda, Q?.vivas)));
     out.push(kpi('Plantas com mulching', num(soma('mulching')), '<span>no período</span>' + hoje(Q?.mulching, Q?.vivas, '<span>das plantas vivas já têm mulching</span>'), bar(Q?.mulching, Q?.vivas))); }
-  if ((DSO && Array.isArray(DSO.campos)) || Q) { const L = DSO && Array.isArray(DSO.campos) ? DSO.campos : [], inst = L.reduce((s, c) => s + (c.instaladas || 0), 0), cav = L.reduce((s, c) => s + Math.min(c.cavaroda || 0, c.instaladas || 0), 0);
-    out.push(kpi('Campos concluídos', num(L.length), `<span>sobrevivência indicativa</span> ${inst ? (Math.round(1000 * cav / inst) / 10).toLocaleString(LOC) + ' %' : '—'}` +
-      hoje(Q?.concluidos, Q?.campos, '<span>dos campos concluídos</span>'), bar(Q?.concluidos, Q?.campos))); }
+  // v317 (03/12/2026, Valdo): sai o cartão «Campos concluídos» (confuso); fica a secção «Sobrevivência indicativa»
   if (Array.isArray(DMB)) { const n = DMB.reduce((t, x) => t + (x.amostra || 0), 0), m = DMB.reduce((t, x) => t + (x.morbidas || 0), 0);
     out.push(kpi('Inventários de plantas mórbidas', num(DMB.length), `${n ? Math.round(100 * m / n) + ' %' : '—'} <span>de plantas mórbidas</span>` +
       hoje(Q?.com_inventario, Q?.campos, '<span>dos campos com inventário</span>'), bar(Q?.com_inventario, Q?.campos))); }
@@ -1497,7 +1499,7 @@ function semRedeSemPainel() {
 const PERIODOS_FIXOS = ['tudo', 'hoje', 'ontem', '7', '30'].map((t) => ({ tipo: t, de: null, ate: null }));
 async function buscarPeriodo(p) {
   const [de, ate] = datasDe(p);
-  const [r, mon, pde, tem, zon, chu, tp, mn, md, dsr] = await Promise.all([sb.rpc('painel_resumo_periodo', { p_de: de, p_ate: ate }), sb.rpc('painel_monitoria', { p_de: de, p_ate: ate }), sb.rpc('painel_plantas_dia_equipa', { p_de: de, p_ate: ate }), sb.rpc('painel_tempos_equipa2', { p_de: de, p_ate: ate }), sb.rpc('painel_zonas', { p_de: de, p_ate: ate }), sb.rpc('painel_chuva', { p_de: de, p_ate: ate }), sb.rpc('painel_testes', { p_de: de, p_ate: ate }), (MOSTRAR_MANUT ? sb.rpc('painel_manutencao', { p_de: de, p_ate: ate }) : Promise.resolve({ data: null })), sb.rpc('painel_medicoes', { p_de: de, p_ate: ate }), sb.rpc('dias_sem_rega_lista', { p_de: de, p_ate: ate })]);
+  const [r, mon, pde, tem, zon, chu, tp, mn, md, dsr] = await Promise.all([sb.rpc('painel_resumo_periodo', { p_de: de, p_ate: ate }), sb.rpc('painel_monitoria', { p_de: de, p_ate: ate }), sb.rpc('painel_plantas_dia_equipa', { p_de: de, p_ate: ate }), sb.rpc('painel_tempos_equipa2', { p_de: de, p_ate: ate }), sb.rpc('painel_zonas', { p_de: de, p_ate: ate }), sb.rpc('painel_chuva', { p_de: de, p_ate: ate }), sb.rpc('painel_testes', { p_de: de, p_ate: ate }), (MOSTRAR_MANUT ? sb.rpc('painel_manutencao2', { p_de: de, p_ate: ate }) : Promise.resolve({ data: null })), sb.rpc('painel_medicoes', { p_de: de, p_ate: ate }), sb.rpc('dias_sem_rega_lista', { p_de: de, p_ate: ate })]);
   if (r.error) return null;
   const ct = await sb.rpc('painel_constrangimentos', { p_de: de, p_ate: ate });
   const mc = await sb.rpc('painel_monitoria_campos', { p_de: de, p_ate: ate });
@@ -1559,7 +1561,7 @@ async function carregar(mudou = false) {
   const pRec = sb.rpc('recontagens_lista');   // ao mesmo tempo que os outros pedidos
   const pPl = sb.rpc('painel_plantas_marcadas');
   const pTp = sb.rpc('painel_testes', { p_de: de, p_ate: ate });
-  const pMn = MOSTRAR_MANUT ? sb.rpc('painel_manutencao', { p_de: de, p_ate: ate }) : Promise.resolve({ data: null });
+  const pMn = MOSTRAR_MANUT ? sb.rpc('painel_manutencao2', { p_de: de, p_ate: ate }) : Promise.resolve({ data: null });
   const pMd = sb.rpc('painel_medicoes', { p_de: de, p_ate: ate });
   const pDsr = sb.rpc('dias_sem_rega_lista', { p_de: de, p_ate: ate });
   const pCt = sb.rpc('painel_constrangimentos', { p_de: de, p_ate: ate });

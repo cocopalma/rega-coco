@@ -50,17 +50,17 @@ with sync_playwright() as p:
     for c in cards: print(c)
     w = [c["b"] for c in cards]
     if NULO:
-        verif(len(cards) == 6 and w[:4] == [None] * 4, "1 sem o estado de hoje: os cartões de hoje sem barra (sem o dos concluídos)")
+        verif(len(cards) == 6 and w[:4] == [None] * 4, "1 sem o estado de hoje: os cartões de hoje sem barra")
         verif(w[4] == "50%", "2 recontagens: 50 % validadas (do período)")
     else:
-        verif(len(cards) == 7 and all(x is not None for x in w), "1 os 7 cartões têm barra")
+        verif(len(cards) == 6 and all(x is not None for x in w), "1 os 6 cartões têm barra (v317: sem «Campos concluídos»)")
         verif(w[0].startswith("16.06") and w[1].startswith("15.43"), "2 cava-roda 16,1 % e mulching 15,4 % das plantas vivas")
-        verif(w[2].startswith("2.17") and w[3].startswith("0.14") and w[4].startswith("84.08"), "3 concluídos 2,2 %, inventário 0,1 %, limite 84,1 % dos campos")
-        verif(w[5] == "50%", "4 recontagens 50 % validadas")
-        verif(w[6] == "50%", "5 dias sem actividade: 1 de 2 dias de equipa desde 30/11")
+        verif(w[2].startswith("0.14") and w[3].startswith("84.08"), "3 inventário 0,1 %, limite 84,1 % dos campos")
+        verif(w[4] == "50%", "4 recontagens 50 % validadas")
+        verif(w[5] == "50%", "5 dias sem actividade: 1 de 2 dias de equipa desde 30/11")
         if LING == "pt":
             verif("16 %" in cards[0]["t"] and "14 230 / 88 598" in cards[0]["t"].replace("\u202f", " ").replace("\xa0", " ").replace(".", " "), "6 texto da cava-roda com % e N / M")
-            verif("84 %" in cards[4]["t"] and "581 / 691" in cards[4]["t"], "7 texto das medições: 84 % e 581 / 691")
+            verif("84 %" in cards[3]["t"] and "581 / 691" in cards[3]["t"], "7 texto das medições: 84 % e 581 / 691")
         if LING == "en":
             verif("of the live plants already have ring weeding" in cards[0]["t"] and "(today · all 2025 and 2026 fields)" in cards[0]["t"], "6 inglês")
     verif(not erros, "sem erros JS " + str(erros[:2]))

@@ -579,6 +579,7 @@
       const ar = area(a.p_area), pl = (ar.vivas > 0 ? ar.vivas : ar.instaladas) || 0; if (a.p_cavaroda < pl || a.p_mulching < pl) DB.manutFeitos = (DB.manutFeitos || []).filter((f) => f.area_id !== a.p_area); return null; },
     remover_manutencao: (a) => { const x = (DB.manut || []).find((y) => y.id === a.p_id); if (x) x.removido = true; return null; },
     marcar_manutencao_feita: (a) => { DB.manutFeitos = (DB.manutFeitos || []).filter((f) => f.area_id !== a.p_area); if (a.p_feito) DB.manutFeitos.push({ area_id: a.p_area, feito: true, marcado_em: a.p_em || new Date().toISOString(), marcado_por: EU }); return null; },
+    painel_manutencao2: (a) => RPC.painel_manutencao(a),   // v317: todas as comunidades (na simulação, a manutenção está desligada)
     painel_manutencao: (a) => { const M = manutCampos(); if (!M) return null; const C = M.campos, pl = (c) => c.plantas || 0;
       const por_comunidade = [...new Set(C.map((c) => c.comunidade))].map((com) => { const l = C.filter((c) => c.comunidade === com), e = (c) => (c.feito ? 'feito' : c.cavaroda == null ? 'por' : c.cavaroda >= pl(c) && c.mulching >= pl(c) ? 'completo' : 'curso');
         return { comunidade: com, campos: l.length, feitos: l.filter((c) => e(c) === 'feito').length, completos: l.filter((c) => e(c) === 'completo').length, em_curso: l.filter((c) => e(c) === 'curso').length, por_fazer: l.filter((c) => e(c) === 'por').length,
