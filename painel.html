@@ -288,7 +288,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
       <div class="grelha kpis" id="k-man"></div>
       <div class="tabela" id="t-man-com" style="max-height:none"></div>
       <h3 style="margin:14px 0 6px">Trabalho por dia (todas as comunidades)</h3>
-      <div class="tabela" id="t-man-dia" style="max-height:none"></div></div></section>
+      <div id="g-man-dia"></div>
+      <div class="leg-dia pequeno" id="leg-man-dia" hidden><span><i style="background:#2e7d32"></i>Cava-roda e mulching</span> <span><i style="background:#f9a825"></i>Só cava-roda (sem mulching)</span> <span><i style="background:#1565c0"></i>Só mulching</span></div>
+      <p class="desc" id="d-man-dia" hidden>Plantas feitas em cada dia. A barra verde são as plantas com cava-roda e mulching; quando os dois números são diferentes, a diferença fica por cima com outra cor. Por baixo de cada dia, os campos trabalhados.</p>
+      <details><summary>Ver a tabela por dia</summary><div class="tabela" id="t-man-dia" style="max-height:none"></div></details></div></section>
 
   <section class="card sec" id="s-act-rega" hidden><h2>🌱 Cava-roda e mulching nos dias sem rega</h2>
     <p class="desc">Até 29/11/2026, quando não havia rega (o tuk-tuk não chegou, avaria, sem água…), as equipas faziam cava-roda e mulching nos campos. Cada registo tem o GPS no campo e três fotografias (início, durante, fim).</p>
@@ -452,6 +455,33 @@ function colunas(alvo, dados, { valor, rotulo, dicaDe, fmt = compacto, ref, refT
     if (i % salto === 0) s += `<text x="${pl + i * banda + banda / 2}" y="${H - 8}" text-anchor="middle">${esc(rotulo(d))}</text>`;
   });
   if (ref != null) { const y = pt + ih - (ref / top) * ih; s += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="5 4"/><text class="lbl" x="${W - pr}" y="${y - 6}" text-anchor="end">${esc(refTxt || '')}</text>`; }
+  el.innerHTML = s + '</svg>';
+}
+
+// ---------- colunas da cava-roda e do mulching por dia (v322, 03/12/2026, Valdo) ----------
+// verde = plantas com os dois (o menor dos números); por cima, a diferença: laranja = só cava-roda, azul = só mulching
+function colunasCM(alvo, dados) {
+  const el = $(alvo); if (!el) return;
+  const W = Math.max(320, el.clientWidth || 520), H = 260, pl = 48, pr = 8, pt = 22, pb = 42;
+  const iw = W - pl - pr, ih = H - pt - pb;
+  const { top, step } = passoLimpo(Math.max(...dados.map((d) => Math.max(d.cavaroda || 0, d.mulching || 0)), 1));
+  const banda = iw / dados.length, bw = Math.max(4, Math.min(34, banda - 6));
+  const salto = Math.ceil(dados.length / Math.max(1, Math.floor(iw / 46)));
+  const yv = (v) => pt + ih - (v / top) * ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de colunas">`;
+  for (let v = 0; v <= top + 1e-9; v += step) s += `<line x1="${pl}" x2="${W - pr}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--${v === 0 ? 'axis' : 'grid'})" stroke-width="1"/><text x="${pl - 8}" y="${yv(v) + 4}" text-anchor="end">${compacto(v)}</text>`;
+  dados.forEach((d, i) => {
+    const c = d.cavaroda || 0, m = d.mulching || 0, b = Math.min(c, m), mx = Math.max(c, m), x = pl + i * banda + (banda - bw) / 2;
+    const cor = c > m ? '#f9a825' : '#1565c0';
+    const linhas = [[num(c), 'plantas com cava-roda'], [num(m), 'plantas com mulching'], [fmtData(d.data)], [`${num(d.campos)} campos`]];
+    if (c !== m) linhas.splice(2, 0, [num(Math.abs(c - m)), c > m ? 'só com cava-roda' : 'só com mulching']);
+    s += `<g class="marca-dados" tabindex="0" data-dica="${dica(linhas)}"><rect x="${pl + i * banda}" y="${pt}" width="${banda}" height="${ih}" fill="transparent"/>`;
+    if (mx > b) s += `<path class="vis" d="${colunaPath(x, yv(mx), bw, yv(b) - yv(mx))}" fill="${cor}"/>`;
+    if (b > 0) s += mx > b ? `<rect class="vis" x="${x}" y="${yv(b)}" width="${bw}" height="${pt + ih - yv(b)}" fill="#2e7d32"/>` : `<path class="vis" d="${colunaPath(x, yv(b), bw, pt + ih - yv(b))}" fill="#2e7d32"/>`;
+    s += '</g>';
+    if ((banda >= 44 && dados.length <= 16) || i === dados.length - 1 || mx === Math.max(...dados.map((y) => Math.max(y.cavaroda || 0, y.mulching || 0)))) s += `<text class="valor" x="${x + bw / 2}" y="${yv(mx) - 6}" text-anchor="middle">${compacto(mx)}</text>`;
+    if (i % salto === 0) s += `<text x="${pl + i * banda + banda / 2}" y="${H - 22}" text-anchor="middle">${esc(fmtData(d.data).slice(0, 5))}</text><text x="${pl + i * banda + banda / 2}" y="${H - 7}" text-anchor="middle" style="fill:var(--ink2)">${num(d.campos)} c.</text>`;
+  });
   el.innerHTML = s + '</svg>';
 }
 
@@ -1081,7 +1111,9 @@ function desenharManut() {
   tabela('#t-man-com', [['Comunidade'], ['Campos', 1], ['Feitos', 1], ['Completos por confirmar', 1], ['Em curso', 1], ['Por fazer', 1], ['Sem plantas', 1], ['Plantas', 1], ['Com cava-roda', 1], ['Com mulching', 1]],
     C.map((c) => lin(c, esc(c.comunidade))).concat(C.length > 1 ? [lin(T, '<b>Total</b>')] : []));
   const D2 = M.por_dia || [];
-  if (!D2.length) { $('#t-man-dia').innerHTML = '<div class="vazio">Ainda sem registos no período.</div>'; return; }
+  $('#leg-man-dia').hidden = $('#d-man-dia').hidden = !D2.length;
+  if (!D2.length) { $('#g-man-dia').innerHTML = ''; $('#t-man-dia').innerHTML = '<div class="vazio">Ainda sem registos no período.</div>'; return; }
+  colunasCM('#g-man-dia', D2.slice(-31));
   tabela('#t-man-dia', [['Dia'], ['Campos com registo', 1], ['Plantas com cava-roda feita', 1], ['Plantas com mulching feito', 1]],
     [...D2].reverse().map((d) => [fmtData(d.data), num(d.campos), num(d.cavaroda), num(d.mulching)]));
 }
