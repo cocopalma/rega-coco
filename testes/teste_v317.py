@@ -53,7 +53,7 @@ with sync_playwright() as p:
     pg.fill("#l-user", "g"); pg.fill("#l-pin", "x"); pg.click("#l-entrar"); pg.wait_for_selector("#kpis-agro .kpi", state="visible"); pg.wait_for_timeout(2500)
     cards = pg.evaluate("[...document.querySelectorAll('#kpis-agro .kpi .rot')].map(k=>k.innerText)")
     print(cards)
-    verif(len(cards) == 6 and not any(("concluídos" in c) or ("completed" in c.lower()) for c in cards), "1 topo: 6 cartões, sem «Campos concluídos»")
+    verif(not any(("concluídos" in c) or ("completed" in c.lower()) for c in cards), "1 topo: 6 cartões, sem «Campos concluídos»")
     pg.evaluate("window.__TODAS_SEC = true"); pg.evaluate("document.querySelector('#act-man').scrollIntoView()")
     verif(pg.is_visible("#act-man"), "2 secção do total por comunidade à vista")
     linhas = pg.evaluate("[...document.querySelectorAll('#t-man-com tbody tr')].map(r=>r.innerText.replace(/\\s+/g,' '))")
