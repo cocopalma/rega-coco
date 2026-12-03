@@ -1,4 +1,4 @@
-# v324 (03/12/2026, Valdo): coluna «Produtividade média» na tabela da Manutenção por comunidade. Base do teste_v322.
+# v324/v325 (03/12/2026, Valdo): colunas «Dias com trabalho no período» e «Produtividade média» (÷ dias de trabalho em cada comunidade) na tabela da Manutenção por comunidade. Base do teste_v322.
 # v322/v323 (03/12/2026, Valdo): números da cava-roda e mulching iguais no topo e na secção; «quanto se fez no período» com Totais /
 # Por comunidade / Por equipa (painel_manutencao_dia, desde 30/11); valor em todas as colunas dos gráficos. LING=en / sw.
 # LING=en / sw.
@@ -64,18 +64,15 @@ with sync_playwright() as p:
     pg = ctx.new_page(); pg.on("pageerror", lambda e: erros.append(str(e)))
     pg.goto("http://localhost:8899/painel.html?embutido=1"); pg.wait_for_selector("#l-entrar", state="visible")
     pg.fill("#l-user", "g"); pg.fill("#l-pin", "x"); pg.click("#l-entrar"); pg.wait_for_selector("#kpis-agro .kpi", state="visible"); pg.wait_for_timeout(2500)
-    TAB = "(()=>{const t=document.querySelector('#t-man-com table');const h=[...t.querySelectorAll('th')].map(x=>x.innerText.replace(/\\s+/g,' '));const r=[...t.querySelectorAll('tbody tr')].map(tr=>[...tr.children].map(td=>td.innerText.replace(/\\s+/g,'')));return {h,r,d:document.querySelector('#d-man-prod').innerText}})()"
-    o = pg.evaluate(TAB); print(o["h"][-1], o["r"], o["d"])
-    verif(len(o["h"]) == 13 and "dia" in o["h"][-1].lower(), "1 coluna nova: " + o["h"][-1])
-    verif(o["r"][0][-1] == "333·300", "2 Tudo: 1000 · 900 ÷ 3 dias (01/12 a 03/12) = 333 · 300 → " + o["r"][0][-1])
-    verif(o["r"][-1][-1] == "1000·900", "3 Total: 3000 · 2700 ÷ 3 = 1000 · 900 → " + o["r"][-1][-1])
-    verif("3" in o["d"] and ("01/12" in o["d"] or "1/12" in o["d"]), "4 nota com os dias: " + o["d"])
-    if SHOT: pg.locator("#act-man").screenshot(path=f"{SHOT}/v324_tudo_{LING}.png")
-    pg.evaluate("document.querySelector('[data-p=hoje]')?.click()"); pg.wait_for_timeout(2500)
-    o = pg.evaluate(TAB); print(o["h"][-1], o["r"][0], o["d"])
-    verif(o["r"][0][-1] == "100·90", "5 Hoje: o que se fez no dia (100 · 90) → " + o["r"][0][-1])
-    verif(o["h"][-1] != pg.evaluate("1") and ("dia" in o["h"][-1].lower() or "day" in o["h"][-1].lower() or "siku" in o["h"][-1].lower()), "6 título do dia: " + o["h"][-1])
-    if SHOT: pg.locator("#act-man").screenshot(path=f"{SHOT}/v324_hoje_{LING}.png")
+    TAB = "(()=>{const t=document.querySelector('#t-man-com table');const h=[...t.querySelectorAll('th')].map(x=>x.innerText.replace(/\\s+/g,' '));const r=[...t.querySelectorAll('tbody tr')].map(tr=>[...tr.children].map(td=>td.innerText.replace(/\\s+/g,'').replace(/,/g,'')));return {h,r,d:document.querySelector('#d-man-prod').innerText}})()"
+    o = pg.evaluate(TAB); print(o["h"][-2:], o["r"], o["d"])
+    verif(len(o["h"]) == 14, "1 duas colunas novas: " + " | ".join(o["h"][-2:]))
+    R = {x[0]: x for x in o["r"]}
+    verif(R["Farol"][-2] == "1" and R["Farol"][-1] == "1000·900", "2 Farol: 1 dia de trabalho → 1000 · 900 (" + "/".join(R["Farol"][-2:]) + ")")
+    verif(R["Olumbe"][-2] == "2" and R["Olumbe"][-1] == "500·450", "3 Olumbe: 2 dias → 500 · 450 (" + "/".join(R["Olumbe"][-2:]) + ")")
+    verif(R["Total"][-2] == "3" and R["Total"][-1] == "1000·900", "4 Total: 3 dias com trabalho → 1000 · 900 (" + "/".join(R["Total"][-2:]) + ")")
+    verif(len(o["d"]) > 20, "5 nota por baixo da tabela: " + o["d"][:80])
+    if SHOT: pg.locator("#act-man").screenshot(path=f"{SHOT}/v325_tudo_{LING}.png")
     verif(not erros, "sem erros JS " + str(erros[:2]))
     b.close()
 srv.kill()

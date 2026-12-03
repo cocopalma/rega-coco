@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=324">
+<link rel="icon" href="icon-192.png?v=325">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -336,10 +336,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=324"></script>
-<script src="i18n.js?v=324"></script>
+<script src="i18n-sw.js?v=325"></script>
+<script src="i18n.js?v=325"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=324"></script>
+<script src="demo.js?v=325"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1146,30 +1146,32 @@ function desenharManut() {
   $('#k-man').innerHTML = kpi('Plantas com cava-roda', pc(T.cavaroda, T.plantas), `${num(T.cavaroda)} <span>de</span> ${num(T.plantas)} <span>plantas vivas</span> ${ate}` + fez('cav_per'), pn(T.cavaroda, T.plantas)) +
     kpi('Plantas com mulching', pc(T.mulching, T.plantas), `${num(T.mulching)} <span>de</span> ${num(T.plantas)} <span>plantas vivas</span> ${ate}` + fez('mul_per'), pn(T.mulching, T.plantas)) +
     kpi('Campos', `${num(T.feitos + T.completos)} <span style="font-size:15px">de</span> ${num(T.campos)}`, `<span>com tudo feito</span> · ${num(T.em_curso)} <span>em curso</span> · ${num(T.por_fazer)} <span>por fazer</span>` + (per ? `<br>+${num(T.feitos_per)} <span>concluídos no período</span>` : ''), pn(T.feitos + T.completos, T.campos));
-  // v324 (03/12/2026, Valdo: "Se for do período, é o número de plantas a dividir pelo número de dias do período"): dias = do 1.º ao último dia do período,
-  // contados todos (também os domingos); com «Tudo», do 1.º registo da manutenção até hoje; com um só dia, o que se fez nesse dia
-  const pdias = prodDias(M), prod = (c) => {
-    if (!pdias.n) return '—';
-    const a = Math.round((c.cav_per || 0) / pdias.n), b = Math.round((c.mul_per || 0) / pdias.n);
+  // v325 (03/12/2026, Valdo: "tem que ser o período que se trabalhou naquela comunidade"): em cada comunidade, plantas feitas no período ÷ dias
+  // em que houve cava-roda ou mulching registados nessa comunidade dentro do período (de painel_manutencao_dia); no Total, dias com trabalho em alguma comunidade
+  const pd = diasTrabCom(), prod = (c, n) => {
+    if (!n) return '—';
+    const a = Math.round((c.cav_per || 0) / n), b = Math.round((c.mul_per || 0) / n);
     return a === b ? num(a) : `${num(a)} · ${num(b)}`;
   };
-  const lin = (c, nome) => [nome, num(c.campos), num(c.feitos), num(c.completos), num(c.em_curso), num(c.por_fazer), num(c.sem_plantas || 0), num(c.plantas), `${num(c.cavaroda)} (${pc(c.cavaroda, c.plantas)})`, `${num(c.mulching)} (${pc(c.mulching, c.plantas)})`, num(c.cav_per || 0), num(c.mul_per || 0), prod(c)];
-  tabela('#t-man-com', [['Comunidade'], ['Campos', 1], ['Feitos', 1], ['Completos por confirmar', 1], ['Em curso', 1], ['Por fazer', 1], ['Sem plantas', 1], ['Plantas', 1], ['Com cava-roda', 1], ['Com mulching', 1], ['Cava-roda feita no período', 1], ['Mulching feito no período', 1], [pdias.n === 1 ? 'Produtividade do dia (plantas)' : 'Produtividade média (plantas por dia)', 1]],
+  const ndc = (c) => (c === T ? pd.total : (pd.por[c.comunidade] || 0));
+  const lin = (c, nome) => [nome, num(c.campos), num(c.feitos), num(c.completos), num(c.em_curso), num(c.por_fazer), num(c.sem_plantas || 0), num(c.plantas), `${num(c.cavaroda)} (${pc(c.cavaroda, c.plantas)})`, `${num(c.mulching)} (${pc(c.mulching, c.plantas)})`, num(c.cav_per || 0), num(c.mul_per || 0), num(ndc(c)), prod(c, ndc(c))];
+  tabela('#t-man-com', [['Comunidade'], ['Campos', 1], ['Feitos', 1], ['Completos por confirmar', 1], ['Em curso', 1], ['Por fazer', 1], ['Sem plantas', 1], ['Plantas', 1], ['Com cava-roda', 1], ['Com mulching', 1], ['Cava-roda feita no período', 1], ['Mulching feito no período', 1], ['Dias com trabalho no período', 1], ['Produtividade média (plantas por dia de trabalho)', 1]],
     C.map((c) => lin(c, esc(c.comunidade))).concat(C.length > 1 ? [lin(T, '<b>Total</b>')] : []));
   const dp = $('#d-man-prod');
   if (dp) {
-    dp.hidden = !pdias.n;
-    dp.innerHTML = !pdias.n ? '' : pdias.n === 1
-      ? `<span>Produtividade do dia = plantas com cava-roda · com mulching feitas em</span> ${fmtData(pdias.de)} <span>(um número só quando são iguais).</span>`
-      : `<span>Produtividade média = plantas feitas no período ÷</span> ${num(pdias.n)} <span>dias</span> (${fmtData(pdias.de)} <span>a</span> ${fmtData(pdias.ate)}<span>, todos os dias, também os domingos). Primeiro a cava-roda, depois o mulching (um número só quando são iguais).</span>`;
+    dp.hidden = !pd.ok;
+    dp.innerHTML = pd.ok ? '<span>Produtividade média = plantas feitas no período ÷ dias em que houve cava-roda ou mulching registados nessa comunidade, dentro do período. No Total, dias com trabalho em alguma comunidade. Primeiro a cava-roda, depois o mulching (um número só quando são iguais).</span>' : '';
   }
 }
-function prodDias(M) {
-  const ate = M?.ate || null; let de = M?.de || null;
-  if (!de) { const ds = (M?.por_dia || []).map((x) => x.data).filter(Boolean).sort(); de = ds[0] || null; }
-  if (!de || !ate || de > ate) return { n: 0, de, ate };
-  const n = Math.round((new Date(ate + 'T12:00:00') - new Date(de + 'T12:00:00')) / 864e5) + 1;
-  return { n, de, ate };
+function diasTrabCom() {
+  const L = Array.isArray(DCM) ? DCM : null; if (!L) return { ok: false, por: {}, total: 0 };
+  const por = {}, tot = new Set();
+  for (const x of L) {
+    if (!((x.cavaroda || 0) + (x.mulching || 0) > 0)) continue;
+    (por[x.comunidade] = por[x.comunidade] || new Set()).add(x.data); tot.add(x.data);
+  }
+  const n = {}; for (const k in por) n[k] = por[k].size;
+  return { ok: true, por: n, total: tot.size };
 }
 // v322 (03/12/2026, Valdo: "Posso ver totais, posso ver por comunidade, posso ver por equipa"): quanto se fez no período, desde 30/11
 const pctMan = (v, n) => (!n ? 0 : v >= n ? 100 : Math.min(99, Math.round(v * 100 / n)));
