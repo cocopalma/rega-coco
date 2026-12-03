@@ -92,6 +92,7 @@ with sync_playwright() as p:
     pg.locator("#act-curso + .cartao button.chip").nth(1).click(); pg.wait_for_timeout(300)
     pg.set_input_files("#fa-foto", FOTO); pg.wait_for_selector("#act-curso", timeout=10000)
     pg.click("#b-act-fim"); pg.wait_for_selector("#af-ok")
+    passo("12a v320: mulching escondido sem «Faltou material de mulching»", not pg.is_visible("#af-mul")); pg.check("#af-fm"); pg.wait_for_timeout(100)
     pg.fill("#af-cav", "30"); pg.fill("#af-mul", "20"); pg.wait_for_timeout(100); fa = pg.inner_text("#af-falta")
     passo("12b saída: faltam 10 (cava-roda) e 25 (mulching), contando os dias anteriores", "10" in fa and "25" in fa and "✓" not in fa, fa.replace("\n", " | "))
     pg.fill("#af-cav", "40"); pg.wait_for_timeout(100); fa = pg.inner_text("#af-falta")
