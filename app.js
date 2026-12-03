@@ -1374,14 +1374,17 @@ function desenharMapa(enquadrar = false) {
   const pts = [];
   const fa = $('#f-act')?.value;
   const pvm = verProj() ? S.projVer : 'rega';   // v268: retirados / fora do plano: só esses; todos: os da rega e os outros
-  for (const a of pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => naExp(x.id)) : !regaOn() && verAct() === 'plt' ? visiveis().filter(campoPlantio) : visiveis()) {   // v295 (Valdo, 30/11): vista «Áreas de expansão» = as áreas e só os campos que caem dentro delas
+  const baseMapa = pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => naExp(x.id)) : !regaOn() && verAct() === 'plt' ? visiveis().filter(campoPlantio) : visiveis();
+  const contaLeg = {}; let totLeg = 0, scLeg = 0;   // v319: nº e % de cada cor na legenda
+  for (const a of baseMapa) {   // v295 (Valdo, 30/11): vista «Áreas de expansão» = as áreas e só os campos que caem dentro delas
     // v139 (29/10/2026, Valdo): a área medida pelo activista aparece a tracejado enquanto não é aprovada (também nos campos sem coordenada)
     const prop = Array.isArray(a.poligono_proposto) && a.poligono_proposto.length >= 3 ? a.poligono_proposto : null;
-    if (a.latitude == null && !prop) continue;
     if (S.planoIds && !S.planoIds.has(a.id)) continue;   // v222: mapa do plano
     if (S.soMorb && !infoMorb(a.id)) continue;           // v253: só os campos com inventário de plantas mórbidas
     if (fa && (fa === '__sem' ? a.activista_id : a.activista_id !== fa)) continue;
     const s = situacao(a);
+    contaLeg[s.cod] = (contaLeg[s.cod] || 0) + 1; totLeg++;   // v319: conta também os campos sem coordenada (só na lista)
+    if (a.latitude == null && !prop) { scLeg++; continue; }
     const borda = !regaOn() ? COR[s.cod] : bordaAzul(a, s) ? BORDA.regado : BORDA.nunca;   // v279: sem rega, a borda é a cor da cava-roda
     const esb = !!S.modoPerc;                                // percurso aberto: campos esbatidos
     if (prop) {
@@ -1406,6 +1409,8 @@ function desenharMapa(enquadrar = false) {
       .on('click', (e) => clicarCampo(e, a)).addTo(camada);
     pts.push([a.latitude, a.longitude]);
   }
+  legendaContagem(contaLeg, totLeg, scLeg);
+
   if (pvm !== 'rega' && !S.planoIds) desenharProj(pvm, fa, pts);
   // poços de água (18/10/2026, Valdo): em princípio estão em campos de produtores que regam sozinhos (fora do plano)
   for (const q of S.planoIds || !regaOn() ? [] : S.pocos || []) {   // v285: os poços eram da rega
@@ -3431,6 +3436,15 @@ function setModo(m) {
   desenharMapa(true); desenharLista();
 }
 // número e % de campos em cada situação na legenda (v135, 28/10/2026, Valdo)
+// v319 (03/12/2026, Valdo: «a percentagem de cada uma das cores. Em função do total»): nº e % de cada cor da legenda
+function legendaContagem(c, n, sc) {
+  for (const e of document.querySelectorAll('#leg-rega [data-c]')) {
+    const k = c[e.dataset.c] || 0;
+    e.textContent = n ? `${num(k)} (${Math.round(100 * k / n)}%)` : '';
+  }
+  const t = $('#leg-tot');
+  if (t) t.innerHTML = n ? `<span>Total:</span> <span class="sem-trad">${num(n)}</span> <span>campos</span>` + (sc ? ` · <span class="sem-trad">${num(sc)}</span> <span>sem coordenada (só na lista)</span>` : '') : '';
+}
 function legendaManut() {
   const l = camposManut(), n = l.length, c = { por: 0, curso: 0, completo: 0, feito: 0, sem: 0 };
   for (const x of l) c[estadoMan(x)]++;

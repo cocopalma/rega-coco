@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#1f5130">
 <title>Agrotecnia</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=318">
-<link rel="apple-touch-icon" href="icon-192.png?v=318">
+<link rel="icon" href="icon-192.png?v=319">
+<link rel="apple-touch-icon" href="icon-192.png?v=319">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -326,20 +326,21 @@ td.n,th.n{text-align:right}
         <div>Etiquetas: CR = cava-roda, M = mulching</div>
         </div>
         <div id="leg-rega">
-        <div class="leg-cr" style="display:none"><i style="background:#d84315"></i>Cava-roda e mulching por fazer</div>
-        <div class="leg-cr" style="display:none"><i style="background:#f9a825"></i>Cava-roda e mulching em curso</div>
-        <div class="leg-cr" style="display:none"><i style="background:#2e7d32"></i>Cava-roda e mulching concluídos</div>
-        <div class="leg-pl" style="display:none"><i style="background:#d84315"></i>Plantio por começar</div>
-        <div class="leg-pl" style="display:none"><i style="background:#f9a825"></i>Plantio em curso (demarcação, covas ou mudas)</div>
-        <div class="leg-pl" style="display:none"><i style="background:#2e7d32"></i>Com mudas plantadas</div>
-        <div class="leg-cp" style="display:none"><i style="background:#558b2f"></i>Campo com activista (equipa)</div>
-        <div class="leg-mb" style="display:none"><i style="background:#1565c0"></i>Com inventário de plantas mórbidas</div>
-        <div class="leg-mb" style="display:none"><i style="background:#9e9e9e"></i>Sem inventário de plantas mórbidas</div>
-        <div class="leg-ex" style="display:none"><i style="background:#ad1457"></i>Dentro de uma área de expansão</div>
-        <div class="leg-so-rega"><i style="background:var(--por)"></i>Por regar nesta ronda (na app)</div>
-        <div class="leg-so-rega"><i style="background:var(--feita)"></i>Regado nesta ronda (na app)</div>
-        <div class="leg-so-rega"><i style="background:#f9a825"></i>Por terminar: rega a meio por falta de água ou avaria</div>
-        <div class="leg-fld leg-sem"><i style="background:var(--sem)"></i>Sem activista</div>
+        <div class="pequeno" id="leg-tot"></div>
+        <div class="leg-cr" style="display:none"><i style="background:#d84315"></i>Cava-roda e mulching por fazer <b class="lm-n sem-trad" data-c="crpor"></b></div>
+        <div class="leg-cr" style="display:none"><i style="background:#f9a825"></i>Cava-roda e mulching em curso <b class="lm-n sem-trad" data-c="crcurso"></b></div>
+        <div class="leg-cr" style="display:none"><i style="background:#2e7d32"></i>Cava-roda e mulching concluídos <b class="lm-n sem-trad" data-c="crfeito"></b></div>
+        <div class="leg-pl" style="display:none"><i style="background:#d84315"></i>Plantio por começar <b class="lm-n sem-trad" data-c="pltpor"></b></div>
+        <div class="leg-pl" style="display:none"><i style="background:#f9a825"></i>Plantio em curso (demarcação, covas ou mudas) <b class="lm-n sem-trad" data-c="pltcurso"></b></div>
+        <div class="leg-pl" style="display:none"><i style="background:#2e7d32"></i>Com mudas plantadas <b class="lm-n sem-trad" data-c="pltfeito"></b></div>
+        <div class="leg-cp" style="display:none"><i style="background:#558b2f"></i>Campo com activista (equipa) <b class="lm-n sem-trad" data-c="campo"></b></div>
+        <div class="leg-mb" style="display:none"><i style="background:#1565c0"></i>Com inventário de plantas mórbidas <b class="lm-n sem-trad" data-c="mbfeito"></b></div>
+        <div class="leg-mb" style="display:none"><i style="background:#9e9e9e"></i>Sem inventário de plantas mórbidas <b class="lm-n sem-trad" data-c="mbsem"></b></div>
+        <div class="leg-ex" style="display:none"><i style="background:#ad1457"></i>Dentro de uma área de expansão <b class="lm-n sem-trad" data-c="exdentro"></b></div>
+        <div class="leg-so-rega"><i style="background:var(--por)"></i>Por regar nesta ronda (na app) <b class="lm-n sem-trad" data-c="por"></b></div>
+        <div class="leg-so-rega"><i style="background:var(--feita)"></i>Regado nesta ronda (na app) <b class="lm-n sem-trad" data-c="feita"></b></div>
+        <div class="leg-so-rega"><i style="background:#f9a825"></i>Por terminar: rega a meio por falta de água ou avaria <b class="lm-n sem-trad" data-c="terminar"></b></div>
+        <div class="leg-fld leg-sem"><i style="background:var(--sem)"></i>Sem activista <b class="lm-n sem-trad" data-c="sem"></b></div>
         <div class="leg-so-rega"><div id="leg-teste" style="display:none"><i style="background:#6a1b9a"></i>Regado em teste (últimos 14 dias)</div></div>
         <div class="leg-so-rega"><i class="b" style="border-color:#1e5bd8"></i>Borda azul: já recebeu água nesta ronda, contando as regas de antes da app</div>
         <div class="leg-so-rega"><i class="b" style="border-color:#c62828"></i>Borda vermelha: não recebeu água nesta ronda, nem na app nem antes</div>
@@ -395,12 +396,12 @@ td.n,th.n{text-align:right}
 
 <div class="folha" id="folha"><button class="fechar" id="folha-x">✕</button><div id="folha-c"></div></div>
 
-<script src="i18n-sw.js?v=318"></script>
-<script src="i18n.js?v=318"></script>
+<script src="i18n-sw.js?v=319"></script>
+<script src="i18n.js?v=319"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=318"></script>
-<script src="app.js?v=318"></script>
+<script src="demo.js?v=319"></script>
+<script src="app.js?v=319"></script>
 </body>
 </html>
