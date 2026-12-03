@@ -1378,7 +1378,7 @@ function desenharMapa(enquadrar = false) {
   const pts = [];
   const fa = $('#f-act')?.value;
   const pvm = verProj() ? S.projVer : 'rega';   // v268: retirados / fora do plano: só esses; todos: os da rega e os outros
-  const baseMapa = pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => naExp(x.id)) : !regaOn() && verAct() === 'plt' && !pltVistaTeste() ? visiveis().filter(campoPlantio) : visiveis();
+  const baseMapa = pvm === 'ret' || pvm === 'fora' ? [] : soExpMapa() ? visiveis().filter((x) => naExp(x.id)) : !regaOn() && verAct() === 'plt' ? (pltVistaTeste() ? [] : visiveis().filter(campoPlantio)) : visiveis();
   const contaLeg = {}; let totLeg = 0, scLeg = 0;   // v319: nº e % de cada cor na legenda
   for (const a of baseMapa) {   // v295 (Valdo, 30/11): vista «Áreas de expansão» = as áreas e só os campos que caem dentro delas
     // v139 (29/10/2026, Valdo): a área medida pelo activista aparece a tracejado enquanto não é aprovada (também nos campos sem coordenada)
@@ -1448,6 +1448,7 @@ function desenharMapa(enquadrar = false) {
   if (souActivista() && S.perfil.activista_id && regaOn()) { ri.style.display = ''; ri.innerHTML = textoRonda(); }
   else if (pvm !== 'rega') { ri.style.display = ''; ri.innerHTML = `🗂 <span>${PROJ_TXT[pvm]}</span> (${num(projLista(pvm).length)}) · <button class="chip" onclick="setProj('rega')">${PROJ_TXT.rega}</button>`; }
   else if (S.soMorb) { ri.style.display = ''; ri.innerHTML = `🩺 <span>Só os campos com inventário de plantas mórbidas</span> (${num(visiveis().filter((a) => infoMorb(a.id)).length)}) · <button class="chip" onclick="alternarMorb(false)">Mostrar todos</button>`; }
+  else if (!regaOn() && verAct() === 'plt' && pltVistaTeste()) { ri.style.display = ''; ri.innerHTML = '🧪 <span>Ainda não há campos da campanha de 2027. Para testar: ficha de um campo › «🌳 Plantio (teste)».</span>'; }   // v327
   // O filtro do activista escolhido na lista também vale no mapa. Mostra-o (v112, 26/10/2026: o Manuel e o Nuro não viam
   // o polígono de um campo de Olumbe; com um activista escolhido na lista, os campos dos outros não aparecem no mapa).
   else if (fa) { ri.style.display = ''; ri.innerHTML = `🔎 <span>Só os campos de</span> <b class="sem-trad">${esc(fa === '__sem' ? '—' : nomeAct(fa))}</b>${fa === '__sem' ? ' <span>(sem activista)</span>' : ''} · <button class="chip" onclick="limparFiltroAct()">Mostrar todos</button>`; }
@@ -3779,11 +3780,13 @@ function infoExpLista() {   // v309: cartão da área de expansão escolhida, po
     <div>${C.length} campos dentro da área (${nr} estavam na rega)</div>
     <div class="ex-acc"><a onclick="verExpNoMapa('${esc(e.id)}')">📍 Ver a área no mapa</a> · <a onclick="fichaExpansao('${esc(e.id)}')">Abrir a área de expansão</a></div>`;
 }
+// v327 (03/12/2026, Valdo: «O módulo de plantio é apenas para as mudas que vão ser plantadas em 2027»; opção 3: «mas os técnicos
+// e supervisores têm de poder testar o módulo»): a vista fica sem campos até chegarem os de 2027; o teste faz-se na ficha de cada campo
 function infoPltLista() {   // v326: aviso da vista «Plantio (teste)»
   const d = $('#plt-info'); if (!d) return;
   const on = !regaOn() && verAct() === 'plt' && pltVistaTeste();
   d.style.display = on ? '' : 'none';
-  d.innerHTML = on ? '🧪 <span>Plantio em teste: ainda não há campos da campanha do plantio. Aqui aparecem todos os campos, com os registos de teste do plantio. Os testes não contam para as equipas nem nos relatórios.</span>' : '';
+  d.innerHTML = on ? '🧪 <span>Ainda não há campos da campanha de 2027. Chegam do NAVUNA; o plantio começa em Fevereiro.</span><br><span>Para testar o módulo, abra a ficha de qualquer campo › «🌳 Plantio (teste)». Os testes não contam para as equipas nem nos relatórios.</span>' : '';
 }
 function desenharLista() {
   infoExpLista(); infoPltLista();
@@ -3800,7 +3803,7 @@ function desenharLista() {
   if (pv === 'ret' || pv === 'fora') L2 = projLista(pv); else if (pv === 'proj') L2 = [...L2, ...projLista('proj')];
   const fa = $('#f-act').value; if (fa) L2 = L2.filter((a) => (fa === '__sem' ? !a.activista_id : a.activista_id === fa));
   if (com) { const [c, z] = com.split('|'); L2 = L2.filter((a) => a.comunidade === c && (z === undefined || (a.zona || '') === z)); }
-  if (!regaOn() && verAct() === 'plt' && !pltVistaTeste()) L2 = L2.filter(campoPlantio);   // v300: só os campos da campanha do plantio
+  if (!regaOn() && verAct() === 'plt') L2 = pltVistaTeste() ? [] : L2.filter(campoPlantio);   // v300: só os campos da campanha do plantio; v327: sem campos de 2027, nenhum
   if (!regaOn() && verAct() === 'exp') L2 = L2.filter((a) => naExp(a.id));   // v295 (Valdo, 30/11): só os campos que caem dentro das áreas de expansão
   if (txt) L2 = L2.filter((a) => (a.produtor || '').toLowerCase().includes(txt) || a.pr.toLowerCase().includes(txt));
   const todas = L2.map((a) => ({ a, s: situacao(a), d: S.pos ? distCampo(a, S.pos) : null }));
