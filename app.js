@@ -2207,6 +2207,7 @@ function ecraRegExp(eid, r) {
     <div id="rx2-gar-b"><label>O dono garante que limpa a área?</label>${escolha('rx2-gar', GARANTE_EXP)}</div>
     <div class="cartao" id="rx2-med" style="margin-top:8px"><h3 style="font-size:14px;margin:0 0 4px">📐 Medir no campo</h3>
       <p class="pequeno" style="margin:0 0 6px">Ande pela borda com o telefone, como na medição dos campos. Se só uma parte está limpa, meça as duas: primeiro a parte limpa, depois a área total.</p>
+      <p class="pequeno" style="margin:0 0 6px">Se uma área for grande demais para andar à volta, escreva a estimativa só dessa e meça a outra.</p>
       ${linhaMed('limpa', 'Parte limpa')}${linhaMed('total', 'Área total')}
       <details style="margin-top:6px"><summary class="pequeno">Não consegue medir? Escreva uma estimativa</summary>
       <label>Hectares limpos (estimativa)<input id="rx2-hal" type="number" inputmode="decimal" min="0" step="0.1"></label>
@@ -2258,7 +2259,12 @@ async function gravarRegExp(eid) {
   const r = rascLer('rascExp') || {}, med = r.med || {};
   if (!r.limpeza) return msg('Diga se a área está limpa.');
   if (!r.agua) return msg('Diga que água há na área.');
-  if (r.limpeza === 'parcial' && !(med.limpa && med.total) && !(+r.haL > 0 && +r.haT > 0)) return msg('Só uma parte está limpa: meça a parte limpa e a área total (ou escreva a estimativa das duas).');
+  // v328 (04/12/2026, Valdo: «Pode ser sim»): com só uma parte limpa, cada área pode ser medida ou estimada (ex.: medir a parte limpa e estimar a área total, grande demais para andar à volta)
+  if (r.limpeza === 'parcial') {
+    const temL = !!med.limpa || +r.haL > 0, temT = !!med.total || +r.haT > 0;
+    if (!temL || !temT) return msg(!temL && !temT ? 'Só uma parte está limpa: meça a parte limpa e a área total, ou escreva a estimativa em hectares.'
+      : !temL ? 'Falta a parte limpa: meça-a ou escreva a estimativa em hectares.' : 'Falta a área total: meça-a ou escreva a estimativa em hectares.');
+  }
   const g = S.fix && Date.now() - (S.fix.t || 0) < 120000 ? S.fix : null;
   const x = { id: crypto.randomUUID(), area_id: eid, feito_em: new Date().toISOString(), lat: g?.coords.latitude ?? null, lon: g?.coords.longitude ?? null, precisao_m: g ? Math.round(g.coords.accuracy) : null,
     limpeza: r.limpeza, limpeza_garantida: r.limpeza === 'limpa' ? null : r.garante || null, ha_limpos: +r.haL > 0 ? +r.haL : null, ha_possiveis: +r.haT > 0 ? +r.haT : null,
