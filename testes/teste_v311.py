@@ -103,7 +103,7 @@ with sync_playwright() as p:
     pg.fill("#rx2-falta", "Limpar mais 6 ha"); pg.fill("#rx2-notas", "Coqueiros velhos no meio")
     pg.click("#rx2-ok"); pg.wait_for_timeout(200); v3 = pg.inner_text("#rx2-msg")
     verifica("4b pede limpeza, água e as duas medições", v1 and v2 and v3 and v1 != v2 and v2 != v3, f"{v1!r} | {v2!r} | {v3!r}")
-    pg.set_input_files("#rx2-f", FOTO); pg.wait_for_timeout(800); pg.set_input_files("#rx2-f", FOTO); pg.wait_for_timeout(800)
+    pg.set_input_files("#rx2-f", FOTO); pg.wait_for_timeout(2500); pg.set_input_files("#rx2-f", FOTO); pg.wait_for_timeout(2500)
     nf = pg.locator("#rx2-fotos img").count()
     # medir a parte limpa (o ecrã da medição dos campos) e voltar ao formulário com tudo preenchido
     pg.click("#rx2-m-limpa"); pg.wait_for_selector("#md-ir")

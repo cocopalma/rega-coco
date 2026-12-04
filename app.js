@@ -491,7 +491,7 @@ function marcarRecusa(fila, item, e, tabela, igual = (x) => x.id === item.id) {
 function avisoRecusado(e, txt, tipo) { problemaApp('envio_descartado', String(e?.message || ''), { codigo: e?.code || null }); aviso(txt, tipo); }
 // v302 (01/12/2026, Valdo: «Trata disto»): todas as filas guardam o que o servidor recusa (antes, queimadas, acompanhamentos,
 // inventários, sugestões, manutenção, coqueiros, medições, recontagens e monitorias deitavam-no fora)
-const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp'];
+const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp', 'filaEvid'];
 // v302: fotografia recusada pelo armazenamento (4xx: formato, tamanho, permissão) = recusa como as outras; sem rede ou servidor ocupado pára o envio
 function fotoRecusada(e) { const st = +(e?.status || e?.statusCode || 0), m = String(e?.message || ''); return st >= 400 && st < 500 && ![401, 408, 429].includes(st) && !/JWT|fetch|network|abort|timeout/i.test(m); }
 const erroFoto = (e) => ({ code: 'FOTO' + (e?.status || e?.statusCode || ''), message: 'Fotografia: ' + String(e?.message || '') });
@@ -628,6 +628,7 @@ async function sincronizarAgora(silencioso) {
   if (!erro) erro = await enviarAcomp();
   if (!erro && LS.get('filaMorb', []).length) erro = await enviarMorb();
   if (!erro && LS.get('filaExp', []).length) erro = await enviarExp();   // v311
+  if (!erro && LS.get('filaEvid', []).length) erro = await enviarEvid();   // v329
   if (!erro) erro = await enviarSugestoes();
   if (!erro && filaMan().length) erro = await enviarManut();
   if (!erro && filaCoq().length) erro = await enviarCoq();
@@ -646,7 +647,7 @@ async function sincronizarAgora(silencioso) {
   if ($('#pe-lista')) ecraPorEnviar();   // ecrã «Registos por enviar» aberto: actualiza
 }
 function nPorEnviar() {
-  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaExp', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
+  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaExp', []).length + LS.get('filaEvid', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
 }
 // v302 (passo C, decisão do Valdo de 10/11/2026: aviso depois de 1 hora, para o técnico e o supervisor): o telefone diz ao servidor
 // quantos registos tem por enviar e quais o servidor recusou; no máximo de 30 em 30 min, ou logo que isso muda
@@ -792,7 +793,7 @@ async function carregarEstado(pronto) {
   desenharMapa(); desenharLista();
 }
 function carregarDoTelefone() {
-  S.perfil = LS.get('perfil'); S.visiveis = LS.get('visiveis'); S.minhasCom = LS.get('minhasCom', []); S.zonas = LS.get('zonas', []); S.comunidades = LS.get('comunidades', []); S.pontosCom = LS.get('pontosCom', []); S.queimadas = LS.get('queimadas', []); S.nPlantas = LS.get('nPlantas', {}); S.nMorb = LS.get('nMorb', {}); S.testesEq = LS.get('testesEquipa', {}); S.recont = LS.get('recont', []); S.pocos = LS.get('pocos', []); S.pluvs = LS.get('pluvs', []); S.tuks = LS.get('tuks', []); S.activistas = LS.get('activistas', []); S.areas = LS.get('areas', []); S.estado = LS.get('estado', {}); S.mon = LS.get('mon', []); S.avisos = LS.get('avisos', []); S.manut = LS.get('manut', null); S.modo = LS.get('modo', 'rega'); S.membros = LS.get('membros', []); S.outras = LS.get('outras', []); S.autoriz = LS.get('autoriz', []); S.fechSemPl = LS.get('fechSemPl', []); S.expansao = LS.get('expansao', []);
+  S.perfil = LS.get('perfil'); S.visiveis = LS.get('visiveis'); S.minhasCom = LS.get('minhasCom', []); S.zonas = LS.get('zonas', []); S.comunidades = LS.get('comunidades', []); S.pontosCom = LS.get('pontosCom', []); S.queimadas = LS.get('queimadas', []); S.nPlantas = LS.get('nPlantas', {}); S.nMorb = LS.get('nMorb', {}); S.testesEq = LS.get('testesEquipa', {}); S.recont = LS.get('recont', []); S.pocos = LS.get('pocos', []); S.pluvs = LS.get('pluvs', []); S.tuks = LS.get('tuks', []); S.activistas = LS.get('activistas', []); S.areas = LS.get('areas', []); S.estado = LS.get('estado', {}); S.mon = LS.get('mon', []); S.avisos = LS.get('avisos', []); S.manut = LS.get('manut', null); S.modo = LS.get('modo', 'rega'); S.membros = LS.get('membros', []); S.outras = LS.get('outras', []); S.autoriz = LS.get('autoriz', []); S.fechSemPl = LS.get('fechSemPl', []); S.expansao = LS.get('expansao', []); S.expPontos = LS.get('expPontos', []);
   return !!(S.perfil && S.areas.length);
 }
 
@@ -899,7 +900,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -1927,6 +1928,7 @@ async function carregarExpansao() {
   if (!veExpansao()) { S.expansao = []; LS.set('expansao', []); return; }
   const r = await sb.rpc('areas_expansao_lista'); if (r.error || !Array.isArray(r.data)) return;
   S.expansao = r.data; LS.set('expansao', S.expansao);
+  try { const p = await sb.rpc('expansao_pontos'); if (!p.error && Array.isArray(p.data)) { S.expPontos = p.data; LS.set('expPontos', S.expPontos); } } catch {}   // v329
   if (typeof desenharMapa === 'function' && camada) desenharMapa();
 }
 const verExpansao = () => veExpansao() && !!(S.expansao || []).length;
@@ -1935,6 +1937,7 @@ const haExp = (e) => ((+e.area_m2 || areaPontos(e.poligono)) / 10000).toLocaleSt
 function desenharExpansao() {
   const vx = () => verExpansao() && (regaOn() || ['campos', 'exp'].includes(verAct()));   // v289/v294 (Valdo, 30/11: «O "campos" é o geral, deve permitir ver tudo incluindo as areas de expansao»): sem rega, nas vistas «Campos» e «Áreas de expansão»
   const l = $('#leg-exp'); if (l) l.style.display = vx() ? '' : 'none';
+  const lev = $('#leg-ev'); if (lev) lev.style.display = vx() && pontosExp().length ? '' : 'none';   // v329
   const l2 = $('#leg-exp2'); if (l2) l2.style.display = vx() && S.expansao.some((e) => (e.campos || []).some((c) => !c.activa && c.lat != null)) ? '' : 'none';
   if (expPts) expPts.clearLayers();
   if (!vx() || modoManut()) return;
@@ -1958,6 +1961,7 @@ function desenharExpansao() {
       L.circleMarker([+c.lat, +c.lon], { radius: 6, color: '#fff', weight: 1.5, fillColor: c.nao_existe ? '#bdbdbd' : '#757575', fillOpacity: .9 })
         .on('click', (ev) => { if (S.regua) { L.DomEvent.stopPropagation(ev); pontoRegua([+c.lat, +c.lon], c.produtor || c.id); return; } L.DomEvent.stopPropagation(ev); fichaCampoExp(e.id, c.id); }).addTo(expPts);
     }
+    desenharPontosExp(e);                                    // v329: trabalho registado e avaliações (pontos com GPS)
     L.marker(centroPol(e.poligono), { icon: L.divIcon({ className: '', html: `<span class="ic-exp ic-${estExp(e)}">${estExp(e) !== 'avaliacao' ? EST_EXP[estExp(e)].ic + ' ' : ''}<span>${esc(e.nome)}</span> · ${haExp(e)} ha</span>`, iconSize: null, iconAnchor: [0, 0] }) })
       .on('click', clique).addTo(camada);
   }
@@ -2015,7 +2019,7 @@ function fichaExpansao(id) {
   const C = e.campos || [], rg = regaOn(), estava = (c) => (rg || c.na_rega == null ? c.activa : c.na_rega),
     naRega = C.filter(estava), fora = C.filter((c) => !estava(c)), linha = (c) => linhaCampoExp(e, c), ap = areaPorPlantar(e);
   folha(`<h2><span>${esc(e.nome)}</span></h2>
-    ${cartaoEstadoExp(e)}${cartaoAvalExp(e)}
+    ${cartaoEstadoExp(e)}${cartaoAvalExp(e)}${cartaoEvidExp(e)}
     <div class="cartao"><div class="lin"><span>Comunidade</span><b class="sem-trad">${esc(e.comunidade || '—')}</b></div>
     <div class="lin"><span>Área</span><b>${haExp(e)} ha</b></div>
     <div class="lin"><span>Campos da base dentro da área</span><b>${C.length}</b></div>
@@ -2198,11 +2202,12 @@ function guardarRascExp(eid) {
 }
 function ecraRegExp(eid, r) {
   const e = (S.expansao || []).find((x) => x.id === eid); if (!e || !podeRegExp()) return;
-  if (!r) { LS.del('rascExp'); LS.del('rascMedir'); S.expFotos = []; for (let i = 0; i < MAX_FOTOS_EXP; i++) FOTOS.apagar('expr-' + i).catch(() => {}); }
+  if (!r) { LS.del('rascExp'); LS.del('rascMedir'); S.expFotos = []; S.expMeta = []; for (let i = 0; i < MAX_FOTOS_EXP; i++) FOTOS.apagar('expr-' + i).catch(() => {}); }
   const med = r?.med || {};
   const linhaMed = (parte, t) => `<div class="lin"><span>${t}</span><b>${med[parte] ? `${textoArea(med[parte].m2)} ✓` : '<span>Por medir</span>'}</b></div>
     <button class="chip" id="rx2-m-${parte}" onclick="medirExp('${esc(eid)}','${parte}')">📐 ${med[parte] ? '<span>Medir de novo</span>' : `<span>${parte === 'limpa' ? 'Medir a parte limpa' : 'Medir a área total'}</span>`}</button>`;
   folha(`<h2>📋 Avaliação da área de expansão</h2>${r?.camara ? AVISO_CAMARA : ''}<p class="pequeno sem-trad">${esc(e.nome)}</p>
+    <div id="rx2-pos"></div>
     <label>Limpeza da área (obrigatório)</label>${escolha('rx2-limp', LIMPEZA_EXP)}
     <div id="rx2-gar-b"><label>O dono garante que limpa a área?</label>${escolha('rx2-gar', GARANTE_EXP)}</div>
     <div class="cartao" id="rx2-med" style="margin-top:8px"><h3 style="font-size:14px;margin:0 0 4px">📐 Medir no campo</h3>
@@ -2236,18 +2241,41 @@ function ecraRegExp(eid, r) {
     const d = $('#rx2-fotos'); if (!d) return; const F = S.expFotos || [];
     d.innerHTML = F.map((f, i) => `<span style="position:relative;display:inline-block"><img src="${URL.createObjectURL(f)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">
       <button class="chip rx2-x" data-i="${i}" style="position:absolute;top:-6px;right:-6px;padding:0 6px;min-height:0">✕</button></span>`).join('');
-    d.querySelectorAll('.rx2-x').forEach((b) => (b.onclick = async () => { S.expFotos.splice(+b.dataset.i, 1); await gravarFotosRascExp(); mostrarFotos(); guardarRascExp(eid); }));
+    d.querySelectorAll('.rx2-x').forEach((b) => (b.onclick = async () => { S.expFotos.splice(+b.dataset.i, 1); (S.expMeta || []).splice(+b.dataset.i, 1); await gravarFotosRascExp(); mostrarFotos(); guardarRascExp(eid); }));
     document.querySelectorAll('#folha .foto-esc .chip').forEach((b) => { b.style.opacity = F.length >= MAX_FOTOS_EXP ? .4 : ''; b.style.pointerEvents = F.length >= MAX_FOTOS_EXP ? 'none' : ''; });
   };
-  ligarFoto('rx2-f', 'rascExp', async (foto) => {
+  ligarFoto('rx2-f', 'rascExp', async (foto, meta) => {
     if (!foto) return; S.expFotos = S.expFotos || [];
     if (S.expFotos.length >= MAX_FOTOS_EXP) return aviso(`No máximo ${MAX_FOTOS_EXP} fotografias.`, 'erro');
-    S.expFotos.push(foto); await gravarFotosRascExp(); mostrarFotos(); guardarRascExp(eid);
+    try { foto = await carimbarFoto(foto, meta, rascLer('rascExp')?.pos); } catch {}   // v329: data, hora e coordenada na fotografia
+    S.expFotos.push(foto); S.expMeta = [...(S.expMeta || []).slice(0, S.expFotos.length - 1), meta || null]; await gravarFotosRascExp(); mostrarFotos(); guardarRascExp(eid);
   });
   if (r?.nfotos && !(S.expFotos || []).length) (async () => { const F = []; for (let i = 0; i < r.nfotos; i++) { try { const f = await FOTOS.ler('expr-' + i); if (f) F.push(f); } catch {} } S.expFotos = F; mostrarFotos(); })();
   else mostrarFotos();
   $('#rx2-ok').onclick = () => gravarRegExp(eid);
   guardarRascExp(eid);
+  const p0 = rascLer('rascExp')?.pos;                       // v329: a posição lê-se ao abrir (e de novo ao gravar, se tiver mais de 10 min)
+  if (p0 && Date.now() - p0.t < 30 * 60000) mostrarPosRegExp(eid, p0); else lerPosRegExp(eid);
+}
+// v329 (04/12/2026, Valdo: as avaliações «passam a exigir também o GPS no momento e aparecer como ponto no mapa, porque assim eu vejo
+// onde é que a pessoa esteve»): a avaliação guarda a posição onde foi feita; fora da área regista na mesma, com aviso
+function mostrarPosRegExp(eid, p) {
+  const d = $('#rx2-pos'), e = (S.expansao || []).find((x) => x.id === eid); if (!d || !e) return;
+  d.innerHTML = p ? `${avisoPosExp(distPoligono(p.lat, p.lon, e.poligono), p.prec)}<button class="chip" id="rx2-gps" style="margin-top:6px">📍 Ler de novo a posição</button>`
+    : '<div class="msg info">📍 <span>A ler o GPS para marcar onde está…</span> <span class="sem-trad" id="gps-prec"></span></div>';
+  const b = $('#rx2-gps'); if (b) b.onclick = () => lerPosRegExp(eid);
+}
+async function lerPosRegExp(eid) {
+  mostrarPosRegExp(eid, null);
+  try {
+    const c = await lerGPSBom(25, 20000), p = { lat: c.latitude, lon: c.longitude, prec: Math.round(c.accuracy || 0), t: Date.now() };
+    if (!$('#rx2-pos')) return null;
+    rascGuardar('rascExp', { pos: p }); mostrarPosRegExp(eid, p); return p;
+  } catch (err) {
+    const d = $('#rx2-pos'); if (d) d.innerHTML = `<div class="msg erro">${esc(err.message)}</div><button class="chip" id="rx2-gps" style="margin-top:6px">📍 Ler de novo a posição</button>`;
+    const b = $('#rx2-gps'); if (b) b.onclick = () => lerPosRegExp(eid);
+    return null;
+  }
 }
 async function gravarFotosRascExp() {
   const F = S.expFotos || [];
@@ -2265,8 +2293,12 @@ async function gravarRegExp(eid) {
     if (!temL || !temT) return msg(!temL && !temT ? 'Só uma parte está limpa: meça a parte limpa e a área total, ou escreva a estimativa em hectares.'
       : !temL ? 'Falta a parte limpa: meça-a ou escreva a estimativa em hectares.' : 'Falta a área total: meça-a ou escreva a estimativa em hectares.');
   }
-  const g = S.fix && Date.now() - (S.fix.t || 0) < 120000 ? S.fix : null;
-  const x = { id: crypto.randomUUID(), area_id: eid, feito_em: new Date().toISOString(), lat: g?.coords.latitude ?? null, lon: g?.coords.longitude ?? null, precisao_m: g ? Math.round(g.coords.accuracy) : null,
+  let pos = r.pos && Date.now() - r.pos.t < 10 * 60000 ? r.pos : null;   // v329: GPS obrigatório, lido no momento
+  if (!pos) { $('#rx2-msg').innerHTML = '<div class="msg info">A ler o GPS para marcar onde está…</div>'; pos = await lerPosRegExp(eid); if (!$('#rx2-msg')) return; $('#rx2-msg').innerHTML = ''; }
+  if (!pos) return msg('Sem posição do GPS: a avaliação precisa da posição onde está. Vá para céu aberto e toque em «Ler de novo a posição».');
+  const ex = (S.expansao || []).find((y) => y.id === eid), dist = ex ? Math.round(distPoligono(pos.lat, pos.lon, ex.poligono)) : null;
+  const x = { id: crypto.randomUUID(), area_id: eid, feito_em: new Date().toISOString(), lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
+    fotos_origem: Object.fromEntries((S.expMeta || []).map((m, i) => [i, m]).filter(([, m]) => m)),
     limpeza: r.limpeza, limpeza_garantida: r.limpeza === 'limpa' ? null : r.garante || null, ha_limpos: +r.haL > 0 ? +r.haL : null, ha_possiveis: +r.haT > 0 ? +r.haT : null,
     agua: r.agua, agua_quem: r.aguaQuem || null, agua_prazo: r.aguaPrazo || null, agua_obs: (r.aguaObs || '').trim() || null,
     dono: (r.dono || '').trim() || null, dono_situacao: r.donoSit || null, falta: (r.falta || '').trim() || null, prazo: r.prazo || null, notas: (r.notas || '').trim() || null,
@@ -2274,10 +2306,10 @@ async function gravarRegExp(eid) {
     precisao_medicao: Math.max(med.limpa?.prec || 0, med.total?.prec || 0) || null, nfotos: (S.expFotos || []).length };
   for (let i = 0; i < x.nfotos; i++) { try { await FOTOS.guardar(`exp-${x.id}-${i}`, S.expFotos[i]); } catch { S.fotosMem = { ...(S.fotosMem || {}), [`exp-${x.id}-${i}`]: S.expFotos[i] }; } }
   const f = LS.get('filaExp', []); f.push(x); LS.set('filaExp', f);
-  LS.del('rascExp'); LS.del('rascMedir'); S.expFotos = []; for (let i = 0; i < MAX_FOTOS_EXP; i++) FOTOS.apagar('expr-' + i).catch(() => {});
+  LS.del('rascExp'); LS.del('rascMedir'); S.expFotos = []; S.expMeta = []; for (let i = 0; i < MAX_FOTOS_EXP; i++) FOTOS.apagar('expr-' + i).catch(() => {});
   const e = (S.expansao || []).find((y) => y.id === eid);       // fica logo no telefone como a última avaliação
   if (e) { e.ultimo = { ...x, quem: S.perfil?.nome, fotos: [] }; e.n_registos = (+e.n_registos || 0) + 1; LS.set('expansao', S.expansao); }
-  actSync(); aviso('Avaliação registada.', 'ok'); desenharMapa(); fichaExpansao(eid); sincronizar(true);
+  actSync(); aviso(dist > 0 ? `Avaliação registada, fora da área (a ${distTxt(dist)} da borda).` : 'Avaliação registada.', 'ok'); desenharMapa(); fichaExpansao(eid); sincronizar(true);
 }
 async function enviarExp() {
   for (const x of LS.get('filaExp', [])) {
@@ -2297,6 +2329,162 @@ async function enviarExp() {
     S._expEnviado = true;
   }
   if (S._expEnviado) { S._expEnviado = false; carregarExpansao().catch(() => {}); }
+  return null;
+}
+// ---------- v329 (04/12/2026, Valdo): evidência georeferenciada do trabalho nas áreas de expansão, visível no mapa ----------
+// «A evidência tem de ser georeferenciada e visível no mapa da app.» Decisões (07:17): regista-se sempre, mesmo fora da área; a pessoa
+// é avisada de que está fora e fica gravada a posição onde está; no mapa vê-se que esteve fora e a que distância. Tipos: limpeza,
+// demarcação, reunião com o dono, visita, outro. Fotografias (1 a 4) carimbadas com a data e a coordenada. As avaliações também
+// aparecem como ponto. Técnico, supervisor e gestor; sem rede pela fila filaEvid (fotografias no telefone expev-<id>-<n>).
+const EVID_EXP = [['limpeza', '🧹', 'Limpeza'], ['demarcacao', '📏', 'Demarcação'], ['reuniao_dono', '🤝', 'Reunião com o dono'], ['visita', '👣', 'Visita'], ['outro', '✏️', 'Outro']];
+const COR_EVID = { limpeza: '#2e7d32', demarcacao: '#1565c0', reuniao_dono: '#6a1b9a', visita: '#00838f', outro: '#5d4037', avaliacao: '#ad1457' };
+const icEvid = (t) => (t === 'avaliacao' ? '📋' : (EVID_EXP.find((x) => x[0] === t) || [])[1] || '📍');
+const txtEvid = (p) => (p.tipo === 'avaliacao' ? 'Avaliação no campo' : (EVID_EXP.find((x) => x[0] === p.tipo) || [])[2] || 'Trabalho');
+function avisoPosExp(dist, prec) {
+  const g = prec != null ? ` <span class="sem-trad">(GPS ±${prec} m)</span>` : '';
+  return dist > 0
+    ? `<div class="msg erro">⚠️ <span>Está fora da área de expansão, a</span> <b class="sem-trad">${distTxt(Math.round(dist))}</b> <span>da borda.</span>${g}<br><span>Pode registar: fica marcada a posição onde está e, no mapa, o registo aparece fora da área.</span></div>`
+    : `<div class="msg ok">📍 <b><span>Está dentro da área de expansão.</span></b>${g}</div>`;
+}
+const linhaDistExp = (d) => (d == null ? '' : +d > 0 ? `<span class="tag" style="background:#fdecea;color:#8a1c1c">⚠️ <span>Fora da área, a</span> <span class="sem-trad">${distTxt(Math.round(+d))}</span> <span>da borda</span></span>` : '<span class="tag t-feita">📍 <span>Dentro da área</span></span>');
+// pontos: os do servidor + os que ainda estão no telefone (distância calculada aqui)
+function pontosExp() {
+  const ids = new Set((S.expPontos || []).map((p) => p.id)), L = [...(S.expPontos || [])];
+  const dist = (x) => { const e = (S.expansao || []).find((y) => y.id === x.area_id); return x.dist_m ?? (e ? Math.round(distPoligono(+x.lat, +x.lon, e.poligono)) : null); };
+  for (const x of LS.get('filaEvid', [])) if (!ids.has(x.id)) L.push({ ...x, quem: S.perfil?.nome, meu: true, local: true, dist_m: dist(x), fotos: [] });
+  for (const x of LS.get('filaExp', [])) if (!ids.has(x.id) && x.lat != null) L.push({ id: x.id, area_id: x.area_id, tipo: 'avaliacao', observacao: x.notas, feito_em: x.feito_em, lat: x.lat, lon: x.lon, precisao_m: x.precisao_m, quem: S.perfil?.nome, meu: true, local: true, dist_m: dist(x), fotos: [] });
+  return L.sort((a, b) => String(b.feito_em).localeCompare(String(a.feito_em)));
+}
+function desenharPontosExp(e) {
+  for (const p of pontosExp().filter((x) => x.area_id === e.id && x.lat != null)) {
+    const fora = +p.dist_m > 0;
+    L.marker([+p.lat, +p.lon], { icon: L.divIcon({ className: '', html: `<span class="ic-ev${fora ? ' fora' : ''}" style="background:${COR_EVID[p.tipo] || '#5d4037'}">${icEvid(p.tipo)}</span>${fora ? `<span class="ic-ev-d"><span>fora</span> · ${distTxt(Math.round(+p.dist_m))}</span>` : ''}`, iconSize: [24, 24], iconAnchor: [12, 12] }), zIndexOffset: 500 })
+      .on('click', (ev) => { L.DomEvent.stopPropagation(ev); if (S.regua) return pontoRegua([+p.lat, +p.lon], txtEvid(p)); fichaPontoExp(p.id); }).addTo(camada);
+  }
+}
+function linhaPontoExp(p) {
+  return `<div class="item" style="display:block" data-ev="${esc(p.id)}"><div class="nome">${icEvid(p.tipo)} <span>${txtEvid(p)}</span>${p.tipo === 'outro' && p.tipo_outro ? ` · <span class="sem-trad">${esc(p.tipo_outro)}</span>` : ''}</div>
+    <div class="sub">${fmtDataHora(p.feito_em)} · <span class="sem-trad">${esc(p.quem || '—')}</span>${p.local ? ' · 📱 <span>por enviar</span>' : ''}</div>
+    <div class="it-tags" style="margin:4px 0 0">${linhaDistExp(p.dist_m)}</div>
+    <button class="chip" style="margin-top:6px" onclick="fichaPontoExp('${esc(p.id)}')">Ver</button></div>`;
+}
+function cartaoEvidExp(e) {
+  const L = pontosExp().filter((p) => p.area_id === e.id), fora = L.filter((p) => +p.dist_m > 0).length;
+  return `<div class="cartao" id="exp-evid"><h3 style="font-size:15px;margin:0 0 4px">📍 Trabalho registado na área</h3>
+    <p class="pequeno" style="margin:0 0 4px">${L.length ? `${L.length} <span>registos com GPS (trabalho e avaliações)</span>${fora ? ` · <b style="color:#8a1c1c">${fora} <span>fora da área</span></b>` : ''}` : '<span>Ainda sem trabalho registado com GPS.</span>'}</p>
+    ${podeRegExp() ? `<button class="btn" id="exp-ev" style="margin:4px 0 0" onclick="ecraEvidExp('${esc(e.id)}')">📍 Registar trabalho na área</button>` : ''}
+    ${L.slice(0, 5).map(linhaPontoExp).join('')}
+    ${L.length > 5 ? `<details><summary class="pequeno"><span>Ver todos</span> (${L.length})</summary>${L.slice(5).map(linhaPontoExp).join('')}</details>` : ''}</div>`;
+}
+function fichaPontoExp(id) {
+  const p = pontosExp().find((x) => x.id === id); if (!p) return;
+  const e = (S.expansao || []).find((x) => x.id === p.area_id);
+  const F = (p.fotos || []).filter((c) => fotoVisivel(c));
+  folha(`<h2>${icEvid(p.tipo)} <span>${txtEvid(p)}</span></h2>${e ? `<p class="pequeno sem-trad">${esc(e.nome)}</p>` : ''}
+    ${+p.dist_m > 0 ? `<div class="msg erro">⚠️ <span>Registado fora da área de expansão, a</span> <b class="sem-trad">${distTxt(Math.round(+p.dist_m))}</b> <span>da borda.</span></div>`
+      : p.dist_m != null ? '<div class="msg ok">📍 <b><span>Registado dentro da área de expansão.</span></b></div>' : ''}
+    <div class="cartao">${p.tipo === 'outro' && p.tipo_outro ? `<div class="lin"><span>Trabalho</span><b class="sem-trad">${esc(p.tipo_outro)}</b></div>` : ''}
+    <div class="lin"><span>Data e hora</span><b>${fmtDataHora(p.feito_em)}</b></div>
+    <div class="lin"><span>Registado por</span><b class="sem-trad">${esc(p.quem || '—')}</b></div>
+    <div class="lin"><span>Posição</span><b class="sem-trad">${(+p.lat).toFixed(5)}, ${(+p.lon).toFixed(5)}${p.precisao_m != null ? ` ±${Math.round(+p.precisao_m)} m` : ''}</b></div>
+    ${p.observacao ? `<p class="pequeno sem-trad" style="margin:6px 0 0">${esc(p.observacao)}</p>` : ''}
+    ${F.length ? `<div class="chips" style="margin-top:6px">${F.map((c, i) => `<button class="chip" onclick="verFoto('rega-fotos','${esc(c)}','📷 ${i + 1}')">📷 ${i + 1}</button>`).join('')}</div>` : ''}
+    ${p.local ? '<p class="pequeno" style="margin:6px 0 0">📱 <span>No telefone, por enviar. As fotografias vêem-se depois de enviadas.</span></p>' : ''}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn sec" style="margin:0;flex:1" onclick="verPontoNoMapa(${+p.lat}, ${+p.lon})">📍 Ver no mapa</button>
+    ${e ? `<button class="btn sec" style="margin:0;flex:1" onclick="fichaExpansao('${esc(e.id)}')">Abrir a área de expansão</button>` : ''}</div>
+    ${p.tipo !== 'avaliacao' && !p.local && (p.meu || podeEstadoExp()) ? `<button class="btn aviso" id="ev-rem">Remover (engano)</button>` : ''}
+    <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
+  const b = $('#ev-rem'); if (b) b.onclick = async () => {
+    if (!confirm('Remover este registo (feito por engano)?')) return;
+    const x = await sb.rpc('remover_evidencia_expansao', { p_id: p.id });
+    if (x.error) return aviso(semRede(x.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : x.error.message, 'erro');
+    S.expPontos = (S.expPontos || []).filter((y) => y.id !== p.id); LS.set('expPontos', S.expPontos);
+    aviso('Registo removido.', 'ok'); desenharMapa(); if (e) fichaExpansao(e.id); else fecharFolha();
+  };
+}
+// formulário: primeiro o GPS (a posição onde está), depois o trabalho e as fotografias
+async function ecraEvidExp(eid, r) {
+  const e = (S.expansao || []).find((x) => x.id === eid); if (!e || !podeRegExp()) return;
+  const fechar = `<button class="btn sec" onclick="LS.del('rascEvid');fichaExpansao('${esc(eid)}')">Cancelar</button>`;
+  if (!r) { LS.del('rascEvid'); S.evFotos = []; S.evMeta = []; for (let i = 0; i < MAX_FOTOS_EXP; i++) FOTOS.apagar('evr-' + i).catch(() => {}); }
+  let pos = r?.pos && Date.now() - r.pos.t < 30 * 60000 ? r.pos : null;
+  if (!pos) {
+    folha(FOLHA_GPS('A marcar a posição onde está a trabalhar.') + `<p id="ev-gps" hidden></p>${fechar}`);
+    let c;
+    try { c = await lerGPSBom(25, 20000); }
+    catch (err) { if (!$('#ev-gps')) return; return folha(`<h2>📍 Registar trabalho na área</h2><div class="msg erro">${esc(err.message)}</div>
+      <p class="pequeno">O registo precisa da posição onde está: a app usa o GPS para a marcar no mapa.</p>
+      <button class="btn" onclick="ecraEvidExp('${esc(eid)}', rascLer('rascEvid'))">Tentar de novo</button>${fechar}`); }
+    if (!$('#ev-gps')) return;                              // cancelou enquanto lia o GPS
+    pos = { lat: c.latitude, lon: c.longitude, prec: Math.round(c.accuracy || 0), t: Date.now() };
+    rascGuardar('rascEvid', { perfil: S.perfil?.id, eid, pos });
+  }
+  const dist = Math.round(distPoligono(pos.lat, pos.lon, e.poligono));
+  folha(`<h2>📍 Registar trabalho na área</h2>${r?.camara ? AVISO_CAMARA : ''}<p class="pequeno sem-trad">${esc(e.nome)}</p>
+    ${avisoPosExp(dist, pos.prec)}<button class="chip" id="ev-gps-novo" style="margin-top:6px">📍 Ler de novo a posição</button>
+    <label>Trabalho feito (obrigatório)</label>${escolha('ev-tipo', EVID_EXP.map(([k, i, t]) => [k, `${i} <span>${t}</span>`]))}
+    <div id="ev-outro-b" hidden><label>Que trabalho? (obrigatório)<input id="ev-outro" autocomplete="off"></label></div>
+    <label>Observação<textarea id="ev-obs" rows="2" placeholder="Ex.: 2 ha limpos hoje; reunião com o dono e 3 vizinhos"></textarea></label>
+    ${campoFoto('ev-f', `Fotografias (pelo menos 1, até ${MAX_FOTOS_EXP})`)}<div id="ev-fotos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+    <p class="pequeno">Cada fotografia fica com a data, a hora e a coordenada de onde foi tirada.</p>
+    <div id="ev-msg"></div>
+    <button class="btn" id="ev-ok">Gravar</button>${fechar}`);
+  const guardar = () => rascGuardar('rascEvid', { perfil: S.perfil?.id, eid, pos, tipo: vEsc('ev-tipo'), outro: $('#ev-outro').value, obs: $('#ev-obs').value, nfotos: (S.evFotos || []).length });
+  document.querySelectorAll('#ev-tipo .chip').forEach((b) => (b.onclick = () => {
+    document.querySelectorAll('#ev-tipo .chip').forEach((x) => x.classList.toggle('on', x === b)); $('#ev-outro-b').hidden = b.dataset.v !== 'outro'; guardar(); }));
+  if (r) { if (r.tipo) document.querySelector(`#ev-tipo .chip[data-v="${r.tipo}"]`)?.click(); if (r.outro) $('#ev-outro').value = r.outro; if (r.obs) $('#ev-obs').value = r.obs; }
+  ['#ev-outro', '#ev-obs'].forEach((q) => $(q).addEventListener('input', guardar));
+  $('#ev-gps-novo').onclick = () => { rascGuardar('rascEvid', { pos: null }); guardar(); ecraEvidExp(eid, { ...rascLer('rascEvid'), pos: null }); };
+  const gravarFotos = async () => { const F = S.evFotos || []; for (let i = 0; i < MAX_FOTOS_EXP; i++) { try { if (F[i]) await FOTOS.guardar('evr-' + i, F[i]); else await FOTOS.apagar('evr-' + i); } catch {} } };
+  const mostrarFotos = () => {
+    const d = $('#ev-fotos'); if (!d) return; const F = S.evFotos || [];
+    d.innerHTML = F.map((f, i) => `<span style="position:relative;display:inline-block"><img src="${URL.createObjectURL(f)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">
+      <button class="chip ev-x" data-i="${i}" style="position:absolute;top:-6px;right:-6px;padding:0 6px;min-height:0">✕</button></span>`).join('');
+    d.querySelectorAll('.ev-x').forEach((b) => (b.onclick = async () => { S.evFotos.splice(+b.dataset.i, 1); (S.evMeta || []).splice(+b.dataset.i, 1); await gravarFotos(); mostrarFotos(); guardar(); }));
+    document.querySelectorAll('#folha .foto-esc .chip').forEach((b) => { b.style.opacity = F.length >= MAX_FOTOS_EXP ? .4 : ''; b.style.pointerEvents = F.length >= MAX_FOTOS_EXP ? 'none' : ''; });
+  };
+  ligarFoto('ev-f', 'rascEvid', async (foto, meta) => {
+    if (!foto) return; S.evFotos = S.evFotos || [];
+    if (S.evFotos.length >= MAX_FOTOS_EXP) return aviso(`No máximo ${MAX_FOTOS_EXP} fotografias.`, 'erro');
+    try { foto = await carimbarFoto(foto, meta, pos); } catch {}
+    S.evFotos.push(foto); S.evMeta = [...(S.evMeta || []).slice(0, S.evFotos.length - 1), meta || null]; await gravarFotos(); mostrarFotos(); guardar();
+  });
+  if (r?.nfotos && !(S.evFotos || []).length) { const F = []; for (let i = 0; i < r.nfotos; i++) { try { const f = await FOTOS.ler('evr-' + i); if (f) F.push(f); } catch {} } S.evFotos = F; }
+  mostrarFotos();
+  $('#ev-ok').onclick = async () => {
+    const m = (t) => { $('#ev-msg').innerHTML = `<div class="msg erro">${t}</div>`; };
+    const tipo = vEsc('ev-tipo'), outro = $('#ev-outro').value.trim(), F = S.evFotos || [];
+    if (!tipo) return m('Escolha o trabalho feito.');
+    if (tipo === 'outro' && outro.length < 3) return m('Escreva que trabalho foi feito.');
+    if (!F.length) return m('Tire pelo menos uma fotografia do trabalho.');
+    const x = { id: crypto.randomUUID(), area_id: eid, feito_em: new Date().toISOString(), lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
+      tipo, tipo_outro: tipo === 'outro' ? outro : null, observacao: $('#ev-obs').value.trim() || null, nfotos: F.length,
+      fotos_origem: Object.fromEntries((S.evMeta || []).map((mt, i) => [i, mt]).filter(([, mt]) => mt)) };
+    for (let i = 0; i < F.length; i++) { try { await FOTOS.guardar(`expev-${x.id}-${i}`, F[i]); } catch { S.fotosMem = { ...(S.fotosMem || {}), [`expev-${x.id}-${i}`]: F[i] }; } }
+    const f = LS.get('filaEvid', []); f.push(x); LS.set('filaEvid', f);
+    LS.del('rascEvid'); S.evFotos = []; S.evMeta = []; for (let i = 0; i < MAX_FOTOS_EXP; i++) FOTOS.apagar('evr-' + i).catch(() => {});
+    actSync(); aviso(dist > 0 ? `Trabalho registado, fora da área (a ${distTxt(dist)} da borda).` : 'Trabalho registado.', 'ok');
+    desenharMapa(); fichaExpansao(eid); sincronizar(true);
+  };
+}
+async function enviarEvid() {
+  for (const x of LS.get('filaEvid', [])) {
+    const cam = [];
+    for (let i = 0; i < (x.nfotos || 0); i++) {
+      let f = null; try { f = await FOTOS.ler(`expev-${x.id}-${i}`); } catch {} f = f || S.fotosMem?.[`expev-${x.id}-${i}`] || null; if (!f) continue;
+      const c = `${S.perfil.id}/expev-${x.id}-${i}.jpg`, up = await sb.storage.from('rega-fotos').upload(c, f, { contentType: 'image/jpeg', upsert: true });
+      if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; continue; }
+      cam.push(c);
+    }
+    const { nfotos, _recusa, dist_m, ...p } = x;
+    const r = await sb.rpc('gravar_evidencia_expansao', { p: { ...p, fotos: cam } });
+    if (r.error && erroPassageiro(r.error)) return r.error.message;
+    if (r.error) { marcarRecusa('filaEvid', x, r.error, 'expansao_evidencias'); continue; }
+    LS.set('filaEvid', LS.get('filaEvid', []).filter((y) => y.id !== x.id));
+    for (let i = 0; i < (x.nfotos || 0); i++) { try { await FOTOS.apagar(`expev-${x.id}-${i}`); } catch {} }
+    S._evEnviado = true;
+  }
+  if (S._evEnviado) { S._evEnviado = false; carregarExpansao().catch(() => {}); }
   return null;
 }
 function navegarCampo(id) { fecharFolha(); mudar('mapa'); setTimeout(() => { mapa.invalidateSize(); navegar('campo', id); }, 80); }
@@ -6132,7 +6320,7 @@ function explicaRecusa(r) {
 }
 const NOMES_FILA = { fila: 'Rega', filaJ: 'Início do dia', filaChuva: 'Chuva', filaAct: 'Cava-roda e mulching', filaPlt: 'Plantio', filaMudas: 'Chegada das mudas',
   filaQueim: 'Queimada', filaAcomp: 'Acompanhamento', filaMorb: 'Inventário de plantas mórbidas', filaSug: 'Sugestão', filaMan: 'Manutenção', filaCoq: 'Coqueiro',
-  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
+  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaEvid: 'Trabalho na área de expansão', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
 function linhaRecusado({ fila, x }) {
   const r = x._recusa, a = x.area_id ? (S.areas || []).find((y) => y.id === x.area_id) : null;
   const tipo = NOMES_FILA[fila] || 'Alteração';
@@ -6407,7 +6595,7 @@ async function dataExif(f) {
   return null;
 }
 // carimbo em baixo da fotografia: data e hora, origem e GPS (o texto fica na imagem que vai para o servidor)
-async function carimbarFoto(foto, meta) {
+async function carimbarFoto(foto, meta, pos) {   // v329: pos = posição lida pelo ecrã ({lat, lon, prec}), quando o GPS do mapa não tem leitura recente
   let img;
   try { img = await createImageBitmap(foto); }
   catch { img = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = URL.createObjectURL(foto); }); }
@@ -6416,7 +6604,7 @@ async function carimbarFoto(foto, meta) {
   const agora = localISO(Date.now()), o = meta?.origem;
   const l1 = o === 'galeria' ? `Galeria · fotografia de ${meta.tirada ? fmtTirada(meta.tirada) : 'data desconhecida'} · posta a ${fmtTirada(agora)}`
     : `${fmtTirada(o === 'camara_tel' && meta.tirada ? meta.tirada : agora)} · ${ORIGEM_FOTO[o] || 'fotografia'}`;
-  const fx = S.fix && Date.now() - S.fix.t < 120000 ? S.fix.coords : null;
+  const fx = S.fix && Date.now() - S.fix.t < 120000 ? S.fix.coords : pos ? { latitude: +pos.lat, longitude: +pos.lon, accuracy: +pos.prec || 0 } : null;
   const l2 = fx ? `GPS ${fx.latitude.toFixed(5)}, ${fx.longitude.toFixed(5)} ±${Math.round(fx.accuracy || 0)} m` : 'GPS: sem leitura';
   const fs = Math.max(12, Math.round(c.width / 38)), h = Math.round(fs * 2.9);
   g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, c.height - h, c.width, h);
@@ -9561,6 +9749,8 @@ function retomarRascunhos() {
     if (rd && rd.a_andar && rd.perfil === S.perfil?.id && rd.pts?.length && areaMedir(rd.area_id)) return ecraMedir(rd.area_id, rd);
     const rx = rascLer('rascExp');                         // v311: avaliação da área de expansão (câmara)
     if (rx && rx.camara && rx.perfil === S.perfil?.id && (S.expansao || []).some((e) => e.id === rx.eid)) return ecraRegExp(rx.eid, rx);
+    const rev = rascLer('rascEvid');                        // v329: trabalho na área de expansão (câmara)
+    if (rev && rev.camara && rev.perfil === S.perfil?.id && (S.expansao || []).some((e) => e.id === rev.eid)) return ecraEvidExp(rev.eid, rev);
     const rm = rascLer('rascMon');
     if (rm && rm.perfil === S.perfil?.id && (S.mon || []).some((x) => x.amostra_id === rm.amostraId)) return ecraMonitoria(rm.amostraId, rm);
     const rf = rascLer('rascFotoRega'), ec = LS.get('emCurso');
