@@ -18,6 +18,8 @@ import * as XLSX from "npm:xlsx@0.18.5";
 //   v2.2 (13/11/2026): os dados e as fotografias seguem as permissões da app de quem pede (api_dados2, api_foto_ok);
 //        limite por hora também nos links e nos lotes; assinatura dos links verificada com crypto.subtle.verify.
 //   v2.3 (15/11/2026, v241 da app): quadro tuktuks (tuk-tuk em cada chegada da água) e folha «Tuk-tuks» no Excel.
+//   v2.6 (04/12/2026, Valdo: «Coloca no conector as evidências e as avaliações das áreas de expansão»): quadros expansao_areas e
+//        expansao_registos (migração v331_conector_expansao) e as folhas «Áreas de expansão» e «Expansão registos» no Excel.
 
 const TIPOS_API = ["resumo", "regas", "equipas", "dias_sem_rega", "campos", "recontagens", "manutencao", "acompanhamentos",
   "queimadas", "chuva", "monitorias", "idas_agua"];
@@ -25,12 +27,14 @@ const TIPOS_API = ["resumo", "regas", "equipas", "dias_sem_rega", "campos", "rec
 const TIPOS_PAINEL = ["rondas", "cumprimento", "meta", "tempos", "tempos_campos", "chegadas", "nunca_agua", "plantas_vivas",
   "constrangimentos", "tuktuks", "planos", "percursos", "limites",
   // v2.5: Agrotecnia
-  "cavaroda", "cavaroda_campos", "sobrevivencia", "morbidas", "medicoes_area", "agro_progresso"];
+  "cavaroda", "cavaroda_campos", "sobrevivencia", "morbidas", "medicoes_area", "agro_progresso",
+  // v2.6: áreas de expansão
+  "expansao_areas", "expansao_registos"];
 const TIPOS = [...TIPOS_API, ...TIPOS_PAINEL];
-const SEM_PERIODO = ["campos", "limites", "planos", "cavaroda_campos", "agro_progresso"];
+const SEM_PERIODO = ["campos", "limites", "planos", "cavaroda_campos", "agro_progresso", "expansao_areas"];
 const BUCKETS = ["rega-fotos", "recontagem-fotos", "manutencao-fotos", "chuva-fotos", "monitoria-fotos"];
 const MAX_DIAS = 92;
-const VERSAO = "2.5";
+const VERSAO = "2.6";
 const MAX_LOTE = 20; // v2.2: pedidos num lote MCP
 
 function encodeBase64(u: Uint8Array) {
@@ -143,6 +147,21 @@ function transformar(tipo: string, r: any): { linhas: any[]; extra?: any } {
           fotos: { entrada: refRega(foto_entrada), durante: refRega(foto_durante), saida: refRega(foto_saida) } })),
         extra: { nota: "Uma linha por registo de cava-roda e mulching (entrada e saída do campo, horas de Maputo). cavaroda e mulching = plantas feitas nesse registo; equipa vazia = registado pelo técnico ou supervisor num campo sem activista; quiwia_farol = em Quiwia e Farol soma ao total da manutenção (excedente = o que passou as plantas do campo); motivo rega_desligada = actividade do dia desde o fim da rega (30/11/2026). Igual ao painel › Manutenção (cava-roda e mulching)." },
       };
+    // ---------- v2.6: áreas de expansão ----------
+    case "expansao_areas":
+      return { linhas: (Array.isArray(r) ? r : []).map((x: any) => ({ ...x, estado_em: x.estado_em ? String(x.estado_em).slice(0, 10) : null,
+          ultima_avaliacao: x.ultima_avaliacao ? new Date(Date.parse(x.ultima_avaliacao) + 2 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : null,
+          ultimo_trabalho: x.ultimo_trabalho ? new Date(Date.parse(x.ultimo_trabalho) + 2 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : null })),
+        extra: { nota: "Estado de hoje de cada área de expansão (sem as retiradas): ha = área do limite; estado avaliacao / prioritaria / espera / descartada com a nota (condição ou motivo); avaliacoes e trabalhos_registados = quantos registos já há, com o último. Não usa o período." } };
+    case "expansao_registos": {
+      const L = (Array.isArray(r) ? r : []).map(({ id: _i, fotos, feito_em, ...x }: any) => ({
+        registo: x.registo, data: feito_em ? new Date(Date.parse(feito_em) + 2 * 3600e3).toISOString().slice(0, 10) : null, hora: hm(feito_em), ...x,
+        dist_m: x.dist_m != null ? Math.round(Number(x.dist_m)) : null, dentro_da_area: x.dist_m != null ? Number(x.dist_m) === 0 : null,
+        fotos: Object.fromEntries((fotos || []).map((f: string, i: number) => [String(i + 1), refRega(f)])) }));
+      return { linhas: L, extra: { avaliacoes: L.filter((x: any) => x.registo === "avaliacao").length, trabalhos: L.filter((x: any) => x.registo === "trabalho").length,
+        fora_da_area: L.filter((x: any) => x.dentro_da_area === false).length,
+        nota: "Uma linha por registo nas áreas de expansão, com o GPS de onde foi feito: registo avaliacao (avaliação no campo: limpeza, hectares limpos e possíveis estimados, áreas medidas em m², água, furo ou poço a cargo de quem e prazo, dono e situação, o que falta e prazo) ou trabalho (limpeza, demarcacao, reuniao_dono, visita, outro). dist_m = distância à borda da área (0 = dentro; avaliações antigas sem GPS ficam sem distância). Fotografias carimbadas com a data e a coordenada (ver_foto)." } };
+    }
     case "cavaroda_campos": {
       const L = Array.isArray(r) ? r : [];
       const comT = L.filter((x: any) => x.cavaroda > 0 || x.mulching > 0);
@@ -282,7 +301,8 @@ const FOLHAS: [string, string][] = [["regas", "Regas"], ["equipas", "Equipas por
   ["plantas_vivas", "Plantas vivas regadas"], ["constrangimentos", "Constrangimentos"], ["tuktuks", "Tuk-tuks"], ["planos", "Planos e itinerário"],
   ["limites", "Limites dos campos"],
   ["agro_progresso", "Agrotecnia progresso"], ["cavaroda", "Cava-roda e mulching"], ["cavaroda_campos", "Cava-roda por campo"],
-  ["sobrevivencia", "Sobrevivência"], ["morbidas", "Plantas mórbidas"], ["medicoes_area", "Medições da área"]];
+  ["sobrevivencia", "Sobrevivência"], ["morbidas", "Plantas mórbidas"], ["medicoes_area", "Medições da área"],
+  ["expansao_areas", "Áreas de expansão"], ["expansao_registos", "Expansão registos"]];
 const MAX_DIAS_PERC_EXCEL = 7;
 
 async function excel(de: string | undefined, ate: string | undefined, comunidade: string | undefined, equipa: string | undefined, perfil: string) {
@@ -451,6 +471,9 @@ Agrotecnia (actividades de campo desde o fim da rega, 30/11/2026; os tipos acima
 - medicoes_area: medições da área: propostas pelos activistas, aprovadas, recusadas (motivo), medidas pelo técnico/supervisor; extra: por aprovar.
 - agro_progresso: uma linha com o estado de hoje em todos os campos (cava-roda, mulching, concluídos, com limite, com inventário, com %). Não usa o período.
 - acompanhamentos (acima) traz também a actividade acompanhada; dias_sem_rega são os dias sem actividade.
+Áreas de expansão (áreas para o plantio de 2027 e seguintes):
+- expansao_areas: cada área com ha, comunidade, estado (avaliacao, prioritaria, espera, descartada) e a nota, nº de avaliações e de trabalhos registados com o último. Não usa o período.
+- expansao_registos: avaliações no campo (limpeza, ha estimados e áreas medidas, água, dono, o que falta) e trabalho registado (limpeza, demarcação, reunião com o dono, visita, outro), com quem, data e hora, GPS, distância à borda (0 = dentro) e fotografias.
 Mapa e planeamento:
 - planos: planos das equipas e itinerário (uma linha por campo: plano › dia › ordem; estado e aprovações). Não usa o período.
 - percursos: percurso GPS de cada equipa num dia (um dia de cada vez): km, tempo sem registo, regas pela ordem e pontos [lon, lat, hora].
@@ -480,13 +503,13 @@ const FERRAMENTAS = [
   },
   {
     name: "ver_foto",
-    description: "Mostra uma fotografia da app (rega, cava-roda e mulching, inventário de plantas mórbidas, recontagem, dia sem rega, acompanhamento, queimada, chuva, monitoria, manutenção) a partir da referência que vem nos dados (ex.: 'rega-fotos/…/….jpg'). Devolve a imagem e um link válido por 1 hora.",
+    description: "Mostra uma fotografia da app (rega, cava-roda e mulching, inventário de plantas mórbidas, áreas de expansão, recontagem, dia sem rega, acompanhamento, queimada, chuva, monitoria, manutenção) a partir da referência que vem nos dados (ex.: 'rega-fotos/…/….jpg'). Devolve a imagem e um link válido por 1 hora.",
     inputSchema: { type: "object", properties: { ref: { type: "string" } }, required: ["ref"] },
     annotations: { readOnlyHint: true },
   },
   {
     name: "link_excel",
-    description: "Devolve um link (válido 1 hora) para descarregar um Excel com todos os dados do período (Leia-me com o resumo, Regas, Equipas por dia, Dias sem rega, Campos, Recontagens, Manutenção, Acompanhamentos, Queimadas, Chuva, Monitorias, Idas à água, e os quadros do painel: Rondas, Cumprimento, Meta, Tempos, Chegadas da água, Nunca receberam água, Plantas vivas regadas, Constrangimentos, Tuk-tuks, Planos e itinerário, Limites dos campos, Percursos GPS em resumo até 7 dias; e da Agrotecnia: Agrotecnia progresso, Cava-roda e mulching, Cava-roda por campo, Sobrevivência, Plantas mórbidas, Medições da área). Período até 92 dias; sem período = hoje.",
+    description: "Devolve um link (válido 1 hora) para descarregar um Excel com todos os dados do período (Leia-me com o resumo, Regas, Equipas por dia, Dias sem rega, Campos, Recontagens, Manutenção, Acompanhamentos, Queimadas, Chuva, Monitorias, Idas à água, e os quadros do painel: Rondas, Cumprimento, Meta, Tempos, Chegadas da água, Nunca receberam água, Plantas vivas regadas, Constrangimentos, Tuk-tuks, Planos e itinerário, Limites dos campos, Percursos GPS em resumo até 7 dias; e da Agrotecnia: Agrotecnia progresso, Cava-roda e mulching, Cava-roda por campo, Sobrevivência, Plantas mórbidas, Medições da área; e das áreas de expansão: Áreas de expansão, Expansão registos). Período até 92 dias; sem período = hoje.",
     inputSchema: {
       type: "object",
       properties: { de: { type: "string" }, ate: { type: "string" }, comunidade: { type: "string" }, equipa: { type: "string" } },
@@ -506,7 +529,7 @@ const FERRAMENTAS = [
   },
 ];
 
-const INSTRUCOES = "Dados da app Agrotecnia (ex-Rega Coco; só leitura; a rega de emergência acabou a 30/11/2026 e os seus dados ficam como histórico). Para as actividades de campo actuais use agro_progresso, cavaroda, cavaroda_campos, morbidas, medicoes_area, sobrevivencia, acompanhamentos e dias_sem_rega; para a rega, comece por ler_dados com tipo 'resumo' para o período pedido; " +
+const INSTRUCOES = "Dados da app Agrotecnia (ex-Rega Coco; só leitura; a rega de emergência acabou a 30/11/2026 e os seus dados ficam como histórico). Para as actividades de campo actuais use agro_progresso, cavaroda, cavaroda_campos, morbidas, medicoes_area, sobrevivencia, acompanhamentos e dias_sem_rega; para as áreas de expansão use expansao_areas e expansao_registos; para a rega, comece por ler_dados com tipo 'resumo' para o período pedido; " +
   "use 'equipas' para o dia de cada equipa e 'regas' para o detalhe; para o painel use rondas, cumprimento, meta, tempos, chegadas, nunca_agua, plantas_vivas, constrangimentos e tuktuks; " +
   "para o mapa use limites e percursos (ou link_geojson) e para o planeamento planos. Não invente números: se um dado não vem nas respostas, diga que falta.";
 

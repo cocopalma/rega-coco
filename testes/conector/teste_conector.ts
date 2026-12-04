@@ -58,3 +58,13 @@ const ok25 = cr.linhas[0].entrada === "07:10" && cr.linhas[0].fotos.entrada === 
   && ma.total === 1 && ma.extra.por_aprovar_hoje.length === 1 && pg.linhas[0].pct_cavaroda === 8.9 && so.total === 1 && so.extra.feitos_antigos === 52
   && ["cavaroda","cavaroda_campos","sobrevivencia","morbidas","medicoes_area","agro_progresso"].every((t) => lst25.includes(t));
 console.log(ok25 ? "V2.5 OK" : "V2.5 FALHOU");
+
+// v2.6: áreas de expansão
+const ea = JSON.parse((await call("ler_dados", { tipo: "expansao_areas" })).content[0].text);
+const er = JSON.parse((await call("ler_dados", { tipo: "expansao_registos", de: "2026-12-04" })).content[0].text);
+console.log("expansao_areas:", JSON.stringify(ea.linhas[0]), "registos:", JSON.stringify(er.linhas), JSON.stringify(er.extra));
+const lst26 = (await (await fetch(B + "/mcp", { method: "POST", headers: H, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) })).json()).result.tools[0].inputSchema.properties.tipo.enum;
+const ok26 = ea.periodo.de === null && ea.linhas[0].ultima_avaliacao === "2026-12-04 10:20" && er.total === 2 && er.extra.fora_da_area === 1
+  && er.linhas[1].hora === "11:00" && er.linhas[1].dist_m === 120 && er.linhas[1].dentro_da_area === false && er.linhas[0].dentro_da_area === true
+  && er.linhas[1].fotos["2"] === "rega-fotos/u/expev-e1-1.jpg" && !("id" in er.linhas[0]) && ["expansao_areas", "expansao_registos"].every((t) => lst26.includes(t));
+console.log(ok26 ? "V2.6 OK" : "V2.6 FALHOU");

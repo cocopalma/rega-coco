@@ -1,6 +1,11 @@
 export const LOG: any[] = [];
 (globalThis as any).LOG = LOG;
 const P: any = {
+  // v2.6 áreas de expansão
+  expansao_areas: [{ area: "exp-mbuize", nome: "Área de expansão · Mbuize", ano: null, comunidade: null, ha: 213.46, estado: "prioritaria", estado_nota: "fecha até 05/12", estado_em: "2026-12-01T16:35:10+00:00", estado_por: "Valdo", nota: null, avaliacoes: 1, ultima_avaliacao: "2026-12-04T08:20:06+00:00", trabalhos_registados: 1, ultimo_trabalho: "2026-12-04T08:20:06+00:00" }],
+  expansao_registos: [
+    { registo: "avaliacao", id: "r1", area_id: "exp-mbuize", area: "Mbuize", comunidade: null, feito_em: "2026-12-04T08:20:06+00:00", quem: "Raul", lat: -10.6, lon: 40.5, precisao_m: 4, dist_m: 0, trabalho: null, limpeza: "parcial", agua: "nenhuma", dono_situacao: "varios", fotos: ["u/exp-r1-0.jpg"] },
+    { registo: "trabalho", id: "e1", area_id: "exp-mbuize", area: "Mbuize", comunidade: null, feito_em: "2026-12-04T09:00:00+00:00", quem: "Paulo", lat: -10.6, lon: 40.5, precisao_m: 5, dist_m: 120.4, trabalho: "limpeza", fotos: ["u/expev-e1-0.jpg", "u/expev-e1-1.jpg"] }],
   // v2.5 Agrotecnia
   cavaroda: [{ id: "a1", data: "2026-11-30", area_id: "PR1-1", produtor: "A", comunidade: "Quiwia", zona: null, equipa: "Alafo", activista_id: "x", tecnico: "Guidion", supervisor: "Raul",
     motivo: "rega_desligada", entrada_em: "2026-11-30T05:10:00Z", saida_em: "2026-11-30T07:00:00Z", pessoas: 4, cavaroda: 50, mulching: 40, plantas_campo: 90, excedente: 0, manutencao: true, quem: "Alafo",
