@@ -2099,7 +2099,7 @@ const LIMPEZA_EXP = [['limpa', 'Está limpa'], ['parcial', 'Só uma parte está 
 const GARANTE_EXP = [['sim', 'Sim'], ['nao', 'Não'], ['nao_sabe', 'Não sabe']];
 const AGUA_EXP = [['furo', 'Furo'], ['poco', 'Poço'], ['linha_agua', 'Linha de água / baixa'], ['tanque', 'Tanque'], ['nenhuma', 'Não há água'], ['outra', 'Outra']];
 const AGUA_QUEM_EXP = [['dono', 'O dono da área'], ['projecto', 'O projecto'], ['por_decidir', 'Ainda não se sabe']];   // v312 (Valdo: a pergunta «Quem faz ou paga a água?» não tinha nexo)
-const DONO_EXP = [['engajado', 'Engajado'], ['interessado', 'Interessado'], ['por_contactar', 'Por contactar'], ['nao_interessado', 'Não interessado']];
+const DONO_EXP = [['engajado', 'Engajado'], ['interessado', 'Interessado'], ['por_contactar', 'Por contactar'], ['nao_interessado', 'Não interessado'], ['sem_dono', 'Sem dono ou dono desconhecido'], ['varios', 'Vários produtores dentro da área']];   // v330
 const txtOp = (L, v) => (L.find((x) => x[0] === v) || [null, v || '—'])[1];
 const haM2 = (m2) => (m2 / 1e4).toLocaleString(LOC, { maximumFractionDigits: 2 });
 function cartaoEstadoExp(e) {
@@ -2209,20 +2209,20 @@ function ecraRegExp(eid, r) {
   folha(`<h2>📋 Avaliação da área de expansão</h2>${r?.camara ? AVISO_CAMARA : ''}<p class="pequeno sem-trad">${esc(e.nome)}</p>
     <div id="rx2-pos"></div>
     <label>Limpeza da área (obrigatório)</label>${escolha('rx2-limp', LIMPEZA_EXP)}
-    <div id="rx2-gar-b"><label>O dono garante que limpa a área?</label>${escolha('rx2-gar', GARANTE_EXP)}</div>
+    <div id="rx2-gar-b"><label>O dono garante que limpa a área? (opcional)</label>${escolha('rx2-gar', GARANTE_EXP)}</div>
     <div class="cartao" id="rx2-med" style="margin-top:8px"><h3 style="font-size:14px;margin:0 0 4px">📐 Medir no campo</h3>
-      <p class="pequeno" style="margin:0 0 6px">Ande pela borda com o telefone, como na medição dos campos. Se só uma parte está limpa, meça as duas: primeiro a parte limpa, depois a área total.</p>
-      <p class="pequeno" style="margin:0 0 6px">Se uma área for grande demais para andar à volta, escreva a estimativa só dessa e meça a outra.</p>
+      <p class="pequeno" style="margin:0 0 6px">Opcional. Se conseguir, ande pela borda com o telefone, como na medição dos campos: a parte limpa e a área total.</p>
+      <p class="pequeno" style="margin:0 0 6px">Se a área for grande demais para andar à volta, escreva uma estimativa ou deixe em branco: a avaliação grava na mesma.</p>
       ${linhaMed('limpa', 'Parte limpa')}${linhaMed('total', 'Área total')}
-      <details style="margin-top:6px"><summary class="pequeno">Não consegue medir? Escreva uma estimativa</summary>
+      <details style="margin-top:6px"><summary class="pequeno">Não consegue medir? Escreva uma estimativa (opcional)</summary>
       <label>Hectares limpos (estimativa)<input id="rx2-hal" type="number" inputmode="decimal" min="0" step="0.1"></label>
       <label>Hectares totais (estimativa)<input id="rx2-hat" type="number" inputmode="decimal" min="0" step="0.1"></label></details></div>
     <label>Água (obrigatório)</label>${escolha('rx2-agua', AGUA_EXP)}
     <label>Se for preciso abrir um furo ou poço, quem fica responsável?</label>${escolha('rx2-aquem', AGUA_QUEM_EXP)}
     <label>Até quando fica pronto o furo ou poço?<input id="rx2-apz" type="date"></label>
     <textarea id="rx2-aobs" rows="2" placeholder="Água: observação (ex.: furo prometido pelo dono, 2 furos)"></textarea>
-    <label>Dono da área<input id="rx2-dono" autocomplete="off" placeholder="Nome do dono"></label>
-    <label>Situação do dono</label>${escolha('rx2-dsit', DONO_EXP)}
+    <label>Dono da área (opcional)<input id="rx2-dono" autocomplete="off" placeholder="Nome do dono, se se souber"></label>
+    <label>Situação do dono (opcional)</label>${escolha('rx2-dsit', DONO_EXP)}
     <label>O que falta fazer<textarea id="rx2-falta" rows="2" placeholder="Ex.: limpar mais 6 ha; abrir o furo; engajar os vizinhos"></textarea></label>
     <label>Prazo<input id="rx2-prazo" type="date"></label>
     <label>Outras informações<textarea id="rx2-notas" rows="3" placeholder="Tudo o que for importante e não está acima"></textarea></label>
@@ -2287,12 +2287,7 @@ async function gravarRegExp(eid) {
   const r = rascLer('rascExp') || {}, med = r.med || {};
   if (!r.limpeza) return msg('Diga se a área está limpa.');
   if (!r.agua) return msg('Diga que água há na área.');
-  // v328 (04/12/2026, Valdo: «Pode ser sim»): com só uma parte limpa, cada área pode ser medida ou estimada (ex.: medir a parte limpa e estimar a área total, grande demais para andar à volta)
-  if (r.limpeza === 'parcial') {
-    const temL = !!med.limpa || +r.haL > 0, temT = !!med.total || +r.haT > 0;
-    if (!temL || !temT) return msg(!temL && !temT ? 'Só uma parte está limpa: meça a parte limpa e a área total, ou escreva a estimativa em hectares.'
-      : !temL ? 'Falta a parte limpa: meça-a ou escreva a estimativa em hectares.' : 'Falta a área total: meça-a ou escreva a estimativa em hectares.');
-  }
+  // v330 (04/12/2026, Valdo): medir e estimar são opcionais (áreas grandes demais para andar à volta) e o dono também; só a limpeza, a água e o GPS são obrigatórios
   let pos = r.pos && Date.now() - r.pos.t < 10 * 60000 ? r.pos : null;   // v329: GPS obrigatório, lido no momento
   if (!pos) { $('#rx2-msg').innerHTML = '<div class="msg info">A ler o GPS para marcar onde está…</div>'; pos = await lerPosRegExp(eid); if (!$('#rx2-msg')) return; $('#rx2-msg').innerHTML = ''; }
   if (!pos) return msg('Sem posição do GPS: a avaliação precisa da posição onde está. Vá para céu aberto e toque em «Ler de novo a posição».');
