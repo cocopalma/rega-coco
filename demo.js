@@ -453,6 +453,9 @@
     gravar_estado_telefone: () => null,   // v302
     definir_plantio_teste: (a) => { DB.pltTeste = !!a.p_ligado; return DB.pltTeste; },
     painel_plantio: (a) => painelPlt(a.p_de, a.p_ate, !!a.p_teste),
+    plantio_hoje: (a) => { const t = !!a.p_teste; if (t && papel === 'activista') return { data: dia(0), teste: true, metas: null, registos: [] };   // v333
+      const L = (DB.plt || []).filter((x) => !x.removido && !!x.teste === t && x.data === dia(0) && (t || papel !== 'activista' || x.activista_id === A1));
+      return { data: dia(0), teste: t, metas: DB.pltMetas || null, registos: L.map((x) => { const ar = (DB.areas || []).find((y) => y.id === x.area_id) || {}; return { ...x, produtor: ar.produtor, pr: ar.pr, area_n: ar.area_n, comunidade: ar.comunidade, zona: ar.zona, eu: true }; }) }; },
     // v279: estado da cava-roda por campo (lista e mapa sem rega) e medições da área no painel
     cavaroda_por_campo: () => { const m = new Map(); for (const x of (DB.act || []).filter((y) => !y.removido)) { const o = m.get(x.area_id) || { area_id: x.area_id, cavaroda: 0, mulching: 0, ultima: null, concluido: false }; o.cavaroda += x.cavaroda || 0; o.mulching += x.mulching || 0; if (!o.ultima || x.data > o.ultima) o.ultima = x.data; m.set(x.area_id, o); }
       for (const k of (DB.conc || []).filter((y) => !y.removido)) { const o = m.get(k.area_id) || { area_id: k.area_id, cavaroda: 0, mulching: 0, ultima: null }; o.concluido = true; m.set(k.area_id, o); } return [...m.values()]; },

@@ -900,7 +900,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -6829,6 +6829,7 @@ async function desenharHoje(o) {
   const P = [], ok = (x) => Promise.resolve(x).catch(() => {});
   let pReg = null;
   if (rede && ['activista', 'tecnico', 'supervisor', 'gestor'].includes(papel)) P.push(ok(carregarAvisos()));
+  if (rede && !regaOn()) P.push(ok(carregarPltHoje(!auto)));   // v333: plantio de hoje
   if (papel === 'activista') {
     if (rede) pReg = sb.from('registos_rega').select('id,area_id,activista_id,data,teste,pessoas,entrada_em,saida_em,plantas_regadas,plantas_20l,alerta,agua_em,tuk_chegada,tuk_extra').eq('data', h).order('entrada_em');
   } else {
@@ -6855,7 +6856,7 @@ async function desenharHoje(o) {
       <div class="lin"><span>Pessoas hoje</span><b>${j ? textoEquipa(j.pessoas, tamanhoEquipa(S.perfil.activista_id)) : '—'} <button class="chip" onclick="ecraJornada()">${j ? 'Alterar' : 'Registar'}</button></b></div>${j ? linhaFaltaram(S.perfil.activista_id) : ''}
       ${linhaAgua()}
       ${linhaChuva('Chuva (pluviómetro)')}
-      ${rg || todos.length ? `<div class="lin"><span>Campos regados hoje</span><b>${todos.length}</b></div><div class="lin"><span>Plantas regadas hoje</span><b>${num(tot)}</b></div><div class="lin"><span>Por enviar</span><b>${local.length}</b></div>` : ''}${linhaActHoje()}${linhaMeta(metaHoje(S.perfil.activista_id, todos))}</div>`;
+      ${rg || todos.length ? `<div class="lin"><span>Campos regados hoje</span><b>${todos.length}</b></div><div class="lin"><span>Plantas regadas hoje</span><b>${num(tot)}</b></div><div class="lin"><span>Por enviar</span><b>${local.length}</b></div>` : ''}${linhaActHoje()}${linhaPltActHoje()}${linhaMeta(metaHoje(S.perfil.activista_id, todos))}</div>`;
     html += todos.map((x) => { const a = S.areas.find((y) => y.id === x.area_id) || {}; return `<div class="item"><div><div class="nome">${esc(a.produtor)}</div><div class="sub">${fmtHora(x.entrada_em)}–${fmtHora(x.saida_em)} · ${num(x.plantas_regadas)} plantas${x.agua_em ? ' · água ' + fmtHora(x.agua_em) : ''}${x.alerta ? ' · fora da lista' : ''}</div></div></div>`; }).join('');
   } else {
     if (!MEU_DIA() && ['tecnico', 'supervisor'].includes(papel)) html = cartaoMeuDia() + cartaoApoio() + cartaoMonitoria() + html;
@@ -6894,8 +6895,8 @@ async function desenharHoje(o) {
     }
   }
   // v212 (H1–H4): técnico e supervisor — «O meu dia» como lista de tarefas no topo e o resto em «Mais»
-  if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoMaisHoje(html);
-  else html = cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
+  if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoPltHoje() + cartaoMaisHoje(html);
+  else html = cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
   S.hojeRega = { d: h, html };                           // para voltar a "Rega hoje" sem esperar
   if (veRecontagens() && !MEU_DIA() && vistaActual() !== 'rega') return;   // mudou para as recontagens enquanto carregava
   html = cartaoMensagens() + cartaoAvisosPush() + (veRecontagens() && !MEU_DIA() ? abasHoje('rega') : '') + html;
@@ -7767,7 +7768,7 @@ async function enviarPlt() {
     const r = await sb.rpc('gravar_plantio', { p: { ...p, foto_entrada: cam.entrada, foto_durante: cam.durante, foto_saida: cam.saida } });
     if (r.error && erroPassageiro(r.error)) return r.error.message;
     if (r.error) { LS.set('filaPlt', filaPlt().map((y) => y.id === x.id ? { ...y, _enviadas: cam } : y)); marcarRecusa('filaPlt', x, r.error, 'plantio_registos'); continue; }
-    LS.set('filaPlt', filaPlt().filter((y) => y.id !== x.id)); if (!r.data?.ja) somarPltTot(x.area_id, x.etapa, x.quantidade || 0, !!x.teste);
+    LS.set('filaPlt', filaPlt().filter((y) => y.id !== x.id)); if (!r.data?.ja) somarPltTot(x.area_id, x.etapa, x.quantidade || 0, !!x.teste); guardarPltEnviado(x);
     for (const t of ['entrada', 'durante', 'saida']) { try { await FOTOS.apagar(`plt-${x.id}-${t}`); } catch {} }
   }
   for (const x of [...filaMudas()].sort((p, q) => (p._recusa ? 1 : 0) - (q._recusa ? 1 : 0))) {
@@ -7899,6 +7900,63 @@ function ecraAnularConclusao(id, cid) {
 const temAct = (e) => !!(e && (e.actividade || e.plantio));
 const linhaPltEquipa = (e) => e.plantio ? `<div class="pequeno" style="margin:0 0 6px 8px">🌳 ${ETAPAS_PLT.filter(([k]) => e.plantio[k]).map(([k, , q]) => `<span>${q}</span> ${num(e.plantio[k])}`).join(' · ')} (${num(e.plantio.campos || 0)} <span>campos</span>)</div>` : '';
 const nomeActEq = (e) => [e.actividade ? '🌱 <span>Cava-roda e mulching</span>' : '', e.plantio ? '🌳 <span>Plantio</span>' : ''].filter(Boolean).join(' · ');
+// ===== v333 (04/12/2026, Valdo: «Aprovo o desenho»; «Ainda não há plantio, pode é se testar o plantio»): o plantio de hoje no Hoje =====
+// Técnico, supervisor e gestor: uma tabela por equipa e etapa (campos, quanto fez hoje, meta do dia, %, pessoas). Activista: uma linha por
+// etapa («Abertura de covas: 120 de 200 (60 %)»). Servidor: plantio_hoje (real e, com o plantio em teste, os testes) + o que está no telefone.
+// Meta do dia = meta por pessoa por dia (config plantio_metas) × pessoas; enquanto não houver metas, «por definir».
+let _pltHojeEm = 0;
+async function carregarPltHoje(forcar) {
+  const papel = S.perfil?.papel, real = camposPlantio().length > 0, teste = pltTesteOn();
+  if (!navigator.onLine || !(real || teste) || !['activista', 'tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(papel)) return;
+  if (!forcar && Date.now() - _pltHojeEm < 60000) return; _pltHojeEm = Date.now();
+  const [r, t] = await Promise.all([real ? sb.rpc('plantio_hoje', { p_teste: false }) : Promise.resolve({ data: null }), teste ? sb.rpc('plantio_hoje', { p_teste: true }) : Promise.resolve({ data: null })]);
+  const v = { d: hojeISO(), real: r.error ? (LS.get('pltHoje') || {}).real || null : r.data, teste: t.error ? (LS.get('pltHoje') || {}).teste || null : t.data };
+  if (v.real?.metas || v.teste?.metas) v.metas = v.real?.metas || v.teste?.metas;
+  LS.set('pltHoje', v);
+}
+const metaPltDia = (k) => { const m = (LS.get('pltHoje') || {}).metas; const v = m && +m[k]; return v > 0 ? v : null; };
+// v333: o que este telefone já enviou (2 dias), para o Hoje não perder o registo enquanto o servidor não é lido outra vez
+function guardarPltEnviado(x) { const L = (LS.get('pltEnviados', []) || []).filter((y) => y.data >= diaDe(Date.now() - 86400000) && y.id !== x.id); const { fotos, _enviadas, _recusa, ...r } = x; L.push(r); LS.set('pltEnviados', L.slice(-200)); }
+// registos de hoje: servidor + fila do telefone (por enviar) + os enviados por este telefone, sem repetir
+function regsPltHoje(teste) {
+  const h = hojeISO(), c = LS.get('pltHoje') || {}, srv = c.d === h ? ((teste ? c.teste : c.real)?.registos || []) : [];
+  const ids = new Set(srv.map((x) => x.id)), eu = S.perfil?.nome || '';
+  const loc = [...filaPlt().map((x) => ({ ...x, _fila: true })), ...(LS.get('pltEnviados', []) || [])].filter((x) => !!x.teste === !!teste && x.data === h && !ids.has(x.id) && ids.add(x.id)).map((x) => { const a = (S.areas || []).find((y) => y.id === x.area_id) || {};
+    return { ...x, equipa: x.activista_id ? nomeAct(x.activista_id) : null, quem: eu, eu: true, produtor: a.produtor || x.produtor, pr: a.pr, area_n: a.area_n, comunidade: a.comunidade, local: !!x._fila }; });
+  return [...srv, ...loc];
+}
+function gruposPltHoje(L, teste) {
+  const g = new Map();
+  for (const x of L) { const ke = teste ? 'u:' + (x.quem || '') : (x.activista_id || 'u:' + (x.quem || '')), k = ke + '|' + x.etapa;
+    const o = g.get(k) || { eq: teste ? `🧪 ${x.quem || ''}` : (x.equipa || `${x.quem || ''} (sem equipa)`), ke, etapa: x.etapa, q: 0, campos: new Map(), local: 0 };
+    o.q += x.quantidade || 0; o.campos.set(x.area_id, x.produtor || x.area_id); if (x.local) o.local++; g.set(k, o); }
+  const pes = new Map(); for (const x of L) { const ke = teste ? 'u:' + (x.quem || '') : (x.activista_id || 'u:' + (x.quem || '')); pes.set(ke, Math.max(pes.get(ke) || 0, x.pessoas || 0)); }
+  return [...g.values()].map((o) => ({ ...o, pessoas: pes.get(o.ke) || 0 })).sort((a, b) => a.eq.localeCompare(b.eq) || ETAPAS_PLT.findIndex((e) => e[0] === a.etapa) - ETAPAS_PLT.findIndex((e) => e[0] === b.etapa));
+}
+const metaTxtPlt = (o) => { const m = metaPltDia(o.etapa); return m && o.pessoas ? m * o.pessoas : null; };
+function tabelaPltHoje(teste) {
+  const G = gruposPltHoje(regsPltHoje(teste), teste), c = pltCurso(), emCurso = c && !!c.teste === !!teste;
+  if (!G.length && !emCurso) return teste ? '<p class="pequeno">🧪 <span>Nenhum registo de teste do plantio hoje.</span></p>' : '<p class="pequeno"><span>Nenhum registo do plantio hoje.</span></p>';
+  const linhas = G.map((o) => { const mt = metaTxtPlt(o), pct = mt ? Math.round(100 * o.q / mt) : null;
+    return `<tr><td class="sem-trad">${esc(o.eq)}</td><td>${nomeEtapa(o.etapa)}</td><td class="sem-trad">${[...o.campos.values()].map(esc).join(', ')}</td><td class="n">${num(o.q)}${o.local ? ' <span class="pequeno">(no telefone)</span>' : ''}</td>
+      <td class="n">${mt ? num(mt) : '<span class="pequeno">por definir</span>'}</td><td class="n">${pct != null ? `<b style="color:${pct >= 100 ? 'var(--ok,#2e7d32)' : pct >= 70 ? '#b26a00' : '#c62828'}">${pct} %</b>` : '—'}</td><td class="n">${o.pessoas || '—'}</td></tr>`; }).join('');
+  return (G.length ? `<div style="overflow-x:auto" id="plt-hoje-${teste ? 't' : 'r'}"><table><tr><th>Equipa</th><th>Etapa</th><th>Campos</th><th class="n">Hoje</th><th class="n">Meta do dia</th><th class="n">%</th><th class="n">Pessoas</th></tr>${linhas}</table></div>` : '')
+    + (emCurso ? `<p class="pequeno">🌳 <span>Tem em curso neste telefone:</span> ${nomeEtapa(c.etapa)} · <span class="sem-trad">${esc(((S.areas || []).find((a) => a.id === c.area_id) || {}).produtor || '')}</span></p>` : '')
+    + `<p class="pequeno"><span>Hoje = covas marcadas, abertas ou preparadas, ou mudas plantadas.</span> ${metaPltDia('demarcacao') || metaPltDia('abertura') || metaPltDia('preparacao') || metaPltDia('plantio') ? '<span>Meta do dia = meta por pessoa por dia × pessoas.</span>' : '<span>A meta do dia aparece quando as metas por etapa estiverem definidas.</span>'}</p>`;
+}
+function cartaoPltHoje() {
+  const papel = S.perfil?.papel; if (!['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(papel)) return '';
+  const real = camposPlantio().length > 0, teste = pltTesteOn(); if (!real && !teste) return '';
+  return `<div class="cartao" id="hoje-plt"><h2>🌳 <span>Plantio de hoje</span></h2>${real ? tabelaPltHoje(false) : ''}${teste ? `${real ? '<h3 style="font-size:14px;margin:10px 0 4px">🧪 <span>Testes</span></h3>' : `<div class="msg info">🧪 <span>Ainda não há campos da campanha de 2027: aqui aparecem os registos de teste de hoje (não contam para as equipas).</span></div>`}${tabelaPltHoje(true)}` : ''}</div>`;
+}
+// activista: uma linha por etapa feita hoje pela sua equipa
+function linhaPltActHoje() {
+  if (!camposPlantio().length) return '';
+  const G = gruposPltHoje(regsPltHoje(false).filter((x) => x.activista_id === S.perfil?.activista_id), false);
+  if (!G.length) return `<div class="lin"><span>Plantio hoje</span><b>—</b></div>`;
+  return G.map((o) => { const mt = metaTxtPlt(o);
+    return `<div class="lin"><span>🌳 ${nomeEtapa(o.etapa)}</span><b>${num(o.q)}${mt ? ` <span>de</span> ${num(mt)} (${Math.round(100 * o.q / mt)} %)` : ` <span class="pequeno">· <span>meta por definir</span></span>`}</b></div>`; }).join('');
+}
 const linhaActEquipa = (e) => linhaPltEquipa(e) + (!e.actividade ? '' : `<div class="pequeno" style="margin:0 0 6px 8px">🌱 <span>Cava-roda</span> ${num(e.actividade.cavaroda || 0)} · <span>Mulching</span> ${num(e.actividade.mulching || 0)} (${num(e.actividade.campos || 0)} <span>campos</span>)</div>`);
 // v195 (02/11/2026, sugestão do Raul pelo 💡 às 09:47): ao confirmar uma rega com ⚠️, contou menos plantas vivas do que as regadas
 // e a app mandava "corrigir na ficha", mas não encontrava onde (a lista das regas fica no fim da ficha). Agora abre logo a correcção.

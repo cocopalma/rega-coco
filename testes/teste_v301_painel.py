@@ -60,7 +60,7 @@ with sync_playwright() as p:
     else:
         verif(TXT[0] in t and "150" in t and "160" in t, "2 cartões: demarcação 150, mudas 160")
         verif("20" in pg.inner_text("#d-plt-ins") and "30" in pg.inner_text("#d-plt-ins"), "3 insumos 20 kg e 30 kg")
-        verif(pg.locator("#t-plt-eq table").count() == 1 and "30" in pg.inner_text("#t-plt-eq"), "4 por equipa: 150 / 5 = 30 por pessoa por dia")
+        verif(pg.locator("#t-plt-eq table").count() == 1 and "30" in pg.text_content("#t-plt-eq"), "4 por equipa: 150 / 5 = 30 por pessoa por dia")
         verif(TXT[1] in pg.inner_text("#plt-teste-bar"), "5 botão «Ver os registos de teste (2)»")
         pg.click("#b-plt-teste"); pg.wait_for_timeout(1500)
         verif(TXT[2] in pg.inner_text("#plt-teste-bar") and "40" in pg.inner_text("#k-plt"), "6 registos de teste: aviso e 40 covas")
