@@ -7270,6 +7270,7 @@ function ecraActMotivo(id) {
   if (actCurso()) return abrirFicha(actCurso().area_id);
   if (pltCurso()) return abrirFicha(pltCurso().area_id);   // v300
   if (!podeComecar(actDe(a))) return abrirFicha(id, `<div class="msg erro">${MSG_DEPOIS}</div>`);
+  if (!confirmarActRepetida(a)) return;   // v332
   const tec = !souActivista() && !!a.activista_id;   // v288: campo sem activista = sem equipa, não se pergunta porque regista pela equipa
   // v277: com a rega desligada não se pergunta porque não há rega (motivo «rega_desligada»); o activista passa logo à entrada
   if (!regaOn() && !tec) { S.actPend = { id, motivo: 'rega_desligada', motivo_texto: null, motivo_tecnico: null }; return actEntrada(id); }
@@ -7297,6 +7298,20 @@ function ecraActMotivo(id) {
     S.actPend = { id, motivo: k, motivo_texto: txt || null, motivo_tecnico: mtec };
     actEntrada(id);
   };
+}
+// v332 (04/12/2026, sugestão do Samugi pelo 💡): com a rega desligada o botão começa logo a entrada; depois de marcar o fim,
+// um toque no mesmo campo começava outra cava-roda por engano. Campo já trabalhado hoje ou com tudo feito → confirmar antes.
+function actHojeNoCampo(id) {
+  const h = hojeISO();
+  return [...filaAct(), ...(LS.get('actFeitas', []) || [])].filter((x) => x.area_id === id && (x.data || diaDe(x.entrada_em)) === h);
+}
+function confirmarActRepetida(a) {
+  const hoje = actHojeNoCampo(a.id), t = totaisAct(a.id), n = plantasN(a), completo = n > 0 && t.c >= n && t.m >= n;
+  if (!hoje.length && !completo) return true;
+  const fim = hoje.map((x) => x.saida_em).filter(Boolean).sort().pop();
+  const txt = (hoje.length ? `Já marcou cava-roda e mulching neste campo hoje${fim ? ` (fim às ${fmtHora(fim)})` : ''}.` : 'A cava-roda e o mulching deste campo já estão completos.')
+    + ' Começar outra vez neste campo? Se quer ir para outro campo, toque em «Cancelar» e abra o outro campo.';
+  return confirm(txt);
 }
 // 2. início do dia (activista) e entrada com GPS
 async function actEntrada(id) {
@@ -7463,7 +7478,7 @@ async function enviarAct() {
     if (r.error && erroPassageiro(r.error)) return r.error.message;
     if (r.error) { LS.set('filaAct', filaAct().map((y) => y.id === x.id ? { ...y, _enviadas: cam } : y)); marcarRecusa('filaAct', x, r.error, 'actividades_campo'); continue; }
     LS.set('filaAct', filaAct().filter((y) => y.id !== x.id)); somarActTot(x.area_id, x.cavaroda || 0, x.mulching || 0); S._crEnviado = true;
-    { const sem = new Date(Date.now() - 7 * 864e5).toISOString(); LS.set('actFeitas', [...(LS.get('actFeitas', []) || []).filter((y) => (y.entrada_em || '') >= sem && y.id !== x.id), { id: x.id, area_id: x.area_id, entrada_em: x.entrada_em, cavaroda: x.cavaroda || 0, mulching: x.mulching || 0 }]); }   // v277: para o Hoje
+    { const sem = new Date(Date.now() - 7 * 864e5).toISOString(); LS.set('actFeitas', [...(LS.get('actFeitas', []) || []).filter((y) => (y.entrada_em || '') >= sem && y.id !== x.id), { id: x.id, area_id: x.area_id, entrada_em: x.entrada_em, saida_em: x.saida_em || null, cavaroda: x.cavaroda || 0, mulching: x.mulching || 0 }]); }   // v277: para o Hoje
     for (const t of ['entrada', 'durante', 'saida']) { try { await FOTOS.apagar(`act-${x.id}-${t}`); } catch {} }
     const ex = r.data?.excedente; if (ex && (ex.cavaroda || ex.mulching)) aviso(`Manutenção: o total do campo ${produtor || x.area_id} chegou às plantas vivas; ${num((ex.cavaroda || 0) + (ex.mulching || 0))} plantas a mais não contaram no total.`, 'info');
   }

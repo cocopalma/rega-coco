@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // v240
     "Resumo por": "Summary by", "Lista": "List", "Sem comunidade": "No community", "Sem equipa": "No team", "Sem supervisor": "No supervisor", "equipa": "team", "Sem campos com estes filtros.": "No fields with these filters.",
     // cc-manutencao-15h30
-    "Ainda sem rega · pode começar até às 15:00": "No watering yet · can start until 15:00", "Activar horas extras hoje para a equipa de": "Activate overtime today for the team of",
+    "Ainda sem rega · pode começar até às 15:00": "No watering yet · can start until 15:00", "Já marcou cava-roda e mulching neste campo hoje. Começar outra vez neste campo? Se quer ir para outro campo, toque em «Cancelar» e abra o outro campo.": "You already recorded ring weeding and mulching in this field today. Start again in this field? If you want to go to another field, tap «Cancel» and open the other field.", "A cava-roda e o mulching deste campo já estão completos. Começar outra vez neste campo? Se quer ir para outro campo, toque em «Cancelar» e abra o outro campo.": "Ring weeding and mulching in this field are already complete. Start again in this field? If you want to go to another field, tap «Cancel» and open the other field.", "Activar horas extras hoje para a equipa de": "Activate overtime today for the team of",
     // cc-manutencao-etiquetas
     "Esconder etiquetas": "Hide labels", "Tocar para fechar a etiqueta": "Tap to close the label", "Toque num campo para ver a etiqueta; toque outra vez para abrir a ficha.": "Tap a field to see its label; tap again to open the field sheet.",
     // cc-manutencao-horas-extras
@@ -683,6 +683,8 @@ document.addEventListener('DOMContentLoaded', () => {
     'No período escolhido. Espera = minutos entre a entrada no campo e a chegada da água.': 'In the chosen period. Wait = minutes between field entry and water arrival.',
   });
   const R = [
+    // v332
+    [/^Já marcou cava-roda e mulching neste campo hoje \(fim às (\d\d:\d\d)\)\. Começar outra vez neste campo\? Se quer ir para outro campo, toque em «Cancelar» e abra o outro campo\.$/, "You already recorded ring weeding and mulching in this field today (finished at $1). Start again in this field? If you want to go to another field, tap «Cancel» and open the other field."],
     // v329
     [/^Trabalho registado, fora da área \(a (.+) da borda\)\.$/, "Work recorded, outside the area ($1 from the edge)."],
     [/^Avaliação registada, fora da área \(a (.+) da borda\)\.$/, "Assessment recorded, outside the area ($1 from the edge)."],

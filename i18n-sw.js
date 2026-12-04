@@ -83,7 +83,7 @@ window.I18N_SW_D = {
     // v240
     "Resumo por": "Muhtasari kwa", "Lista": "Orodha", "Sem comunidade": "Hakuna jamii", "Sem equipa": "Hakuna timu", "Sem supervisor": "Hakuna msimamizi", "equipa": "timu", "Sem campos com estes filtros.": "Hakuna mashamba kwa vichujio hivi.",
     // cc-manutencao-15h30
-    "Ainda sem rega · pode começar até às 15:00": "Bado hakuna umwagiliaji · inaweza kuanza hadi saa 15:00", "Activar horas extras hoje para a equipa de": "Washa saa za ziada leo kwa timu ya",
+    "Ainda sem rega · pode começar até às 15:00": "Bado hakuna umwagiliaji · inaweza kuanza hadi saa 15:00", "Já marcou cava-roda e mulching neste campo hoje. Começar outra vez neste campo? Se quer ir para outro campo, toque em «Cancelar» e abra o outro campo.": "Tayari umerekodi palizi ya mzunguko na matandazo katika shamba hili leo. Uanze tena katika shamba hili? Ukitaka kwenda shamba lingine, gusa «Ghairi» na ufungue shamba lingine.", "A cava-roda e o mulching deste campo já estão completos. Começar outra vez neste campo? Se quer ir para outro campo, toque em «Cancelar» e abra o outro campo.": "Palizi ya mzunguko na matandazo katika shamba hili tayari imekamilika. Uanze tena katika shamba hili? Ukitaka kwenda shamba lingine, gusa «Ghairi» na ufungue shamba lingine.", "Activar horas extras hoje para a equipa de": "Washa saa za ziada leo kwa timu ya",
     // cc-manutencao-etiquetas
     "Esconder etiquetas": "Ficha lebo", "Tocar para fechar a etiqueta": "Gusa ili kufunga lebo", "Toque num campo para ver a etiqueta; toque outra vez para abrir a ficha.": "Gusa shamba kuona lebo yake; gusa tena kufungua fomu ya shamba.",
     // cc-manutencao-horas-extras
@@ -2154,6 +2154,8 @@ window.I18N_SW_D = {
 "No período escolhido. Espera = minutos entre a entrada no campo e a chegada da água.": "Katika kipindi kilichochaguliwa. Kusubiri = dakika kati ya kuingia shambani na kuwasili kwa maji."
 };
 window.I18N_SW_R = (tr) => [
+    // v332
+    [/^Já marcou cava-roda e mulching neste campo hoje \(fim às (\d\d:\d\d)\)\. Começar outra vez neste campo\? Se quer ir para outro campo, toque em «Cancelar» e abra o outro campo\.$/, "Tayari umerekodi palizi ya mzunguko na matandazo katika shamba hili leo (ilimalizika saa $1). Uanze tena katika shamba hili? Ukitaka kwenda shamba lingine, gusa «Ghairi» na ufungue shamba lingine."],
     // v329
     [/^Trabalho registado, fora da área \(a (.+) da borda\)\.$/, "Kazi imerekodiwa, nje ya eneo ($1 kutoka ukingoni)."],
     [/^Avaliação registada, fora da área \(a (.+) da borda\)\.$/, "Tathmini imerekodiwa, nje ya eneo ($1 kutoka ukingoni)."],
