@@ -438,6 +438,7 @@
       return { ok: true, falhas: (a.p_falhas || []).length }; },
     // v300: plantio (4 etapas) e chegada das mudas, guardados na base de exemplo
     gravar_plantio: (a) => { const x = a.p || {}; DB.plt ||= []; if (DB.plt.some((y) => y.id === x.id)) return { id: x.id, ja: true };
+      if (x.etapa === 'preparacao_plantio') { const r = RPC.gravar_plantio({ p: { ...x, etapa: 'preparacao' } }); RPC.gravar_plantio({ p: { ...x, etapa: 'plantio', id: x.id + '-plantio' } }); return r; }   // v335
       const ins = x.etapa === 'preparacao' ? { calcario_kg: Math.round(x.quantidade * 20) / 100, superfosfato_kg: Math.round(x.quantidade * 30) / 100, hidrogel_kg: Math.round(x.quantidade * 20) / 1000 } : null;
       if (x.teste && (DB.pltTeste === false || !['tecnico', 'supervisor', 'gestor'].includes(papel))) throw new Error('sem acesso');   // v301
       if (x.teste) { x.activista_id = null; x.motivo_tecnico = null; }

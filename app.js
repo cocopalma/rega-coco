@@ -7493,6 +7493,14 @@ async function enviarAct() {
 // (tuk-tuk com o código, camião ou tractor), fotografia e GPS. Tudo funciona sem rede (filas filaPlt e filaMudas).
 const ETAPAS_PLT = [['demarcacao', 'Demarcação', 'Covas marcadas', '📍'], ['abertura', 'Abertura de covas', 'Covas abertas', '⛏'],
   ['preparacao', 'Preparação das covas', 'Covas preparadas', '🧪'], ['plantio', 'Plantio', 'Mudas plantadas', '🌳']];
+// v335 (05/12/2026, Valdo: «A preparação e plantio devem estar juntos sempre»): regista-se num só registo, «Preparação e plantio» (uma só
+// quantidade: covas preparadas e plantadas). O servidor guarda as duas etapas (preparação com os insumos, e plantio), por isso os totais
+// continuam por etapa. Meta do dia (plantio_metas, por equipa): soma das partes do dia de cada etapa (quantidade ÷ meta da etapa); a
+// preparação e o plantio contam como uma só tarefa (em cada campo, a maior das duas quantidades ÷ meta da preparação).
+const ET_PP = 'preparacao_plantio';
+const ETAPAS_REG = [ETAPAS_PLT[0], ETAPAS_PLT[1], [ET_PP, 'Preparação e plantio', 'Covas preparadas e plantadas', '🌳']];
+const ETAPAS_DIA = [ETAPAS_PLT[0], ETAPAS_PLT[1], ['pp', 'Preparação e plantio', 'Covas preparadas e plantadas', '🌳']];
+const etapaDia = (k) => (k === 'preparacao' || k === 'plantio' || k === ET_PP ? 'pp' : k);
 const TRANSP_PLT = [['tuktuk', '🛺 Tuk-tuk'], ['camiao', '🚚 Camião'], ['tractor', '🚜 Tractor']];
 const DOSES_PLT = { calcario: 0.2, superfosfato: 0.3, hidrogel: 0.02 };   // só se o telefone ainda não tem a config do servidor
 // v316 (02/12/2026, Guidion: «a app está congelada»): com 1 900 campos, ler o telefone (localStorage) uma vez por campo, várias vezes por
@@ -7522,8 +7530,8 @@ function botoesPltTeste(a) {
 const pltCurso = () => LS.get('pltCurso');
 const filaPlt = () => LS.get('filaPlt', []) || [];
 const filaMudas = () => LS.get('filaMudas', []) || [];
-const nomeEtapa = (k) => (ETAPAS_PLT.find((e) => e[0] === k) || [k, k])[1];
-const qtdEtapa = (k) => (ETAPAS_PLT.find((e) => e[0] === k) || [k, k, 'Quantidade'])[2];
+const nomeEtapa = (k) => ([...ETAPAS_PLT, ...ETAPAS_REG, ...ETAPAS_DIA].find((e) => e[0] === k) || [k, k])[1];
+const qtdEtapa = (k) => ([...ETAPAS_PLT, ...ETAPAS_REG, ...ETAPAS_DIA].find((e) => e[0] === k) || [k, k, 'Quantidade'])[2];
 const FOTOS_PLT = { entrada: 'Fotografia do início', durante: 'Fotografia durante o trabalho', saida: 'Fotografia do fim' };
 // insumos da preparação das covas: covas × dose por cova
 const insumosPlt = (covas) => { const d = pltCfg().doses; return { calcario_kg: Math.round(covas * d.calcario * 100) / 100, superfosfato_kg: Math.round(covas * d.superfosfato * 100) / 100, hidrogel_kg: Math.round(covas * d.hidrogel * 1000) / 1000 }; };
@@ -7541,11 +7549,11 @@ async function carregarPltTot() {
 // totais do campo: servidor (pltTot) + o que ainda está no telefone
 function totaisPlt(id, teste = false) {   // v301: teste = só os registos de teste (pltTotT); senão só os reais
   const t = { demarcacao: 0, abertura: 0, preparacao: 0, plantio: 0, mudas: 0, ...((LS.get(teste ? 'pltTotT' : 'pltTot', {}) || {})[id] || {}) };
-  for (const x of filaPlt()) if (x.area_id === id && !!x.teste === teste) t[x.etapa] = (t[x.etapa] || 0) + (x.quantidade || 0);
+  for (const x of filaPlt()) if (x.area_id === id && !!x.teste === teste) for (const k of x.etapa === ET_PP ? ['preparacao', 'plantio'] : [x.etapa]) t[k] = (t[k] || 0) + (x.quantidade || 0);
   for (const x of filaMudas()) if (x.area_id === id && !!x.teste === teste) t.mudas = (t.mudas || 0) + (x.mudas || 0);
   return t;
 }
-function somarPltTot(id, k, q, teste = false) { const ch = teste ? 'pltTotT' : 'pltTot', o = LS.get(ch, {}) || {}, t = o[id] || {}; t[k] = (t[k] || 0) + q; o[id] = t; LS.set(ch, o); }
+function somarPltTot(id, k, q, teste = false) { const ch = teste ? 'pltTotT' : 'pltTot', o = LS.get(ch, {}) || {}, t = o[id] || {}; for (const e of k === ET_PP ? ['preparacao', 'plantio'] : [k]) t[e] = (t[e] || 0) + q; o[id] = t; LS.set(ch, o); }
 // situação do campo na vista «Plantio»: a etapa mais adiantada com trabalho
 function situacaoPlt(a) {
   const t = totaisPlt(a.id, pltTeste(a)), c = pltCurso();   // v326: fora da campanha do plantio, os registos de teste
@@ -7575,12 +7583,12 @@ function ecraPltEtapa(id, teste = false) {
   if (teste && !pltTeste(a)) return abrirFicha(id);
   if (!teste && !podeComecar(actDe(a))) return abrirFicha(id, `<div class="msg erro">${MSG_DEPOIS}</div>`);
   const tec = !teste && !souActivista() && !!a.activista_id, t = totaisPlt(id, teste);
-  const prox = (ETAPAS_PLT.find(([k]) => !t[k]) || ETAPAS_PLT[3])[0];
+  const prox = !t.demarcacao ? 'demarcacao' : !t.abertura ? 'abertura' : ET_PP;   // v335
   folha(`<h2>🌳 Plantio${teste ? ' <span>(teste)</span>' : ''}</h2><p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || '')}-${a.area_n ?? '—'}</span> · ${esc(a.comunidade || '')}</p>
     ${teste ? AVISO_PLT_TESTE : ''}<div class="cartao" style="margin:6px 0">${linhasPlt(id, teste)}</div>
     ${teste ? '<p class="pequeno">Como no plantio a sério: fotografia no início, durante e no fim, e o GPS no campo.</p>' : '<div class="msg info"><span>Conta como dia de trabalho. Como na manutenção: fotografia no início, durante e no fim, e o GPS no campo.</span></div>'}
     ${tec ? `<div class="msg info"><span>Fica registado em nome da equipa de</span> <b class="sem-trad">${esc(nomeAct(a.activista_id))}</b>, <span>como feito por si.</span></div>` : ''}
-    <label>Que etapa vão fazer agora? (obrigatório)</label><div class="chips" id="pl-et">${ETAPAS_PLT.map(([k, n, , ic]) => `<button class="chip${k === prox ? ' on' : ''}" data-k="${k}">${ic} ${n}</button>`).join('')}</div>
+    <label>Que etapa vão fazer agora? (obrigatório)</label><div class="chips" id="pl-et">${ETAPAS_REG.map(([k, n, , ic]) => `<button class="chip${k === prox ? ' on' : ''}" data-k="${k}">${ic} ${n}</button>`).join('')}</div>
     ${tec ? `<label>Porque regista pela equipa? (obrigatório)</label><div class="chips" id="pl-tec">${MOTIVOS_TEC.slice(0, 2).concat('Outro motivo').map((m, k) => `<button class="chip" data-k="${k}">${m}</button>`).join('')}</div>
       <textarea id="pl-ttx" rows="2" placeholder="Explique (obrigatório em «Outro motivo»)"></textarea>` : ''}
     <button class="btn" id="pl-ok">Continuar</button><button class="btn sec" onclick="abrirFicha('${esc(id)}')">Voltar</button>`);
@@ -7677,12 +7685,12 @@ function ecraFimPlt(msg = '', r = null) {
 // avisos (não bloqueiam): mais do que a etapa anterior; plantio acima das mudas que chegaram; insumos da preparação
 function avisoPlt() {
   const x = pltCurso(), e = $('#pf-aviso'); if (!x || !e) return;
-  const q = parseInt($('#pf-q')?.value, 10) || 0, t = totaisPlt(x.area_id, !!x.teste), i = ETAPAS_PLT.findIndex((y) => y[0] === x.etapa);
+  const q = parseInt($('#pf-q')?.value, 10) || 0, t = totaisPlt(x.area_id, !!x.teste), et = x.etapa === ET_PP ? 'preparacao' : x.etapa, i = ETAPAS_PLT.findIndex((y) => y[0] === et);
   const av = [];
-  if (i > 0) { const [ka, na, qa] = ETAPAS_PLT[i - 1]; if (t[x.etapa] + q > t[ka]) av.push(`<span>Com estas, ficam</span> ${num(t[x.etapa] + q)} <span>neste campo, mais do que as</span> ${num(t[ka])} <span>${qa.toLowerCase()}</span> <span>na etapa anterior</span> (<span>${na}</span>).`); }
-  if (x.etapa === 'plantio' && t.plantio + q > t.mudas) av.push(`<span>Ficam</span> ${num(t.plantio + q)} <span>mudas plantadas, mais do que as</span> ${num(t.mudas)} <span>mudas registadas como chegadas ao campo.</span>`);
+  if (i > 0) { const [ka, na, qa] = ETAPAS_PLT[i - 1]; if (t[et] + q > t[ka]) av.push(`<span>Com estas, ficam</span> ${num(t[et] + q)} <span>neste campo, mais do que as</span> ${num(t[ka])} <span>${qa.toLowerCase()}</span> <span>na etapa anterior</span> (<span>${na}</span>).`); }
+  if ((x.etapa === 'plantio' || x.etapa === ET_PP) && t.plantio + q > t.mudas) av.push(`<span>Ficam</span> ${num(t.plantio + q)} <span>mudas plantadas, mais do que as</span> ${num(t.mudas)} <span>mudas registadas como chegadas ao campo.</span>`);
   e.innerHTML = (av.length ? `<div class="msg info" id="pf-av">⚠️ ${av.join('<br>')} <span>Confirme os números (pode guardar na mesma).</span></div>` : '')
-    + (x.etapa === 'preparacao' && q > 0 ? `<div class="msg info" id="pf-ins">🧪 <span>Insumos para</span> ${num(q)} <span>covas</span>: ${textoInsumos(insumosPlt(q))}<div class="pequeno"><span>Doses por cova do orçamento 2026-27 (folha Insumos).</span></div></div>` : '');
+    + ((x.etapa === 'preparacao' || x.etapa === ET_PP) && q > 0 ? `<div class="msg info" id="pf-ins">🧪 <span>Insumos para</span> ${num(q)} <span>covas</span>: ${textoInsumos(insumosPlt(q))}<div class="pequeno"><span>Doses por cova do orçamento 2026-27 (folha Insumos).</span></div></div>` : '');
 }
 async function marcarFimPlt() {
   const x = pltCurso(); if (!x) return;
@@ -7799,7 +7807,7 @@ async function plantioDoCampo(id) {
   el.innerHTML = `<div class="cartao" style="margin-top:10px" id="plt-res"><h3 style="font-size:14px;margin:0 0 4px">🌳 <span>Plantio deste campo</span>${soTeste ? ' <span>(teste)</span>' : ''}</h3>${linhasPlt(id, soTeste)}
     ${R.map((c) => `<div style="padding:4px 0;border-top:1px solid var(--linha,#e5e5e5)"><div><b>${nomeEtapa(c.etapa)}</b> · ${fmtData(c.data)} ${fmtHora(c.entrada_em)}–${fmtHora(c.saida_em)} · <b>${num(c.quantidade)}</b> <span>${qtdEtapa(c.etapa).toLowerCase()}</span>${tt(c)}${c.local ? ' · <span class="pequeno">por enviar</span>' : ''}</div>
       <div class="pequeno">${c.pessoas ? `${num(c.pessoas)} <span>pessoas</span> · ` : ''}<span class="sem-trad">${esc(c.equipa || c.quem || '')}</span>${c.motivo_tecnico ? ` · 🤝 <span class="sem-trad">${esc(c.motivo_tecnico)}</span>` : ''}${c.observacao ? ` · <span class="sem-trad">${esc(c.observacao)}</span>` : ''}</div>
-      ${c.etapa === 'preparacao' ? `<div class="pequeno">🧪 ${textoInsumos(c.insumos && c.insumos.calcario_kg != null ? c.insumos : insumosPlt(c.quantidade || 0))}</div>` : ''}
+      ${c.etapa === 'preparacao' || c.etapa === ET_PP ? `<div class="pequeno">🧪 ${textoInsumos(c.insumos && c.insumos.calcario_kg != null ? c.insumos : insumosPlt(c.quantidade || 0))}</div>` : ''}
       ${c.local ? '' : `<div>${foto(c, 'entrada')}${foto(c, 'durante')}${foto(c, 'saida')}</div>`}</div>`).join('')}
     ${M.map((m) => `<div style="padding:4px 0;border-top:1px solid var(--linha,#e5e5e5)"><div>🚚 <b>${num(m.mudas)}</b> <span>mudas chegaram</span> · ${fmtData((m.chegada_em || '').slice(0, 10))} ${fmtHora(m.chegada_em)}${tt(m)}${m.local ? ' · <span class="pequeno">por enviar</span>' : ''}</div>
       <div class="pequeno"><span>${(TRANSP_PLT.find((t) => t[0] === m.transporte) || ['', m.transporte])[1]}</span>${m.veiculo ? ` <span class="sem-trad">${esc(m.veiculo)}</span>` : ''} · <span class="sem-trad">${esc(m.equipa || m.quem || '')}</span>${m.observacao ? ` · <span class="sem-trad">${esc(m.observacao)}</span>` : ''}</div>
@@ -7916,7 +7924,7 @@ async function carregarPltHoje(forcar) {
   if (v.real?.metas || v.teste?.metas) v.metas = v.real?.metas || v.teste?.metas;
   LS.set('pltHoje', v);
 }
-const metaPltDia = (k) => { const m = (LS.get('pltHoje') || {}).metas; const v = m && +m[k]; return v > 0 ? v : null; };
+const metaPltDia = (k) => { const m = (LS.get('pltHoje') || {}).metas; const v = m && +m[k === 'pp' || k === ET_PP ? 'preparacao' : k]; return v > 0 ? v : null; };
 // v333: o que este telefone já enviou (2 dias), para o Hoje não perder o registo enquanto o servidor não é lido outra vez
 function guardarPltEnviado(x) { const L = (LS.get('pltEnviados', []) || []).filter((y) => y.data >= diaDe(Date.now() - 86400000) && y.id !== x.id); const { fotos, _enviadas, _recusa, ...r } = x; L.push(r); LS.set('pltEnviados', L.slice(-200)); }
 // registos de hoje: servidor + fila do telefone (por enviar) + os enviados por este telefone, sem repetir
@@ -7929,23 +7937,30 @@ function regsPltHoje(teste) {
 }
 function gruposPltHoje(L, teste) {
   const g = new Map();
-  for (const x of L) { const ke = teste ? 'u:' + (x.quem || '') : (x.activista_id || 'u:' + (x.quem || '')), k = ke + '|' + x.etapa;
-    const o = g.get(k) || { eq: teste ? `🧪 ${x.quem || ''}` : (x.equipa || `${x.quem || ''} (sem equipa)`), ke, etapa: x.etapa, q: 0, campos: new Map(), local: 0 };
-    o.q += x.quantidade || 0; o.campos.set(x.area_id, x.produtor || x.area_id); if (x.local) o.local++; g.set(k, o); }
+  for (const x of L) { const ke = teste ? 'u:' + (x.quem || '') : (x.activista_id || 'u:' + (x.quem || '')), ed = etapaDia(x.etapa), k = ke + '|' + ed;
+    const o = g.get(k) || { eq: teste ? `🧪 ${x.quem || ''}` : (x.equipa || `${x.quem || ''} (sem equipa)`), ke, etapa: ed, q: 0, campos: new Map(), cp: new Map(), local: 0 };
+    if (ed === 'pp') { const c = o.cp.get(x.area_id) || { p: 0, l: 0 }; if (x.etapa !== 'plantio') c.p += x.quantidade || 0; if (x.etapa !== 'preparacao') c.l += x.quantidade || 0; o.cp.set(x.area_id, c); }   // v335: em cada campo, a maior das duas
+    else o.q += x.quantidade || 0;
+    o.campos.set(x.area_id, x.produtor || x.area_id); if (x.local) o.local++; g.set(k, o); }
+  for (const o of g.values()) if (o.etapa === 'pp') o.q = [...o.cp.values()].reduce((n, c) => n + Math.max(c.p, c.l), 0);
   const pes = new Map(); for (const x of L) { const ke = teste ? 'u:' + (x.quem || '') : (x.activista_id || 'u:' + (x.quem || '')); pes.set(ke, Math.max(pes.get(ke) || 0, x.pessoas || 0)); }
-  return [...g.values()].map((o) => ({ ...o, pessoas: pes.get(o.ke) || 0 })).sort((a, b) => a.eq.localeCompare(b.eq) || ETAPAS_PLT.findIndex((e) => e[0] === a.etapa) - ETAPAS_PLT.findIndex((e) => e[0] === b.etapa));
+  return [...g.values()].map((o) => ({ ...o, pessoas: pes.get(o.ke) || 0 })).sort((a, b) => a.eq.localeCompare(b.eq) || ETAPAS_DIA.findIndex((e) => e[0] === a.etapa) - ETAPAS_DIA.findIndex((e) => e[0] === b.etapa));
 }
+// v335: a parte do dia de cada equipa = soma de (quantidade ÷ meta) das etapas desse dia
+function diaPltEquipas(G) { const m = new Map(); for (const o of G) { const mt = metaTxtPlt(o), d = m.get(o.ke) || { eq: o.eq, f: 0, falta: false, n: 0 }; d.n++; if (mt) d.f += o.q / mt; else d.falta = true; m.set(o.ke, d); } return m; }
 const metaPltPorEq = () => ((LS.get('pltHoje') || {}).metas || {}).por === 'equipa';
 const metaTxtPlt = (o) => { const m = metaPltDia(o.etapa); return !m ? null : metaPltPorEq() ? m : (o.pessoas ? m * o.pessoas : null); };
 function tabelaPltHoje(teste) {
   const G = gruposPltHoje(regsPltHoje(teste), teste), c = pltCurso(), emCurso = c && !!c.teste === !!teste;
   if (!G.length && !emCurso) return teste ? '<p class="pequeno">🧪 <span>Nenhum registo de teste do plantio hoje.</span></p>' : '<p class="pequeno"><span>Nenhum registo do plantio hoje.</span></p>';
-  const linhas = G.map((o) => { const mt = metaTxtPlt(o), pct = mt ? Math.round(100 * o.q / mt) : null;
+  const cor = (pct) => `<b style="color:${pct >= 100 ? 'var(--ok,#2e7d32)' : pct >= 70 ? '#b26a00' : '#c62828'}">${pct} %</b>`, DIA = diaPltEquipas(G);
+  const linhas = G.map((o, i) => { const mt = metaTxtPlt(o), pct = mt ? Math.round(100 * o.q / mt) : null, d = DIA.get(o.ke), ult = !G[i + 1] || G[i + 1].ke !== o.ke;
+    const tot = ult && d && d.n > 1 ? `<tr class="plt-dia"><td class="sem-trad">${esc(o.eq)}</td><td colspan="4"><b>Dia (soma das etapas)</b></td><td class="n">${d.falta ? '—' : cor(Math.round(100 * d.f))}</td><td class="n">${o.pessoas || '—'}</td></tr>` : '';
     return `<tr><td class="sem-trad">${esc(o.eq)}</td><td>${nomeEtapa(o.etapa)}</td><td class="sem-trad">${[...o.campos.values()].map(esc).join(', ')}</td><td class="n">${num(o.q)}${o.local ? ' <span class="pequeno">(no telefone)</span>' : ''}</td>
-      <td class="n">${mt ? num(mt) : '<span class="pequeno">por definir</span>'}</td><td class="n">${pct != null ? `<b style="color:${pct >= 100 ? 'var(--ok,#2e7d32)' : pct >= 70 ? '#b26a00' : '#c62828'}">${pct} %</b>` : '—'}</td><td class="n">${o.pessoas || '—'}</td></tr>`; }).join('');
+      <td class="n">${mt ? num(mt) : '<span class="pequeno">por definir</span>'}</td><td class="n">${pct != null ? cor(pct) : '—'}</td><td class="n">${o.pessoas || '—'}</td></tr>${tot}`; }).join('');
   return (G.length ? `<div style="overflow-x:auto" id="plt-hoje-${teste ? 't' : 'r'}"><table><tr><th>Equipa</th><th>Etapa</th><th>Campos</th><th class="n">Hoje</th><th class="n">Meta do dia</th><th class="n">%</th><th class="n">Pessoas</th></tr>${linhas}</table></div>` : '')
     + (emCurso ? `<p class="pequeno">🌳 <span>Tem em curso neste telefone:</span> ${nomeEtapa(c.etapa)} · <span class="sem-trad">${esc(((S.areas || []).find((a) => a.id === c.area_id) || {}).produtor || '')}</span></p>` : '')
-    + `<p class="pequeno"><span>Hoje = covas marcadas, abertas ou preparadas, ou mudas plantadas.</span> ${metaPltDia('demarcacao') || metaPltDia('abertura') || metaPltDia('preparacao') || metaPltDia('plantio') ? (metaPltPorEq() ? '<span>Meta do dia = meta por equipa por dia.</span>' : '<span>Meta do dia = meta por pessoa por dia × pessoas.</span>') : '<span>A meta do dia aparece quando as metas por etapa estiverem definidas.</span>'}</p>`;
+    + `<p class="pequeno"><span>Hoje = covas marcadas, abertas, ou preparadas e plantadas.</span> ${metaPltDia('demarcacao') || metaPltDia('abertura') || metaPltDia('preparacao') || metaPltDia('plantio') ? (metaPltPorEq() ? '<span>Meta do dia = meta por equipa por dia.</span> <span>Num dia com várias etapas, a % do dia é a soma das partes de cada etapa.</span>' : '<span>Meta do dia = meta por pessoa por dia × pessoas.</span>') : '<span>A meta do dia aparece quando as metas por etapa estiverem definidas.</span>'}</p>`;
 }
 function cartaoPltHoje() {
   const papel = S.perfil?.papel; if (!['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(papel)) return '';
@@ -7957,8 +7972,10 @@ function linhaPltActHoje() {
   if (!camposPlantio().length) return '';
   const G = gruposPltHoje(regsPltHoje(false).filter((x) => x.activista_id === S.perfil?.activista_id), false);
   if (!G.length) return `<div class="lin"><span>Plantio hoje</span><b>—</b></div>`;
+  const d = [...diaPltEquipas(G).values()][0];
   return G.map((o) => { const mt = metaTxtPlt(o);
-    return `<div class="lin"><span>🌳 ${nomeEtapa(o.etapa)}</span><b>${num(o.q)}${mt ? ` <span>de</span> ${num(mt)} (${Math.round(100 * o.q / mt)} %)` : ` <span class="pequeno">· <span>meta por definir</span></span>`}</b></div>`; }).join('');
+    return `<div class="lin"><span>🌳 ${nomeEtapa(o.etapa)}</span><b>${num(o.q)}${mt ? ` <span>de</span> ${num(mt)} (${Math.round(100 * o.q / mt)} %)` : ` <span class="pequeno">· <span>meta por definir</span></span>`}</b></div>`; }).join('')
+    + (d && d.n > 1 && !d.falta ? `<div class="lin" id="plt-dia-act"><span>🎯 <span>Dia (soma das etapas)</span></span><b>${Math.round(100 * d.f)} %</b></div>` : '');
 }
 const linhaActEquipa = (e) => linhaPltEquipa(e) + (!e.actividade ? '' : `<div class="pequeno" style="margin:0 0 6px 8px">🌱 <span>Cava-roda</span> ${num(e.actividade.cavaroda || 0)} · <span>Mulching</span> ${num(e.actividade.mulching || 0)} (${num(e.actividade.campos || 0)} <span>campos</span>)</div>`);
 // v195 (02/11/2026, sugestão do Raul pelo 💡 às 09:47): ao confirmar uma rega com ⚠️, contou menos plantas vivas do que as regadas

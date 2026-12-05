@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=334">
+<link rel="icon" href="icon-192.png?v=335">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -277,7 +277,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <p class="desc" id="d-plt-ins"></p>
     <div id="plt-per"><h3 style="margin:14px 0 6px">Quanto se fez no período</h3>
     <div class="abas-cm" id="plt-modo" role="group"><button type="button" data-m="tot">Totais</button><button type="button" data-m="com">Por comunidade</button><button type="button" data-m="eq">Por equipa</button></div>
-    <div class="abas-cm" id="plt-et" role="group"><button type="button" data-e="demarcacao">📍 Demarcação</button><button type="button" data-e="abertura">⛏ Abertura de covas</button><button type="button" data-e="preparacao">🧪 Preparação das covas</button><button type="button" data-e="plantio">🌳 Plantio</button></div>
+    <div class="abas-cm" id="plt-et" role="group"><button type="button" data-e="demarcacao">📍 Demarcação</button><button type="button" data-e="abertura">⛏ Abertura de covas</button><button type="button" data-e="pp">🌳 Preparação e plantio</button><button type="button" data-e="dia">🎯 Dia (todas as etapas)</button></div>
     <div id="plt-escolha" hidden><label class="pequeno">Ver por dia: <select id="plt-sel"></select></label></div>
     <div id="g-plt"></div><p class="desc" id="d-plt-g"></p>
     <details><summary id="s-plt-tab">Ver a tabela</summary><div class="tabela" id="t-plt-grp" style="max-height:none"></div></details>
@@ -346,10 +346,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=334"></script>
-<script src="i18n.js?v=334"></script>
+<script src="i18n-sw.js?v=335"></script>
+<script src="i18n.js?v=335"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=334"></script>
+<script src="demo.js?v=335"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1327,7 +1327,23 @@ function desenharPlantio() {
 // plantio_metas, por pessoa por dia; tabela «Agrotecnia — dados do plantio 2027», folha «Metas por etapa»).
 let PLT_MODO = (() => { try { return localStorage.getItem('rega.painel.pltModo') || 'tot'; } catch { return 'tot'; } })(), PLT_ET = 'demarcacao', PLT_ET_ESC = false, PLT_SEL = '';
 let META_PLT = (() => { try { return JSON.parse(localStorage.getItem('rega.painel.metasPlt') || 'null'); } catch { return null; } })();
-const metaPlt = (k) => { const v = META_PLT && +META_PLT[k]; return v > 0 ? v : null; };
+const metaPlt = (k) => { if (k === 'dia') return ['demarcacao', 'abertura', 'preparacao'].every((e) => metaPlt(e)) ? 1 : null; const v = META_PLT && +META_PLT[k === 'pp' ? 'preparacao' : k]; return v > 0 ? v : null; };
+// v335 (05/12/2026, Valdo: «A preparação e plantio devem estar juntos sempre»; as etapas podem misturar-se no mesmo dia): «Preparação e
+// plantio» = em cada campo e dia, a maior das duas quantidades (a app grava as duas com o mesmo número). «Dia (todas as etapas)» = em cada
+// dia de cada equipa, soma das partes do dia: covas marcadas ÷ meta + covas abertas ÷ meta + preparadas e plantadas ÷ meta da preparação.
+const ETAPAS_G = [['demarcacao', 'Covas marcadas'], ['abertura', 'Covas abertas'], ['pp', 'Covas preparadas e plantadas'], ['dia', '% do dia (soma das etapas)']];
+function regsEtapaPlt(R, et, nomeEq) {
+  if (et !== 'pp' && et !== 'dia') return R.filter((x) => x.etapa === et);
+  const m = new Map();
+  for (const x of R) { if (x.etapa !== 'preparacao' && x.etapa !== 'plantio') continue; const k = nomeEq(x) + '|' + x.data + '|' + x.area_id;
+    const o = m.get(k) || { ...x, etapa: 'pp', p: 0, l: 0, pessoas: 0 }; if (x.etapa === 'preparacao') o.p += x.quantidade || 0; else o.l += x.quantidade || 0; o.pessoas = Math.max(o.pessoas, x.pessoas || 0); m.set(k, o); }
+  const pp = [...m.values()].map((o) => ({ ...o, quantidade: Math.max(o.p, o.l) }));
+  if (et === 'pp') return pp;
+  const d = new Map();
+  for (const x of [...R.filter((y) => y.etapa === 'demarcacao' || y.etapa === 'abertura'), ...pp]) { const mt = metaPlt(x.etapa); if (!mt) continue; const k = nomeEq(x) + '|' + x.data;
+    const o = d.get(k) || { ...x, etapa: 'dia', quantidade: 0, pessoas: 0 }; o.quantidade += (x.quantidade || 0) / mt; o.pessoas = Math.max(o.pessoas, x.pessoas || 0); d.set(k, o); }
+  return [...d.values()];
+}
 // v334 (05/12/2026, Valdo: «140 covas por hectare»; cada campo 140 covas; por equipa por dia: demarcação e abertura 3 campos, preparação e
 // plantio 5 campos, no mesmo dia): com plantio_metas.por = 'equipa', a meta é por equipa por dia e a % conta os dias de trabalho das equipas.
 const metaPorEq = () => !!(META_PLT && META_PLT.por === 'equipa');
@@ -1340,19 +1356,21 @@ async function carregarMetasPlt() {
 function desenharPltGrp(X) {
   const modo = $('#plt-modo'); if (!modo || !X) return;
   const R = (X.registos || []), nomeEq = (x) => x.equipa || (PLT_T ? (x.quem ? 'Teste · ' + x.quem : 'Teste') : 'Sem equipa');
-  if (!PLT_ET_ESC && !R.some((x) => x.etapa === PLT_ET)) { const e = ETAPAS_P.find(([k]) => R.some((x) => x.etapa === k)); if (e) PLT_ET = e[0]; }   // a 1.ª etapa com registos, até a pessoa escolher
+  if (!PLT_ET_ESC && !regsEtapaPlt(R, PLT_ET, nomeEq).length) { const e = ETAPAS_G.find(([k]) => regsEtapaPlt(R, k, nomeEq).length); if (e) PLT_ET = e[0]; }   // a 1.ª etapa com registos, até a pessoa escolher
   modo.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === PLT_MODO));
   $('#plt-et').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.e === PLT_ET));
-  const rot = (ETAPAS_P.find((e) => e[0] === PLT_ET) || ETAPAS_P[0])[1], unid = rot.toLowerCase();
+  const rot = (ETAPAS_G.find((e) => e[0] === PLT_ET) || ETAPAS_G[0])[1], unid = rot.toLowerCase(), DIA = PLT_ET === 'dia';
+  const fq = (q, ed) => (DIA ? (ed ? Math.round(100 * q / ed) + ' %' : '—') : num(q));   // no «Dia», q = soma das partes do dia de cada dia de equipa
   const k = PLT_MODO === 'com' ? 'comunidade' : PLT_MODO === 'eq' ? 'equipa' : null, sel = $('#plt-sel');
   $('#plt-escolha').hidden = !k;
   const porDia = (L) => { const m = new Map(); for (const x of L) { const o = m.get(x.data) || { data: x.data, q: 0, pd: 0, e: new Set() }; o.q += x.quantidade || 0; o.pd += x.pessoas || 0; o.e.add(nomeEq(x)); m.set(x.data, o); } return [...m.values()].map((o) => ({ ...o, ed: o.e.size })).sort((a, b) => a.data.localeCompare(b.data)); };
-  const gDia = (D) => colunas('#g-plt', D.slice(-31), { valor: (d) => d.q, rotulo: (d) => fmtData(d.data).slice(0, 5), fmt: num, dicaDe: (d) => [[num(d.q), unid], [fmtData(d.data)], [num(d.pd), 'pessoas-dia']] });
-  const tabDia = (D) => tabela('#t-plt-grp', [['Dia'], [rot, 1], ['Pessoas-dia', 1], ['Por pessoa por dia', 1], ...(metaPlt(PLT_ET) ? [['% da meta', 1]] : [])],
+  const gDia = (D) => colunas('#g-plt', D.slice(-31), { valor: (d) => (DIA ? Math.round(100 * d.q / (d.ed || 1)) : d.q), rotulo: (d) => fmtData(d.data).slice(0, 5), fmt: DIA ? (v) => v + ' %' : num, ...(DIA ? { ref: 100, refTxt: '100 %' } : {}), dicaDe: (d) => [[fq(d.q, d.ed), unid], [fmtData(d.data)], DIA ? [num(d.ed), 'equipas'] : [num(d.pd), 'pessoas-dia']] });
+  const tabDia = (D) => DIA ? tabela('#t-plt-grp', [['Dia'], ['Equipas com trabalho', 1], [rot, 1]], [...D].reverse().map((d) => [fmtData(d.data), num(d.ed), fq(d.q, d.ed)]))
+    : tabela('#t-plt-grp', [['Dia'], [rot, 1], ['Pessoas-dia', 1], ['Por pessoa por dia', 1], ...(metaPlt(PLT_ET) ? [['% da meta', 1]] : [])],
     [...D].reverse().map((d) => [fmtData(d.data), num(d.q), num(d.pd), d.pd ? num(Math.round(d.q / d.pd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(d.q, d.pd, PLT_ET, d.ed)] : [])]));
-  const RE = R.filter((x) => x.etapa === PLT_ET);
+  const RE = regsEtapaPlt(R, PLT_ET, nomeEq);
   if (!k) {
-    const PD = porDia(RE), D = (X.por_dia || []).map((d) => { const y = PD.find((z) => z.data === d.data) || {}; return { data: d.data, q: d[PLT_ET] || 0, pd: y.pd || 0, ed: y.ed || 0 }; }).filter((d) => d.q > 0);
+    const PD = porDia(RE), D = PLT_ET === 'pp' || DIA ? PD.filter((d) => d.q > 0) : (X.por_dia || []).map((d) => { const y = PD.find((z) => z.data === d.data) || {}; return { data: d.data, q: d[PLT_ET] || 0, pd: y.pd || 0, ed: y.ed || 0 }; }).filter((d) => d.q > 0);
     if (!D.length) { $('#g-plt').innerHTML = '<div class="vazio">Nenhum registo desta etapa no período.</div>'; $('#t-plt-grp').innerHTML = ''; $('#d-plt-g').textContent = ''; return; }
     gDia(D); tabDia(D); $('#s-plt-tab').textContent = 'Ver a tabela por dia'; $('#d-plt-g').textContent = 'Em cada dia do período.'; return;
   }
@@ -1363,10 +1381,12 @@ function desenharPltGrp(X) {
   sel.value = PLT_SEL;
   if (!G.length) { $('#g-plt').innerHTML = '<div class="vazio">Nenhum registo desta etapa no período.</div>'; $('#t-plt-grp').innerHTML = ''; $('#d-plt-g').textContent = ''; return; }
   if (PLT_SEL) { const D = porDia(RE.filter((x) => (k === 'equipa' ? nomeEq(x) : (x.comunidade || '—')) === PLT_SEL)); gDia(D); tabDia(D); $('#s-plt-tab').textContent = 'Ver a tabela por dia'; $('#d-plt-g').textContent = 'Em cada dia, só o grupo escolhido em «Ver por dia».'; return; }
-  barras('#g-plt', G, { valor: (o) => o.q, rotulo: (o) => o.k, texto: (o) => num(o.q), sub: (o) => `${num(o.dias)} dias · ${o.pd ? num(Math.round(o.q / o.pd)) : '—'} por pessoa por dia`, dicaDe: (o) => [[o.k], [num(o.q), unid], [num(o.campos), 'campos'], [num(o.dias), 'dias'], [num(o.pd), 'pessoas-dia']] });
+  if (DIA) G.sort((a, b) => b.q / (b.ed || 1) - a.q / (a.ed || 1));
+  barras('#g-plt', G, { valor: (o) => (DIA ? Math.round(100 * o.q / (o.ed || 1)) : o.q), rotulo: (o) => o.k, texto: (o) => fq(o.q, o.ed), ...(DIA ? { ref: 100, refTxt: '100 %' } : {}), sub: (o) => DIA ? `${num(o.ed)} dias de equipa` : `${num(o.dias)} dias · ${o.pd ? num(Math.round(o.q / o.pd)) : '—'} por pessoa por dia`, dicaDe: (o) => [[o.k], [fq(o.q, o.ed), unid], [num(o.campos), 'campos'], [num(o.dias), 'dias'], [num(o.pd), 'pessoas-dia']] });
   $('#s-plt-tab').textContent = k === 'equipa' ? 'Ver a tabela por equipa' : 'Ver a tabela por comunidade';
   $('#d-plt-g').innerHTML = '<span>Total do período. Escolha em «Ver por dia» para ver um grupo dia a dia.</span>' + (metasPltTxt() ? ' <span>' + metasPltTxt() + '</span>' : '');
   const tq = G.reduce((n, o) => n + o.q, 0), tpd = G.reduce((n, o) => n + o.pd, 0), ted = new Set(RE.map((x) => nomeEq(x) + '|' + x.data)).size;
+  if (DIA) { tabela('#t-plt-grp', [[k === 'equipa' ? 'Equipa (activista)' : 'Comunidade'], ['Dias de equipa com trabalho', 1], [rot, 1]], G.map((o) => [`<span class="sem-trad">${esc(o.k)}</span>`, num(o.ed), fq(o.q, o.ed)]).concat([['<b>Total</b>', num(ted), fq(tq, ted)]])); $('#d-plt-g').innerHTML = '<span>% do dia = em cada dia de cada equipa, soma das partes do dia de cada etapa (quantidade ÷ meta da etapa); a preparação e o plantio contam juntos. Aqui, a média dos dias de equipa.</span>'; return; }
   tabela('#t-plt-grp', [[k === 'equipa' ? 'Equipa (activista)' : 'Comunidade'], ['Campos', 1], ['Dias com trabalho', 1], [rot, 1], ['Pessoas-dia', 1], ['Por pessoa por dia', 1], ...(metaPlt(PLT_ET) ? [['% da meta', 1]] : [])],
     G.map((o) => [`<span class="sem-trad">${esc(o.k)}</span>`, num(o.campos), num(o.dias), num(o.q), num(o.pd), o.pd ? num(Math.round(o.q / o.pd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(o.q, o.pd, PLT_ET, o.ed)] : [])])
       .concat([['<b>Total</b>', num(new Set(RE.map((x) => x.area_id)).size), num(new Set(RE.map((x) => x.data)).size), num(tq), num(tpd), tpd ? num(Math.round(tq / tpd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(tq, tpd, PLT_ET, ted)] : [])]]));
