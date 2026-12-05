@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=333">
+<link rel="icon" href="icon-192.png?v=334">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -346,10 +346,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=333"></script>
-<script src="i18n.js?v=333"></script>
+<script src="i18n-sw.js?v=334"></script>
+<script src="i18n.js?v=334"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=333"></script>
+<script src="demo.js?v=334"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1311,7 +1311,7 @@ function desenharPlantio() {
   const rit = (x) => (x && x.pessoas_dia ? Math.round(x.quantidade / x.pessoas_dia) : '—');
   if (!Q.size) $('#t-plt-eq').innerHTML = '<div class="vazio">Nenhum registo no período.</div>';
   else tabela('#t-plt-eq', [['Equipa'], ...ETAPAS_P.flatMap(([k, r]) => [[r, 1], ['Por pessoa por dia', 1], ...(metaPlt(k) ? [['% da meta', 1]] : [])])],
-    [...Q.values()].sort((a, b) => (a.equipa || '').localeCompare(b.equipa || '')).map((o) => [o.equipa ? `<span class="sem-trad">${esc(o.equipa)}</span>` : '<span>Sem equipa (registado pelo técnico ou supervisor)</span>', ...ETAPAS_P.flatMap(([k]) => [num(o[k]?.quantidade || 0), rit(o[k]), ...(metaPlt(k) ? [pctMetaPlt(o[k]?.quantidade, o[k]?.pessoas_dia, k)] : [])])]));
+    [...Q.values()].sort((a, b) => (a.equipa || '').localeCompare(b.equipa || '')).map((o) => [o.equipa ? `<span class="sem-trad">${esc(o.equipa)}</span>` : '<span>Sem equipa (registado pelo técnico ou supervisor)</span>', ...ETAPAS_P.flatMap(([k]) => [num(o[k]?.quantidade || 0), rit(o[k]), ...(metaPlt(k) ? [pctMetaPlt(o[k]?.quantidade, o[k]?.pessoas_dia, k, o[k]?.dias)] : [])])]));
   $('#d-plt-eq').innerHTML = '<span>Por pessoa por dia = quantidade ÷ pessoas que trabalharam (soma de cada registo).</span>' + (metasPltTxt() ? ' <span>' + metasPltTxt() + '</span>' : '');
   const C = X.por_campo || [];
   const lk = (x, t) => `<a href="#" class="sem-trad" onclick="abrirCampoApp('${esc(x.area_id)}');return false">${esc(t)}</a>`;
@@ -1328,8 +1328,11 @@ function desenharPlantio() {
 let PLT_MODO = (() => { try { return localStorage.getItem('rega.painel.pltModo') || 'tot'; } catch { return 'tot'; } })(), PLT_ET = 'demarcacao', PLT_ET_ESC = false, PLT_SEL = '';
 let META_PLT = (() => { try { return JSON.parse(localStorage.getItem('rega.painel.metasPlt') || 'null'); } catch { return null; } })();
 const metaPlt = (k) => { const v = META_PLT && +META_PLT[k]; return v > 0 ? v : null; };
-const pctMetaPlt = (q, pd, k) => { const m = metaPlt(k); return m && pd ? Math.round(100 * (q || 0) / (m * pd)) + ' %' : '—'; };
-const metasPltTxt = () => ETAPAS_P.some(([k]) => metaPlt(k)) ? '% da meta = quantidade ÷ (meta por pessoa por dia × pessoas-dia).' : '';
+// v334 (05/12/2026, Valdo: «140 covas por hectare»; cada campo 140 covas; por equipa por dia: demarcação e abertura 3 campos, preparação e
+// plantio 5 campos, no mesmo dia): com plantio_metas.por = 'equipa', a meta é por equipa por dia e a % conta os dias de trabalho das equipas.
+const metaPorEq = () => !!(META_PLT && META_PLT.por === 'equipa');
+const pctMetaPlt = (q, pd, k, ed) => { const m = metaPlt(k), d = metaPorEq() ? ed : pd; return m && d ? Math.round(100 * (q || 0) / (m * d)) + ' %' : '—'; };
+const metasPltTxt = () => ETAPAS_P.some(([k]) => metaPlt(k)) ? (metaPorEq() ? '% da meta = quantidade ÷ (meta por equipa por dia × dias de trabalho das equipas).' : '% da meta = quantidade ÷ (meta por pessoa por dia × pessoas-dia).') : '';
 async function carregarMetasPlt() {
   try { const r = await sb.from('config').select('valor').eq('chave', 'plantio_metas').maybeSingle(); if (r.error) return;
     META_PLT = r.data ? r.data.valor : null; try { localStorage.setItem('rega.painel.metasPlt', JSON.stringify(META_PLT)); } catch {} desenharPlantio(); } catch {}
@@ -1343,18 +1346,18 @@ function desenharPltGrp(X) {
   const rot = (ETAPAS_P.find((e) => e[0] === PLT_ET) || ETAPAS_P[0])[1], unid = rot.toLowerCase();
   const k = PLT_MODO === 'com' ? 'comunidade' : PLT_MODO === 'eq' ? 'equipa' : null, sel = $('#plt-sel');
   $('#plt-escolha').hidden = !k;
-  const porDia = (L) => { const m = new Map(); for (const x of L) { const o = m.get(x.data) || { data: x.data, q: 0, pd: 0 }; o.q += x.quantidade || 0; o.pd += x.pessoas || 0; m.set(x.data, o); } return [...m.values()].sort((a, b) => a.data.localeCompare(b.data)); };
+  const porDia = (L) => { const m = new Map(); for (const x of L) { const o = m.get(x.data) || { data: x.data, q: 0, pd: 0, e: new Set() }; o.q += x.quantidade || 0; o.pd += x.pessoas || 0; o.e.add(nomeEq(x)); m.set(x.data, o); } return [...m.values()].map((o) => ({ ...o, ed: o.e.size })).sort((a, b) => a.data.localeCompare(b.data)); };
   const gDia = (D) => colunas('#g-plt', D.slice(-31), { valor: (d) => d.q, rotulo: (d) => fmtData(d.data).slice(0, 5), fmt: num, dicaDe: (d) => [[num(d.q), unid], [fmtData(d.data)], [num(d.pd), 'pessoas-dia']] });
   const tabDia = (D) => tabela('#t-plt-grp', [['Dia'], [rot, 1], ['Pessoas-dia', 1], ['Por pessoa por dia', 1], ...(metaPlt(PLT_ET) ? [['% da meta', 1]] : [])],
-    [...D].reverse().map((d) => [fmtData(d.data), num(d.q), num(d.pd), d.pd ? num(Math.round(d.q / d.pd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(d.q, d.pd, PLT_ET)] : [])]));
+    [...D].reverse().map((d) => [fmtData(d.data), num(d.q), num(d.pd), d.pd ? num(Math.round(d.q / d.pd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(d.q, d.pd, PLT_ET, d.ed)] : [])]));
   const RE = R.filter((x) => x.etapa === PLT_ET);
   if (!k) {
-    const D = (X.por_dia || []).map((d) => ({ data: d.data, q: d[PLT_ET] || 0, pd: (porDia(RE).find((y) => y.data === d.data) || {}).pd || 0 })).filter((d) => d.q > 0);
+    const PD = porDia(RE), D = (X.por_dia || []).map((d) => { const y = PD.find((z) => z.data === d.data) || {}; return { data: d.data, q: d[PLT_ET] || 0, pd: y.pd || 0, ed: y.ed || 0 }; }).filter((d) => d.q > 0);
     if (!D.length) { $('#g-plt').innerHTML = '<div class="vazio">Nenhum registo desta etapa no período.</div>'; $('#t-plt-grp').innerHTML = ''; $('#d-plt-g').textContent = ''; return; }
     gDia(D); tabDia(D); $('#s-plt-tab').textContent = 'Ver a tabela por dia'; $('#d-plt-g').textContent = 'Em cada dia do período.'; return;
   }
-  const g = new Map(); for (const x of RE) { const n = k === 'equipa' ? nomeEq(x) : (x.comunidade || '—'); const o = g.get(n) || { k: n, q: 0, pd: 0, d: new Set(), c: new Set() }; o.q += x.quantidade || 0; o.pd += x.pessoas || 0; o.d.add(x.data); o.c.add(x.area_id); g.set(n, o); }
-  const G = [...g.values()].map((o) => ({ ...o, dias: o.d.size, campos: o.c.size })).sort((a, b) => b.q - a.q || a.k.localeCompare(b.k));
+  const g = new Map(); for (const x of RE) { const n = k === 'equipa' ? nomeEq(x) : (x.comunidade || '—'); const o = g.get(n) || { k: n, q: 0, pd: 0, d: new Set(), c: new Set(), e: new Set() }; o.q += x.quantidade || 0; o.pd += x.pessoas || 0; o.d.add(x.data); o.c.add(x.area_id); o.e.add(nomeEq(x) + '|' + x.data); g.set(n, o); }
+  const G = [...g.values()].map((o) => ({ ...o, dias: o.d.size, campos: o.c.size, ed: o.e.size })).sort((a, b) => b.q - a.q || a.k.localeCompare(b.k));
   if (PLT_SEL && !g.has(PLT_SEL)) PLT_SEL = '';
   sel.innerHTML = `<option value="">${k === 'equipa' ? 'Comparar as equipas' : 'Comparar as comunidades'}</option>` + G.map((o) => `<option value="${esc(o.k)}" class="sem-trad">${esc(o.k)}</option>`).join('');
   sel.value = PLT_SEL;
@@ -1363,10 +1366,10 @@ function desenharPltGrp(X) {
   barras('#g-plt', G, { valor: (o) => o.q, rotulo: (o) => o.k, texto: (o) => num(o.q), sub: (o) => `${num(o.dias)} dias · ${o.pd ? num(Math.round(o.q / o.pd)) : '—'} por pessoa por dia`, dicaDe: (o) => [[o.k], [num(o.q), unid], [num(o.campos), 'campos'], [num(o.dias), 'dias'], [num(o.pd), 'pessoas-dia']] });
   $('#s-plt-tab').textContent = k === 'equipa' ? 'Ver a tabela por equipa' : 'Ver a tabela por comunidade';
   $('#d-plt-g').innerHTML = '<span>Total do período. Escolha em «Ver por dia» para ver um grupo dia a dia.</span>' + (metasPltTxt() ? ' <span>' + metasPltTxt() + '</span>' : '');
-  const tq = G.reduce((n, o) => n + o.q, 0), tpd = G.reduce((n, o) => n + o.pd, 0);
+  const tq = G.reduce((n, o) => n + o.q, 0), tpd = G.reduce((n, o) => n + o.pd, 0), ted = new Set(RE.map((x) => nomeEq(x) + '|' + x.data)).size;
   tabela('#t-plt-grp', [[k === 'equipa' ? 'Equipa (activista)' : 'Comunidade'], ['Campos', 1], ['Dias com trabalho', 1], [rot, 1], ['Pessoas-dia', 1], ['Por pessoa por dia', 1], ...(metaPlt(PLT_ET) ? [['% da meta', 1]] : [])],
-    G.map((o) => [`<span class="sem-trad">${esc(o.k)}</span>`, num(o.campos), num(o.dias), num(o.q), num(o.pd), o.pd ? num(Math.round(o.q / o.pd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(o.q, o.pd, PLT_ET)] : [])])
-      .concat([['<b>Total</b>', num(new Set(RE.map((x) => x.area_id)).size), num(new Set(RE.map((x) => x.data)).size), num(tq), num(tpd), tpd ? num(Math.round(tq / tpd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(tq, tpd, PLT_ET)] : [])]]));
+    G.map((o) => [`<span class="sem-trad">${esc(o.k)}</span>`, num(o.campos), num(o.dias), num(o.q), num(o.pd), o.pd ? num(Math.round(o.q / o.pd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(o.q, o.pd, PLT_ET, o.ed)] : [])])
+      .concat([['<b>Total</b>', num(new Set(RE.map((x) => x.area_id)).size), num(new Set(RE.map((x) => x.data)).size), num(tq), num(tpd), tpd ? num(Math.round(tq / tpd)) : '—', ...(metaPlt(PLT_ET) ? [pctMetaPlt(tq, tpd, PLT_ET, ted)] : [])]]));
 }
 // sequência das etapas por comunidade (por_campo = estado de hoje, todo o histórico)
 function desenharPltSeq(X) {

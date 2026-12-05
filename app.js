@@ -7904,6 +7904,8 @@ const nomeActEq = (e) => [e.actividade ? '🌱 <span>Cava-roda e mulching</span>
 // Técnico, supervisor e gestor: uma tabela por equipa e etapa (campos, quanto fez hoje, meta do dia, %, pessoas). Activista: uma linha por
 // etapa («Abertura de covas: 120 de 200 (60 %)»). Servidor: plantio_hoje (real e, com o plantio em teste, os testes) + o que está no telefone.
 // Meta do dia = meta por pessoa por dia (config plantio_metas) × pessoas; enquanto não houver metas, «por definir».
+// v334 (05/12/2026, Valdo: cada campo 140 covas; por equipa por dia: demarcação e abertura 3 campos, preparação e plantio 5 campos no mesmo dia):
+// com plantio_metas.por = 'equipa', a meta do dia é a da equipa (não se multiplica pelas pessoas).
 let _pltHojeEm = 0;
 async function carregarPltHoje(forcar) {
   const papel = S.perfil?.papel, real = camposPlantio().length > 0, teste = pltTesteOn();
@@ -7933,7 +7935,8 @@ function gruposPltHoje(L, teste) {
   const pes = new Map(); for (const x of L) { const ke = teste ? 'u:' + (x.quem || '') : (x.activista_id || 'u:' + (x.quem || '')); pes.set(ke, Math.max(pes.get(ke) || 0, x.pessoas || 0)); }
   return [...g.values()].map((o) => ({ ...o, pessoas: pes.get(o.ke) || 0 })).sort((a, b) => a.eq.localeCompare(b.eq) || ETAPAS_PLT.findIndex((e) => e[0] === a.etapa) - ETAPAS_PLT.findIndex((e) => e[0] === b.etapa));
 }
-const metaTxtPlt = (o) => { const m = metaPltDia(o.etapa); return m && o.pessoas ? m * o.pessoas : null; };
+const metaPltPorEq = () => ((LS.get('pltHoje') || {}).metas || {}).por === 'equipa';
+const metaTxtPlt = (o) => { const m = metaPltDia(o.etapa); return !m ? null : metaPltPorEq() ? m : (o.pessoas ? m * o.pessoas : null); };
 function tabelaPltHoje(teste) {
   const G = gruposPltHoje(regsPltHoje(teste), teste), c = pltCurso(), emCurso = c && !!c.teste === !!teste;
   if (!G.length && !emCurso) return teste ? '<p class="pequeno">🧪 <span>Nenhum registo de teste do plantio hoje.</span></p>' : '<p class="pequeno"><span>Nenhum registo do plantio hoje.</span></p>';
@@ -7942,7 +7945,7 @@ function tabelaPltHoje(teste) {
       <td class="n">${mt ? num(mt) : '<span class="pequeno">por definir</span>'}</td><td class="n">${pct != null ? `<b style="color:${pct >= 100 ? 'var(--ok,#2e7d32)' : pct >= 70 ? '#b26a00' : '#c62828'}">${pct} %</b>` : '—'}</td><td class="n">${o.pessoas || '—'}</td></tr>`; }).join('');
   return (G.length ? `<div style="overflow-x:auto" id="plt-hoje-${teste ? 't' : 'r'}"><table><tr><th>Equipa</th><th>Etapa</th><th>Campos</th><th class="n">Hoje</th><th class="n">Meta do dia</th><th class="n">%</th><th class="n">Pessoas</th></tr>${linhas}</table></div>` : '')
     + (emCurso ? `<p class="pequeno">🌳 <span>Tem em curso neste telefone:</span> ${nomeEtapa(c.etapa)} · <span class="sem-trad">${esc(((S.areas || []).find((a) => a.id === c.area_id) || {}).produtor || '')}</span></p>` : '')
-    + `<p class="pequeno"><span>Hoje = covas marcadas, abertas ou preparadas, ou mudas plantadas.</span> ${metaPltDia('demarcacao') || metaPltDia('abertura') || metaPltDia('preparacao') || metaPltDia('plantio') ? '<span>Meta do dia = meta por pessoa por dia × pessoas.</span>' : '<span>A meta do dia aparece quando as metas por etapa estiverem definidas.</span>'}</p>`;
+    + `<p class="pequeno"><span>Hoje = covas marcadas, abertas ou preparadas, ou mudas plantadas.</span> ${metaPltDia('demarcacao') || metaPltDia('abertura') || metaPltDia('preparacao') || metaPltDia('plantio') ? (metaPltPorEq() ? '<span>Meta do dia = meta por equipa por dia.</span>' : '<span>Meta do dia = meta por pessoa por dia × pessoas.</span>') : '<span>A meta do dia aparece quando as metas por etapa estiverem definidas.</span>'}</p>`;
 }
 function cartaoPltHoje() {
   const papel = S.perfil?.papel; if (!['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(papel)) return '';
