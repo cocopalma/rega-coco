@@ -40,6 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (LINGUA === 'pt') return;
   document.documentElement.lang = LINGUA;
   const D = {
+    // v338
+    "A área deste campo mede-se no NAVUNA e depois passa para a app.": "This field's area is measured in NAVUNA and then comes to the app.", "Fica dentro da área de expansão:": "It lies inside the expansion area:", "⚠️ Este terreno já é um campo": "⚠️ This land is already a field", "Esta medição cai em cima de campos que já estão na app, com o limite medido no NAVUNA ou trazido de lá.": "This measurement falls on fields that are already in the app, with the boundary measured in NAVUNA or brought from there.", "A área dos campos dos produtores mede-se no NAVUNA: na avaliação da área de expansão só se mede o terreno que ainda não é campo.": "Farmers' fields are measured in NAVUNA: in the expansion area evaluation, measure only land that is not yet a field.", "Percentagem da medição que fica dentro de cada campo.": "Share of the measurement inside each field.", "Não gravar esta medição": "Do not save this measurement", "Gravar mesmo assim": "Save anyway", "A medição não foi gravada.": "The measurement was not saved.",
     // v337
     "📏 Ver a distância até à área": "📏 See the distance to the area",
     // v336

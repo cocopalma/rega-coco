@@ -315,6 +315,19 @@ function expDe(id) {
   if (!S._expIdx || S._expIdx.src !== S.expansao) { const m = {}, a = {}; for (const e of S.expansao || []) for (const c of e.campos || []) { if (!m[c.id]) m[c.id] = e.nome; (a[e.id] = a[e.id] || new Set()).add(c.id); } S._expIdx = { src: S.expansao, m, a }; }
   return S._expIdx.m[id] || null;
 }
+// v338 (05/12/2026, Valdo: «Nos campos dos produtores que estão dentro das áreas de expansão… devem vir do NAVUNA. Só se vai medir áreas
+// se forem áreas de expansão no processo de avaliação.»): nesses campos a app não mede a área (todos os papéis; lista do servidor no telefone)
+async function carregarEmExp() { const r = await sb.rpc('campos_em_expansao'); if (!r.error && Array.isArray(r.data)) { S.emExp = r.data; LS.set('emExp', r.data); } }
+function expDoCampo(id) {
+  const L = S.emExp || (S.emExp = LS.get('emExp', []) || []);
+  if (!S._emExpIdx || S._emExpIdx.src !== L) { const m = {}; for (const x of L) if (x && !m[x.id]) m[x.id] = x.exp; S._emExpIdx = { src: L, m }; }
+  return S._emExpIdx.m[id] || null;
+}
+const dentroExp = (id) => !!(expDoCampo(id) || expDe(id));
+function notaNavuna(id) {
+  const eid = expDoCampo(id), e = eid && (S.expansao || []).find((x) => x.id === eid), n = e ? nomeCurtoExp(e) : (expDe(id) ? nomeCurtoExp({ nome: expDe(id) }) : '');
+  return `<div class="msg info" id="f-navuna">📐 <span>A área deste campo mede-se no NAVUNA e depois passa para a app.</span>${n ? ` <span>Fica dentro da área de expansão:</span> <b class="sem-trad">${esc(n)}</b>` : ''}</div>`;
+}
 // v309 (01/12/2026, Valdo: «uma dropdown list… ao clicar no titulo ele abria as areas e o utilizador escolhia a area que lhe conviesse»):
 // na vista «Áreas de expansão» escolhe-se uma área (ou todas); vale para o Mapa e para os Campos e fica no telefone
 const expSel = () => { const id = S.expSel ?? LS.get('expSel', ''); return id ? (S.expansao || []).find((e) => e.id === id) || null : null; };
@@ -739,6 +752,7 @@ async function carregarTudo() {
   carregarMensagens().catch(() => {});   // v258: mensagens do gestor
   actualizarAvisosPush().catch(() => {});   // v275: avisos das mensagens com a app fechada
   carregarExpansao().catch(() => {});
+  carregarEmExp().catch(() => {});   // v338
   carregarProj().catch(() => {});   // v268
   carregarManut().catch(() => {});   // lista dos oficiais no telefone (encaminhar sem rede)
   if (!pc.error && Array.isArray(pc.data)) { S.pontosCom = pc.data.map((x) => [x.comunidade, x.zona, +(+x.lat).toFixed(5), +(+x.lon).toFixed(5)]); LS.set('pontosCom', S.pontosCom); }
@@ -2207,8 +2221,35 @@ function medirExp(eid, parte) {
   if (rascLer('rascMedir')?.area_id !== `expm:${eid}:${parte}`) LS.del('rascMedir');
   ecraMedir(`expm:${eid}:${parte}`);
 }
-function gravarMedicaoExp(M, P) {
+// v338 (05/12/2026, Valdo: «Sim, faz as 2»): a medição da avaliação cai em cima de campos já carregados? (amostra de pontos dentro da medição)
+function camposSobMedicao(P) {
+  const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), N = 24, pts = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = x0 + ((i + 0.5) * (x1 - x0)) / N, y = y0 + ((j + 0.5) * (y1 - y0)) / N; if (dentroPoligono(y, x, P)) pts.push([x, y]); }
+  if (!pts.length) return { pct: 0, campos: [] };
+  const cob = new Array(pts.length).fill(false), campos = [];
+  for (const a of S.areas || []) {
+    if (!temPoligono(a)) continue;
+    const ax = a.poligono.map((p) => p[0]), ay = a.poligono.map((p) => p[1]);
+    if (Math.max(...ax) < x0 || Math.min(...ax) > x1 || Math.max(...ay) < y0 || Math.min(...ay) > y1) continue;
+    let k = 0; pts.forEach(([x, y], i) => { if (dentroPoligono(y, x, a.poligono)) { k++; cob[i] = true; } });
+    if (k / pts.length >= 0.1) campos.push({ a, pct: k / pts.length });
+  }
+  return { pct: cob.filter(Boolean).length / pts.length, campos: campos.sort((u, v) => v.pct - u.pct) };
+}
+function gravarMedicaoExp(M, P, forcar) {
   const [, eid, parte] = M.id.split(':'), r = rascLer('rascExp') || { perfil: S.perfil?.id, eid };
+  if (!forcar) { const sob = camposSobMedicao(P);
+    if (sob.pct >= 0.5 && sob.campos.length) {
+      S._medExp = { M, P };
+      folha(`<h2>⚠️ Este terreno já é um campo</h2>
+        <div class="msg erro" id="mx-sob"><span>Esta medição cai em cima de campos que já estão na app, com o limite medido no NAVUNA ou trazido de lá.</span> <span>A área dos campos dos produtores mede-se no NAVUNA: na avaliação da área de expansão só se mede o terreno que ainda não é campo.</span></div>
+        <div class="cartao">${sob.campos.slice(0, 5).map((c) => `<div class="lin"><span class="sem-trad">${esc(c.a.produtor || '')} · ${esc(c.a.id)}</span><b>${Math.round(c.pct * 100)} %</b></div>`).join('')}
+        <p class="pequeno" style="margin:4px 0 0">Percentagem da medição que fica dentro de cada campo.</p></div>
+        <button class="btn" id="mx-nao">Não gravar esta medição</button><button class="btn sec" id="mx-sim">Gravar mesmo assim</button>`);
+      $('#mx-nao').onclick = () => { LS.del('rascMedir'); S.medir = null; S._medExp = null; ecraRegExp(eid, rascLer('rascExp') || r); $('#rx2-msg').innerHTML = '<div class="msg info">A medição não foi gravada.</div>'; };
+      $('#mx-sim').onclick = () => { const x = S._medExp; S._medExp = null; if (x) gravarMedicaoExp(x.M, x.P, true); };
+      return;
+    } }
   const med = { ...(r.med || {}), [parte]: { pts: P, m2: Math.round(areaPontos(P) * 10) / 10, prec: M.melhor || null } };
   rascGuardar('rascExp', { perfil: S.perfil?.id, eid, med });
   LS.del('rascMedir'); S.medir = null;
@@ -3747,7 +3788,8 @@ function abrirFichaManut(id, nota = '') {
     ${esc_ && s === 'feito' ? `<button class="btn sec" onclick="marcarFeitoManut('${esc(id)}', false)">Desfazer «Feito»</button>` : ''}
     ${!esc_ && registaManut() && s === 'completo' ? '<p class="pequeno">Completo. Só o supervisor pode marcar como feito.</p>' : ''}
     <div id="man-conc"></div>
-    ${podeMedirManut(c) ? `${c.latitude == null ? '<div class="msg info">Este campo ainda não tem coordenada. Vá ao campo com o produtor ou o activista e meça a área: o campo passa a aparecer no mapa.</div>' : ''}<button class="btn sec" onclick="ecraMedir('${esc(id)}')">📐 Medir a área (andar à volta do campo)</button>` : ''}
+    ${podeMedirManut(c) && dentroExp(id) ? notaNavuna(id) : ''}
+    ${podeMedirManut(c) && !dentroExp(id) ? `${c.latitude == null ? '<div class="msg info">Este campo ainda não tem coordenada. Vá ao campo com o produtor ou o activista e meça a área: o campo passa a aparecer no mapa.</div>' : ''}<button class="btn sec" onclick="ecraMedir('${esc(id)}')">📐 Medir a área (andar à volta do campo)</button>` : ''}
     ${c.latitude != null ? `<button class="btn sec" onclick="fecharFolha();mudar('mapa');mapa.setView([${c.latitude},${c.longitude}],18)">Ver no mapa</button>` : ''}
     <h3>Registos</h3><div id="man-regs" class="pequeno">${navigator.onLine ? 'A carregar…' : ''}</div>
     <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
@@ -4309,6 +4351,7 @@ const areaMedir = (id) => (String(id).startsWith('expm:') ? areaMedirExp(id) : S
 const voltarFichaMedir = (id) => (String(id).startsWith('expm:') ? ecraRegExp(id.split(':')[1], rascLer('rascExp')) : S.areas.some((x) => x.id === id) && !modoManut() ? abrirFicha(id) : abrirFichaManut(id));
 function ecraMedir(id, r) {
   const a = areaMedir(id); if (!a) return;
+  if (!String(id).startsWith('expm:') && dentroExp(id)) { if (rascLer('rascMedir')?.area_id === id) LS.del('rascMedir'); aviso('A área deste campo mede-se no NAVUNA e depois passa para a app.', 'info'); return; }   // v338
   pararVigia();
   const rr = r && r.area_id === id ? r : (rascLer('rascMedir')?.area_id === id && rascLer('rascMedir')?.perfil === S.perfil?.id ? rascLer('rascMedir') : null);
   S.medir = { id, pts: rr?.pts || [], prec: null, pos: null, a_andar: false, melhor: rr?.melhor || null };
@@ -4500,11 +4543,14 @@ function botoesCampo(a) {
   if (podePedirRecCampo(a)) q.push(quadro(`ecraPedirRecontagem('${id}')`, '📋', 'Pedir recontagem'));
   if (podeMorb()) q.push(quadro(`ecraMorbidas('${id}')`, '🩺', 'Inventário de plantas mórbidas'));
   if (coord) { const np = plantasLocais(a.id).length; q.push(quadro(`ecraPlantas('${id}')`, '🌴', 'Mapa das plantas', `<small>${np ? `(${np}) · ` : ''}<span>teste</span></small>`)); }
+  const navuna = dentroExp(a.id);   // v338
   if (papel === 'activista' && a.activista_id === S.perfil.activista_id && (!temPoligono(a) || a.limites_abertos || a.poligono_proposto)) {
     if (a.poligono_proposto) h += `<div class="msg info">Área medida: ${textoArea(a.area_m2_proposta || areaPontos(a.poligono_proposto))}. À espera de aprovação do técnico ou do supervisor.${a.proposta_em ? `<br><span>Medida em</span> <b>${fmtDataHora(a.proposta_em)}</b>` : ''}</div>`;
+    else if (navuna) h += notaNavuna(a.id);
     else q.push(quadro(`ecraMedir('${id}')`, '📐', temPoligono(a) ? 'Medir a área de novo' : 'Medir a área', '<small>andar à volta do campo</small>'));
   }
-  if (coord && (!temPoligono(a) || aberto)) q.push(quadro(`ecraMedir('${id}')`, '📐', temPoligono(a) ? 'Medir a área de novo' : 'Medir a área', '<small>andar à volta do campo</small>'));
+  if (coord && navuna) h += notaNavuna(a.id);
+  else if (coord && (!temPoligono(a) || aberto)) q.push(quadro(`ecraMedir('${id}')`, '📐', temPoligono(a) ? 'Medir a área de novo' : 'Medir a área', '<small>andar à volta do campo</small>'));
   if (q.length) h += `<div class="fi-tit">Registar</div><div class="fi-reg">${q.join('')}</div>`;
   // «Gerir o campo»
   const g = [];

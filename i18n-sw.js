@@ -3,6 +3,8 @@
    D: frases exactas (chave = texto em português). R: frases com partes variáveis (as mesmas expressões do inglês). */
 'use strict';
 window.I18N_SW_D = {
+    // v338
+    "A área deste campo mede-se no NAVUNA e depois passa para a app.": "Eneo la shamba hili hupimwa katika NAVUNA kisha huletwa kwenye app.", "Fica dentro da área de expansão:": "Liko ndani ya eneo la upanuzi:", "⚠️ Este terreno já é um campo": "⚠️ Ardhi hii tayari ni shamba", "Esta medição cai em cima de campos que já estão na app, com o limite medido no NAVUNA ou trazido de lá.": "Kipimo hiki kinaangukia mashamba ambayo tayari yako kwenye app, yenye mpaka uliopimwa katika NAVUNA au uliotoka huko.", "A área dos campos dos produtores mede-se no NAVUNA: na avaliação da área de expansão só se mede o terreno que ainda não é campo.": "Mashamba ya wakulima hupimwa katika NAVUNA: katika tathmini ya eneo la upanuzi pima tu ardhi ambayo bado si shamba.", "Percentagem da medição que fica dentro de cada campo.": "Asilimia ya kipimo iliyo ndani ya kila shamba.", "Não gravar esta medição": "Usihifadhi kipimo hiki", "Gravar mesmo assim": "Hifadhi hata hivyo", "A medição não foi gravada.": "Kipimo hakikuhifadhiwa.",
     // v337
     "📏 Ver a distância até à área": "📏 Tazama umbali hadi eneo",
     // v336
