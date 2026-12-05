@@ -40,6 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (LINGUA === 'pt') return;
   document.documentElement.lang = LINGUA;
   const D = {
+    // v336
+    "Campo de plantio 2027": "2027 planting field", "🌳 Campo de plantio 2027": "🌳 2027 planting field", "🌳 Plantio 2027": "🌳 Planting 2027",     "Sobrepõe campo de campanha anterior": "Overlaps a field from an earlier campaign", "Sobrepõe campo antigo": "Overlaps an old field", "Sobrepõe campo de campanha anterior (por confirmar)": "Overlaps a field from an earlier campaign (to be confirmed)", "⚠️ Sobrepõe campo de campanha anterior": "⚠️ Overlaps a field from an earlier campaign", "Esta área medida para 2027 sobrepõe campos de campanhas anteriores que já estão na app:": "This area measured for 2027 overlaps fields from earlier campaigns that are already in the app:", "o ponto do campo fica dentro desta área (sem limite medido)": "the field's point lies inside this area (no boundary measured)", "desta área": "of this area", "campanha": "campaign", "Pode ser um campo antigo dado de novo pelo produtor. Confirme no campo se é terreno novo antes de plantar.": "It may be an old field given again by the farmer. Check in the field whether it is new land before planting.",
     // v303
     "Milímetros medidos nos pluviómetros. Desde 01/10/2026 vêm do NAVUNA (Excel exportado do módulo Pluviosidade; num dia com 2 ou mais leituras do mesmo pluviómetro somam-se, porque o pluviómetro é despejado em cada leitura); antes, também os registados pelos activistas na app. Dias sem registo aparecem com —.": "Millimetres measured in the rain gauges. Since 01/10/2026 they come from NAVUNA (Excel exported from the Rainfall module; on a day with 2 or more readings of the same gauge they are added up, because the gauge is emptied at each reading); before that, also those recorded by the activists in the app. Days with no record show —.",
     // v302
@@ -683,6 +685,8 @@ document.addEventListener('DOMContentLoaded', () => {
     'No período escolhido. Espera = minutos entre a entrada no campo e a chegada da água.': 'In the chosen period. Wait = minutes between field entry and water arrival.',
   });
   const R = [
+    // v336
+    [/^Sobrepõe campo de campanha anterior · (.+)$/, (m, x) => `Overlaps a field from an earlier campaign · ${tr(x)}`],
     // v335
     [/^([\d\s.,]+) dias de equipa$/, "$1 team days"],
     // v332

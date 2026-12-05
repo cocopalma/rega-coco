@@ -297,8 +297,8 @@ function mostrarVerAct() {
     if (!d._ro && window.ResizeObserver) { d._ro = new ResizeObserver(() => { if (d.offsetHeight && e) e.style.setProperty('--ver-h', d.offsetHeight + 'px'); }); d._ro.observe(d); } } }
   const on = (c, x) => document.querySelectorAll(c).forEach((e) => { e.style.display = x ? '' : 'none'; });
   { const lg = $('#legenda'); if (lg) { lg.classList.toggle('so-exp', !regaOn() && v === 'exp' && !S.planoIds); lg.classList.toggle('nao-campos', !regaOn() && v !== 'campos'); lg.classList.toggle('sem-morb', !verMorbMapa()); } }   // v291: a legenda segue a vista
-  if (!regaOn()) { on('.leg-cr', v === 'man'); on('.leg-pl', v === 'plt'); on('.leg-mb', v === 'morb'); on('.leg-ex', v === 'exp');   /* v295: os campos dentro das áreas */ on('.leg-cp', v === 'campos'); }
-  else { on('.leg-pl', false); on('.leg-mb', false); on('.leg-ex', false); on('.leg-cp', false); }
+  if (!regaOn()) { on('.leg-cr', v === 'man'); on('.leg-pl', v === 'plt'); on('.leg-mb', v === 'morb'); on('.leg-ex', v === 'exp');   /* v295: os campos dentro das áreas */ on('.leg-cp', v === 'campos'); on('.leg-27', v !== 'plt' && camposPlantio().length > 0); }
+  else { on('.leg-27', false); on('.leg-pl', false); on('.leg-mb', false); on('.leg-ex', false); on('.leg-cp', false); }
 }
 function expDe(id) {
   if (!S._expIdx || S._expIdx.src !== S.expansao) { const m = {}, a = {}; for (const e of S.expansao || []) for (const c of e.campos || []) { if (!m[c.id]) m[c.id] = e.nome; (a[e.id] = a[e.id] || new Set()).add(c.id); } S._expIdx = { src: S.expansao, m, a }; }
@@ -380,7 +380,7 @@ async function carregarCr() {
 }
 function situacao(a) {
   if (a._proj) return a._proj === 'ret' ? { cod: 'ret', txt: regaOn() ? (a.nao_existe ? 'Retirado da rega · não existe' : 'Retirado da rega') : (a.nao_existe ? 'Retirado do projecto · não existe' : 'Retirado do projecto') } : { cod: 'fora', txt: regaOn() ? 'Fora do plano de rega' : 'Fora da lista activa' };   // v268
-  if (!regaOn()) { const v = verAct(); return v === 'campos' ? situacaoCampo(a) : v === 'morb' ? situacaoMorb(a) : v === 'exp' ? situacaoExp(a) : v === 'plt' ? situacaoPlt(a) : situacaoCr(a); }   // v289; v300: plantio
+  if (!regaOn()) { const v = verAct(); if (v !== 'plt' && campoPlantio(a)) return { cod: 'plt27', txt: 'Campo de plantio 2027' };   /* v336: cor e nome próprios fora da vista Plantio */ return v === 'campos' ? situacaoCampo(a) : v === 'morb' ? situacaoMorb(a) : v === 'exp' ? situacaoExp(a) : v === 'plt' ? situacaoPlt(a) : situacaoCr(a); }   // v289; v300: plantio
   const u = ultimaRega(a);
   if (!a.activista_id) return { cod: 'sem', txt: 'Sem activista', u };
   let feita, n;
@@ -404,12 +404,12 @@ function testeEm(id) {
 // técnico, supervisor, gestor e director; campos que a pessoa vê. Também a roxo no mapa. Guardado no telefone (rega.testesEquipa).
 const VER_TESTES_EQ = ['tecnico', 'supervisor', 'gestor', 'director'];
 const testeEquipa = (id) => (VER_TESTES_EQ.includes(S.perfil?.papel) ? (S.testesEq || {})[id] || null : null);
-const COR = { por: '#d84315', feita: '#2e7d32', sem: '#8a8f8b', teste: '#6a1b9a', terminar: '#f9a825', ret: '#6d4c41', fora: '#9e9e9e', crpor: '#d84315', crcurso: '#f9a825', crfeito: '#2e7d32', pltpor: '#d84315', pltcurso: '#f9a825', pltfeito: '#2e7d32', mbfeito: '#1565c0', mbsem: '#9e9e9e', campo: '#558b2f', exdentro: '#ad1457', exfora: '#bdbdbd' };
+const COR = { por: '#d84315', feita: '#2e7d32', sem: '#8a8f8b', teste: '#6a1b9a', terminar: '#f9a825', ret: '#6d4c41', fora: '#9e9e9e', crpor: '#d84315', crcurso: '#f9a825', crfeito: '#2e7d32', pltpor: '#d84315', pltcurso: '#f9a825', pltfeito: '#2e7d32', pltsob: '#8e24aa', plt27: '#00838f', mbfeito: '#1565c0', mbsem: '#9e9e9e', campo: '#558b2f', exdentro: '#ad1457', exfora: '#bdbdbd' };
 // borda do campo no mapa (16/10/2026, Dalmar via Valdo): azul = já recebeu rega nesta ronda, vermelho = ainda não (ver bordaAzul)
 const BORDA = { regado: '#1e5bd8', nunca: '#c62828' };
 // v288 (29/11/2026): com todos os campos de 2025 e 2026 activos (1 900), os campos ficam no telefone sem as colunas vazias (menos espaço)
 const semNulos = (l) => (l || []).map((a) => { const o = {}; for (const k in a) if (a[k] != null) o[k] = a[k]; return o; });
-const COLS_AREAS = 'id,pr,area_n,comunidade,zona,produtor,instaladas,vivas,latitude,longitude,activista_id,activista_proposto,data_plantio,poligono,reactivada_em,area_m2,limites_abertos,poligono_proposto,area_m2_proposta,proposta_em,recusa_medicao_motivo,recusa_medicao_em,recusa_medicao_por,n_regas_origem,ultima_rega_origem,datas_rega_origem,plantas_regadas_origem,regas_origem_por_pr,wa_ultima,wa_n,wa_por_pr,na_rega,campanha';
+const COLS_AREAS = 'id,pr,area_n,comunidade,zona,produtor,instaladas,vivas,latitude,longitude,activista_id,activista_proposto,data_plantio,poligono,reactivada_em,area_m2,limites_abertos,poligono_proposto,area_m2_proposta,proposta_em,recusa_medicao_motivo,recusa_medicao_em,recusa_medicao_por,n_regas_origem,ultima_rega_origem,datas_rega_origem,plantas_regadas_origem,regas_origem_por_pr,wa_ultima,wa_n,wa_por_pr,na_rega,campanha,sobrepoe';
 // regas do campo: antes da app (ficheiro do Dalmar, dados até CFG.dataOrigem) + na app (servidor e as que ainda estão no telefone)
 function regasDoCampoInfo(a) {
   const e = S.estado[a.id] || {}, fila = filaRegistos().filter((r) => r.area_id === a.id && !r.teste && r.plantas_regadas > 0);
@@ -1058,6 +1058,8 @@ function botaoRodar() { const b = $('#b-rodar'); if (!b) return; b.textContent =
 // aberta) abre a ficha. Podem ficar várias abertas; tocar na etiqueta fecha-a; «Esconder etiquetas» fecha todas. Antes (16/10, Dalmar;
 // 18/10, Valdo) todas as etiquetas à vista apareciam com zoom ≥ 15.
 S.etiq = new Set();
+// v336: área do campo em hectares (medida, senão a do limite)
+const haCampo = (a) => { const m = +a.area_m2 || (temPoligono(a) ? areaPontos(a.poligono) : 0); return m > 0 ? `${(m / 10000).toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha` : ''; };
 const centroCampo = (a) => {
   if (a.latitude != null) return [a.latitude, a.longitude];
   const p = temPoligono(a) ? a.poligono : Array.isArray(a.poligono_proposto) && a.poligono_proposto.length >= 3 ? a.poligono_proposto : null;
@@ -1071,9 +1073,11 @@ function desenharRotulos() {
   const L2 = (man ? camposManut() : visiveis()).filter((a) => S.etiq.has(a.id) && centroCampo(a) && (man || !(fa && (fa === '__sem' ? a.activista_id : a.activista_id !== fa))) && (man || !S.soMorb || infoMorb(a.id)) && (man || !S.planoIds || S.planoIds.has(a.id)));
   for (const a of L2) {
     const nome = String(a.produtor || '').trim() || '—';   // nome completo e código do campo (18/10/2026, Valdo)
-    const pl = man ? `CR ${pctMan(a.cavaroda, a.plantas)}% · M ${pctMan(a.mulching, a.plantas)}%` : a.vivas > 0 ? `${num(a.vivas)} vivas` : `${num(a.instaladas || 0)} mudas`;
-    const t = L.tooltip({ permanent: true, direction: 'top', offset: [0, -6], className: 'rot-campo', interactive: true })
-      .setLatLng(centroCampo(a)).setContent(`${esc(nome)}<br><span class="rot-id">${esc(a.id)}</span> · <span>${pl}</span>`).addTo(rotulos);
+    const p27 = !man && campoPlantio(a);   // v336: campo de plantio 2027 com etiqueta própria
+    const pl = man ? `CR ${pctMan(a.cavaroda, a.plantas)}% · M ${pctMan(a.mulching, a.plantas)}%` : p27 ? '🌳 Plantio 2027' : a.vivas > 0 ? `${num(a.vivas)} vivas` : `${num(a.instaladas || 0)} mudas`;
+    const ha = haCampo(a);   // v336: área do campo em hectares
+    const t = L.tooltip({ permanent: true, direction: 'top', offset: [0, -6], className: 'rot-campo' + (p27 ? ' rot-27' : ''), interactive: true })
+      .setLatLng(centroCampo(a)).setContent(`${esc(nome)}<br><span class="rot-id">${esc(a.id)}</span> · <span>${pl}</span>${ha ? ` · <span class="sem-trad">${ha}</span>` : ''}`).addTo(rotulos);
     const el = t.getElement();
     if (el) { el.dataset.id = a.id; el.title = 'Tocar para fechar a etiqueta'; L.DomEvent.on(el, 'click', (e) => { L.DomEvent.stop(e); S.etiq.delete(a.id); desenharRotulos(); }); }
   }
@@ -3888,7 +3892,7 @@ function ecraAccoesLista() {
     ${podeAtribuirVarios() ? `<button class="btn sec" id="b-atr-varios" onclick="fecharFolha();atribuirVarios(true)">👤 Atribuir vários campos a um activista</button>` : ''}
     ${podeRetirarVarios() ? `<button class="btn sec" onclick="fecharFolha();retirarVarios(true)">🗑 ${regaOn() ? 'Retirar vários campos da rega' : 'Retirar vários campos do projecto'}</button>` : ''}`);
 }
-const RAPIDOS = ['por', 'nunca', 'terminar', 'nolim', 'crpor', 'crcurso', 'crfeito', 'pltpor', 'pltcurso', 'pltfeito', 'mbfeito', 'mbsem', 'exdentro', 'sem'];
+const RAPIDOS = ['por', 'nunca', 'terminar', 'nolim', 'crpor', 'crcurso', 'crfeito', 'pltpor', 'pltcurso', 'pltfeito', 'pltsob', 'mbfeito', 'mbsem', 'exdentro', 'sem'];
 function filtroRapido(v) { $('#f-sit').value = v; desenharLista(); }
 // avisos da lista: medições por aprovar, campos sem limite, campos por atribuir
 function avisosLista(sit) {
@@ -4006,13 +4010,13 @@ function desenharLista() {
   // v204: primeiro os que nunca receberam água, depois os por terminar (v154), depois os há mais tempo sem água; regados no fim
   for (const x of linhas) { x.nun = regaOn() && !x.a._proj && x.s.cod !== 'feita' && nuncaAgua(x.a); x.ua = x.nun ? '' : ultimaAgua(x.a) || ''; }
   // v279: sem rega, primeiro a cava-roda em curso, depois a por fazer; concluídos no fim
-  const ordem = (x) => (x.a._proj ? 4 : !regaOn() ? ({ crcurso: 0, crpor: 1, sem: 2, crfeito: 3, pltcurso: 0, pltpor: 1, pltfeito: 2, mbfeito: 0, mbsem: 1, exdentro: 0, exfora: 1 }[x.s.cod] ?? 2) : x.nun ? 0 : x.s.cod === 'terminar' ? 1 : x.s.cod === 'feita' ? 3 : 2);
+  const ordem = (x) => (x.a._proj ? 4 : !regaOn() ? ({ crcurso: 0, crpor: 1, sem: 2, crfeito: 3, pltcurso: 0, pltsob: 1, pltpor: 1, pltfeito: 2, mbfeito: 0, mbsem: 1, exdentro: 0, exfora: 1 }[x.s.cod] ?? 2) : x.nun ? 0 : x.s.cod === 'terminar' ? 1 : x.s.cod === 'feita' ? 3 : 2);
   linhas.sort((x, y) => ordem(x) - ordem(y) || (regaOn() && ordem(x) === 2 ? x.ua.localeCompare(y.ua) : 0) || (x.d ?? 1e12) - (y.d ?? 1e12));
   if (S.selRet) S.ultLista = linhas.slice(0, 300).map((x) => x.a).filter(podeSel).map((a) => a.id);
   S.nLista = linhas.length; actVerFiltros();
   // C2: filtros rápidos com o número (o número conta com a procura e os outros filtros)
   // v286 (29/11/2026, Valdo): sem filtro nenhum botão fica a verde («Todos» não se marca); tocar de novo no botão escolhido tira o filtro
-  const rap = [['', 'Todos']].concat(regaOn() ? [['por', 'Por regar'], ['nunca', 'Nunca recebeu água'], ['terminar', 'Por terminar']] : { campos: [['sem', 'Sem activista']], man: [['crcurso', 'Cava-roda em curso'], ['crpor', 'Por fazer'], ['crfeito', 'Concluídos']], plt: [['pltcurso', 'Em curso'], ['pltpor', 'Por começar'], ['pltfeito', 'Com plantio']], morb: [['mbfeito', 'Com inventário'], ['mbsem', 'Sem inventário']], exp: [] }[verAct()]).concat(verLimites() ? [['nolim', 'Sem limite']] : []);   // v277: sem os filtros da rega com a rega desligada
+  const rap = [['', 'Todos']].concat(regaOn() ? [['por', 'Por regar'], ['nunca', 'Nunca recebeu água'], ['terminar', 'Por terminar']] : { campos: [['sem', 'Sem activista']], man: [['crcurso', 'Cava-roda em curso'], ['crpor', 'Por fazer'], ['crfeito', 'Concluídos']], plt: [['pltcurso', 'Em curso'], ['pltpor', 'Por começar'], ['pltfeito', 'Com plantio'], ['pltsob', 'Sobrepõe campo antigo']], morb: [['mbfeito', 'Com inventário'], ['mbsem', 'Sem inventário']], exp: [] }[verAct()]).concat(verLimites() ? [['nolim', 'Sem limite']] : []);   // v277: sem os filtros da rega com a rega desligada
   let hr = rap.map(([v, t]) => { const n = filtra(v, todas).length; return (!v || n || sit === v) ? `<button class="${v && sit === v ? 'on' : ''}" onclick="filtroRapido('${v && sit === v ? '' : v}')"><span>${t}</span><b>${num(n)}</b></button>` : ''; }).join('');
   if (sit && !RAPIDOS.includes(sit)) hr += `<button class="on" onclick="filtroRapido('')"><span class="sem-trad">${esc($('#f-sit').selectedOptions[0]?.textContent || '')}</span> ✕</button>`;
   $('#f-rap').innerHTML = hr;
@@ -4867,7 +4871,7 @@ function abrirFicha(id, nota = '') {
   const alheio = !meuCampo(a); S.soVer = alheio;
   folha(`${nota}<h2 style="margin:0">${esc(a.produtor)}</h2>
    <p class="pequeno" style="margin:2px 0 6px">${esc(a.pr)}-${a.area_n ?? '—'} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''}</p>
-   <div class="it-tags" style="margin:0 0 8px">${regaOn() || !['por', 'feita', 'terminar', 'teste'].includes(s.cod) ? `<span class="tag t-${s.cod}">${s.txt}</span>` : ''}${nuncaAgua(a) && regaOn() ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) && regaOn() ? '<span class="tag t-novo">Novo na rega</span>' : ''}${tagEstavaRega(a)}${campoPlantio(a) ? `<span class="tag t-novo">🌳 <span>Campanha</span> ${a.campanha} · <span>plantio</span></span>` : ''}</div>
+   <div class="it-tags" style="margin:0 0 8px">${regaOn() || !['por', 'feita', 'terminar', 'teste', 'plt27'].includes(s.cod) ? `<span class="tag t-${s.cod}">${s.txt}</span>` : ''}${nuncaAgua(a) && regaOn() ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) && regaOn() ? '<span class="tag t-novo">Novo na rega</span>' : ''}${tagEstavaRega(a)}${campoPlantio(a) ? `<span class="tag t-novo">🌳 <span>Campanha</span> ${a.campanha} · <span>plantio</span></span>` : ''}${campoPlantio(a) && sobrepoe(a).length ? '<span class="tag t-pltsob">⚠️ <span>Sobrepõe campo antigo</span></span>' : ''}</div>
    <div class="cartao fi-res" style="margin:0 0 8px">
     <div class="lin"><span>Activista</span><b>${esc(nomeAct(a.activista_id))}</b></div>
     <div class="lin"><span>Plantas vivas</span><b>${a.vivas != null ? num(a.vivas) : '—'}${a.instaladas != null ? ` <span>de</span> ${num(a.instaladas)}` : ''}</b></div>
@@ -4889,7 +4893,7 @@ function abrirFicha(id, nota = '') {
     ${linhaOutraEquipa(a, s)}
     ${s.pt ? `<div class="msg info">⏳ <span>Rega a meio nesta ronda: regadas</span> ${num(s.pt.regadas)} <span>de</span> ${num(plantasN(a))} <span>plantas</span>${s.pt.data ? ` (${fmtData(s.pt.data)})` : ''}. <span>O campo só fecha quando regarem as que faltam, ou se as que faltam forem mudas secas ou mortas.</span></div>` : ''}
     ${a.latitude == null ? '<div class="msg erro">Este campo não tem coordenada na base. A entrada fica registada sem validação de GPS.</div>' : ''}
-   ${alheio ? `<div class="msg info"><div>Este campo não está na sua lista. Só pode ver.</div><div class="pequeno">${esc(equipaDe(a))}</div></div>` : ''}${cartaoApoioCampo(a)}${cartaoQueimada(a)}${cartaoRecontagem(a, true)}${avisoCampo(a.id)}${cartaoAutorizacao(a, alheio)}${acc}${window.DEMO && a.latitude != null ? `<button class="chip" style="border-color:#6a1b9a;color:#6a1b9a;margin:6px 0" onclick="DEMO.irPara('${esc(a.id)}')">🎬 Pôr-me neste campo (simulação)</button><p class="pequeno" style="margin:0 0 6px">Só na simulação: a app faz de conta que está dentro deste campo, para poder marcar a entrada aqui. No terreno a app usa o GPS do telefone e este botão não aparece.</p>` : ''}${parFicha(a, pelaBtn)}${alheio ? '' : botaoMonitoria(a)}${alheio ? botaoPassar(a) + (podeMorb() ? `<button class="btn sec" onclick="ecraMorbidas('${esc(a.id)}')">🩺 <span>Inventário de plantas mórbidas</span></button>` : '') : botoesCampo(a)}${campoPlantio(a) || pltTeste(a) ? '<div id="f-plt"></div>' : ''}<div id="f-morb"></div><div id="f-regas"></div><div id="f-cav"></div><div id="f-mon"></div>`);
+   ${alheio ? `<div class="msg info"><div>Este campo não está na sua lista. Só pode ver.</div><div class="pequeno">${esc(equipaDe(a))}</div></div>` : ''}${campoPlantio(a) ? avisoSobrepoe(a) : ''}${cartaoApoioCampo(a)}${cartaoQueimada(a)}${cartaoRecontagem(a, true)}${avisoCampo(a.id)}${cartaoAutorizacao(a, alheio)}${acc}${window.DEMO && a.latitude != null ? `<button class="chip" style="border-color:#6a1b9a;color:#6a1b9a;margin:6px 0" onclick="DEMO.irPara('${esc(a.id)}')">🎬 Pôr-me neste campo (simulação)</button><p class="pequeno" style="margin:0 0 6px">Só na simulação: a app faz de conta que está dentro deste campo, para poder marcar a entrada aqui. No terreno a app usa o GPS do telefone e este botão não aparece.</p>` : ''}${parFicha(a, pelaBtn)}${alheio ? '' : botaoMonitoria(a)}${alheio ? botaoPassar(a) + (podeMorb() ? `<button class="btn sec" onclick="ecraMorbidas('${esc(a.id)}')">🩺 <span>Inventário de plantas mórbidas</span></button>` : '') : botoesCampo(a)}${campoPlantio(a) || pltTeste(a) ? '<div id="f-plt"></div>' : ''}<div id="f-morb"></div><div id="f-regas"></div><div id="f-cav"></div><div id="f-mon"></div>`);
   S.soVer = false;
   if (campoPlantio(a) || pltTeste(a)) plantioDoCampo(a.id);   // v300; v301: registos de teste
   if (navigator.onLine) { regasDoCampo(a.id); monitoriasDoCampo(a.id); }
@@ -7556,6 +7560,18 @@ function totaisPlt(id, teste = false) {   // v301: teste = só os registos de te
 function somarPltTot(id, k, q, teste = false) { const ch = teste ? 'pltTotT' : 'pltTot', o = LS.get(ch, {}) || {}, t = o[id] || {}; for (const e of k === ET_PP ? ['preparacao', 'plantio'] : [k]) t[e] = (t[e] || 0) + q; o[id] = t; LS.set(ch, o); }
 // situação do campo na vista «Plantio»: a etapa mais adiantada com trabalho
 function situacaoPlt(a) {
+  const s0 = situacaoPlt0(a);   // v336: área de 2027 que sobrepõe campos de campanhas anteriores: cor e nome à parte
+  if (sobrepoe(a).length) return { cod: 'pltsob', txt: 'Sobrepõe campo de campanha anterior' + (s0.cod === 'pltpor' ? '' : ' · ' + s0.txt) };
+  return s0;
+}
+const sobrepoe = (a) => (a && Array.isArray(a.sobrepoe) ? a.sobrepoe : []);
+// v336: aviso na ficha do campo de 2027 que sobrepõe campos já plantados
+function avisoSobrepoe(a) {
+  const L = sobrepoe(a); if (!L.length) return '';
+  const it = L.map((x) => { const b = (S.areas || []).find((y) => y.id === x.id); return `<li><b class="sem-trad">${esc(x.id)}</b>${b ? ` · <span class="sem-trad">${esc(b.produtor || '')}</span>` : ''} · <span>campanha</span> ${esc(x.campanha)} · ${x.ponto ? '<span>o ponto do campo fica dentro desta área (sem limite medido)</span>' : `${x.pct} % <span>desta área</span>`}${b ? ` <button class="chip" style="padding:2px 8px;margin-left:4px" onclick="abrirFicha('${esc(x.id)}')">Abrir</button>` : ''}</li>`; }).join('');
+  return `<div class="msg" id="f-sob" style="background:#f3e5f5;color:#4a148c;border-left:4px solid #8e24aa"><div><b>⚠️ <span>Esta área medida para 2027 sobrepõe campos de campanhas anteriores que já estão na app:</span></b></div><ul style="margin:6px 0 6px 18px;padding:0">${it}</ul><div class="pequeno">Pode ser um campo antigo dado de novo pelo produtor. Confirme no campo se é terreno novo antes de plantar.</div></div>`;
+}
+function situacaoPlt0(a) {
   const t = totaisPlt(a.id, pltTeste(a)), c = pltCurso();   // v326: fora da campanha do plantio, os registos de teste
   if (t.plantio) return { cod: 'pltfeito', txt: `Plantio: ${num(t.plantio)} mudas plantadas` };
   for (const [k, nome, q] of ETAPAS_PLT.slice(0, 3).reverse()) if (t[k]) return { cod: 'pltcurso', txt: `${nome}: ${num(t[k])} ${q.toLowerCase()}` };

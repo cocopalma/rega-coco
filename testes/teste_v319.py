@@ -19,7 +19,7 @@ with sync_playwright() as p:
         l = pg.evaluate(LIN)
         nums = [int(re.match(r"(\d+)", t).group(1)) for _, t in l if re.match(r"\d+", t)]
         pcts = [int(re.search(r"\((\d+)%\)", t).group(1)) for _, t in l if re.search(r"\(\d+%\)", t)]
-        exp = {"man": {"crpor", "crcurso", "crfeito"}, "campos": {"campo", "sem"}, "morb": {"mbfeito", "mbsem"}}[v]
+        exp = {"man": {"crpor", "crcurso", "crfeito"}, "campos": {"campo", "sem"}, "morb": {"mbfeito", "mbsem"}}[v] | {"plt27"}   # v336: campos de plantio 2027 com cor própria
         passo(f"1 {v}: uma contagem por cor e somam o total ({tot})", {c for c, _ in l} == exp and sum(nums) == tot and 97 <= sum(pcts) <= 103, str(l))
         t = pg.inner_text("#leg-tot")
         passo(f"2 {v}: linha do total", str(tot) in t and (sc == 0 or str(sc) in t), t)

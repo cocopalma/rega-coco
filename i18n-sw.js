@@ -3,6 +3,8 @@
    D: frases exactas (chave = texto em português). R: frases com partes variáveis (as mesmas expressões do inglês). */
 'use strict';
 window.I18N_SW_D = {
+    // v336
+    "Campo de plantio 2027": "Shamba la upandaji 2027", "🌳 Campo de plantio 2027": "🌳 Shamba la upandaji 2027", "🌳 Plantio 2027": "🌳 Upandaji 2027",     "Sobrepõe campo de campanha anterior": "Inaingiliana na shamba la kampeni iliyopita", "Sobrepõe campo antigo": "Inaingiliana na shamba la zamani", "Sobrepõe campo de campanha anterior (por confirmar)": "Inaingiliana na shamba la kampeni iliyopita (ithibitishwe)", "⚠️ Sobrepõe campo de campanha anterior": "⚠️ Inaingiliana na shamba la kampeni iliyopita", "Esta área medida para 2027 sobrepõe campos de campanhas anteriores que já estão na app:": "Eneo hili lililopimwa kwa 2027 linaingiliana na mashamba ya kampeni zilizopita ambayo tayari yako kwenye programu:", "o ponto do campo fica dentro desta área (sem limite medido)": "sehemu ya shamba iko ndani ya eneo hili (mpaka haujapimwa)", "desta área": "ya eneo hili", "campanha": "kampeni", "Pode ser um campo antigo dado de novo pelo produtor. Confirme no campo se é terreno novo antes de plantar.": "Huenda ni shamba la zamani lililotolewa tena na mkulima. Thibitisha shambani kama ni ardhi mpya kabla ya kupanda.",
     // v303
     "Milímetros medidos nos pluviómetros. Desde 01/10/2026 vêm do NAVUNA (Excel exportado do módulo Pluviosidade; num dia com 2 ou mais leituras do mesmo pluviómetro somam-se, porque o pluviómetro é despejado em cada leitura); antes, também os registados pelos activistas na app. Dias sem registo aparecem com —.": "Milimita zilizopimwa kwenye vipimo vya mvua. Tangu 01/10/2026 zinatoka NAVUNA (Excel iliyotolewa kutoka moduli ya Mvua; siku yenye usomaji 2 au zaidi wa kipimo kimoja, vinajumlishwa, kwa sababu kipimo humwagwa kila kinaposomwa); kabla ya hapo, pia zile zilizorekodiwa na wanaharakati kwenye programu. Siku bila rekodi zinaonyesha —.",
     // v302
@@ -2154,6 +2156,8 @@ window.I18N_SW_D = {
 "No período escolhido. Espera = minutos entre a entrada no campo e a chegada da água.": "Katika kipindi kilichochaguliwa. Kusubiri = dakika kati ya kuingia shambani na kuwasili kwa maji."
 };
 window.I18N_SW_R = (tr) => [
+    // v336
+    [/^Sobrepõe campo de campanha anterior · (.+)$/, (m, x) => `Inaingiliana na shamba la kampeni iliyopita · ${tr(x)}`],
     // v335
     [/^([\d\s.,]+) dias de equipa$/, "siku $1 za timu"],
     // v332
