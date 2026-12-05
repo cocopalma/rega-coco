@@ -40,6 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (LINGUA === 'pt') return;
   document.documentElement.lang = LINGUA;
   const D = {
+    // v337
+    "📏 Ver a distância até à área": "📏 See the distance to the area",
     // v336
     "Campo de plantio 2027": "2027 planting field", "🌳 Campo de plantio 2027": "🌳 2027 planting field", "🌳 Plantio 2027": "🌳 Planting 2027",     "Sobrepõe campo de campanha anterior": "Overlaps a field from an earlier campaign", "Sobrepõe campo antigo": "Overlaps an old field", "Sobrepõe campo de campanha anterior (por confirmar)": "Overlaps a field from an earlier campaign (to be confirmed)", "⚠️ Sobrepõe campo de campanha anterior": "⚠️ Overlaps a field from an earlier campaign", "Esta área medida para 2027 sobrepõe campos de campanhas anteriores que já estão na app:": "This area measured for 2027 overlaps fields from earlier campaigns that are already in the app:", "o ponto do campo fica dentro desta área (sem limite medido)": "the field's point lies inside this area (no boundary measured)", "desta área": "of this area", "campanha": "campaign", "Pode ser um campo antigo dado de novo pelo produtor. Confirme no campo se é terreno novo antes de plantar.": "It may be an old field given again by the farmer. Check in the field whether it is new land before planting.",
     // v303

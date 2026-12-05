@@ -82,6 +82,17 @@ function distPoligono(lat, lon, pol) {
   }
   return best;
 }
+// v337: ponto da borda do limite mais perto de (lat, lon), em [lat, lon]
+function bordaMaisPerto(lat, lon, pol) {
+  const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540; let best = Infinity, r = null;
+  for (let i = 0; i < pol.length; i++) {
+    const [x1, y1] = pol[i], [x2, y2] = pol[(i + 1) % pol.length];
+    const ax = (x1 - lon) * kx, ay = (y1 - lat) * ky, bx = (x2 - lon) * kx, by = (y2 - lat) * ky, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0, d = Math.hypot(ax + t * dx, ay + t * dy);
+    if (d < best) { best = d; r = [y1 + t * (y2 - y1), x1 + t * (x2 - x1)]; }
+  }
+  return r;
+}
 const temPoligono = (a) => Array.isArray(a.poligono) && a.poligono.length >= 3;
 function distCampo(a, pos) {
   if (temPoligono(a)) return distPoligono(pos[0], pos[1], a.poligono);
@@ -1975,6 +1986,13 @@ function verExpNoMapa(id) {
   const e = (S.expansao || []).find((x) => x.id === id); if (!e) return;
   fecharFolha(); mudar('mapa'); setTimeout(() => { mapa.invalidateSize(); mapa.fitBounds(e.poligono.map(([x, y]) => [y, x]), { padding: [40, 40] }); }, 80);
 }
+// v337: enquadra o ponto registado fora e a borda da área onde devia estar (a linha tracejada liga os dois)
+function verDistPontoExp(id) {
+  const p = pontosExp().find((x) => x.id === id), e = p && (S.expansao || []).find((x) => x.id === p.area_id); if (!e) return;
+  const bd = bordaMaisPerto(+p.lat, +p.lon, e.poligono); if (!bd) return;
+  fecharFolha(); mudar('mapa');
+  setTimeout(() => { mapa.invalidateSize(); mapa.fitBounds(L.latLngBounds([[+p.lat, +p.lon], bd]).pad(0.25), { maxZoom: 18 }); }, 80);
+}
 function verPontoNoMapa(lat, lon) { fecharFolha(); mudar('mapa'); setTimeout(() => { mapa.invalidateSize(); mapa.setView([+lat, +lon], 18); }, 80); }
 function navegarExpansao(id) {
   const e = (S.expansao || []).find((x) => x.id === id); if (!e) return;
@@ -2357,6 +2375,13 @@ function pontosExp() {
 function desenharPontosExp(e) {
   for (const p of pontosExp().filter((x) => x.area_id === e.id && x.lat != null)) {
     const fora = +p.dist_m > 0;
+    // v337: registo fora da área: linha tracejada do ponto onde estava até à borda da área onde devia estar, com a distância
+    const bd = fora && Array.isArray(e.poligono) && e.poligono.length >= 3 ? bordaMaisPerto(+p.lat, +p.lon, e.poligono) : null;
+    if (bd) {
+      L.polyline([[+p.lat, +p.lon], bd], { color: '#d32f2f', weight: 3, dashArray: '8 7', opacity: 0.9, interactive: false }).addTo(camada);
+      L.marker([(+p.lat + bd[0]) / 2, (+p.lon + bd[1]) / 2], { icon: L.divIcon({ className: '', html: `<span class="ic-ev-dist sem-trad">${distTxt(Math.round(+p.dist_m))}</span>`, iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false }).addTo(camada);
+      L.circleMarker(bd, { radius: 4, color: '#d32f2f', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(camada);
+    }
     L.marker([+p.lat, +p.lon], { icon: L.divIcon({ className: '', html: `<span class="ic-ev${fora ? ' fora' : ''}" style="background:${COR_EVID[p.tipo] || '#5d4037'}">${icEvid(p.tipo)}</span>${fora ? `<span class="ic-ev-d"><span>fora</span> · ${distTxt(Math.round(+p.dist_m))}</span>` : ''}`, iconSize: [24, 24], iconAnchor: [12, 12] }), zIndexOffset: 500 })
       .on('click', (ev) => { L.DomEvent.stopPropagation(ev); if (S.regua) return pontoRegua([+p.lat, +p.lon], txtEvid(p)); fichaPontoExp(p.id); }).addTo(camada);
   }
@@ -2390,6 +2415,7 @@ function fichaPontoExp(id) {
     ${F.length ? `<div class="chips" style="margin-top:6px">${F.map((c, i) => `<button class="chip" onclick="verFoto('rega-fotos','${esc(c)}','📷 ${i + 1}')">📷 ${i + 1}</button>`).join('')}</div>` : ''}
     ${p.local ? '<p class="pequeno" style="margin:6px 0 0">📱 <span>No telefone, por enviar. As fotografias vêem-se depois de enviadas.</span></p>' : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn sec" style="margin:0;flex:1" onclick="verPontoNoMapa(${+p.lat}, ${+p.lon})">📍 Ver no mapa</button>
+    ${+p.dist_m > 0 && e && Array.isArray(e.poligono) && e.poligono.length >= 3 ? `<button class="btn sec" id="ev-dist" style="margin:0;flex:1" onclick="verDistPontoExp('${esc(p.id)}')">📏 Ver a distância até à área</button>` : ''}
     ${e ? `<button class="btn sec" style="margin:0;flex:1" onclick="fichaExpansao('${esc(e.id)}')">Abrir a área de expansão</button>` : ''}</div>
     ${p.tipo !== 'avaliacao' && !p.local && (p.meu || podeEstadoExp()) ? `<button class="btn aviso" id="ev-rem">Remover (engano)</button>` : ''}
     <button class="btn sec" onclick="fecharFolha()">Fechar</button>`);

@@ -3,6 +3,8 @@
    D: frases exactas (chave = texto em português). R: frases com partes variáveis (as mesmas expressões do inglês). */
 'use strict';
 window.I18N_SW_D = {
+    // v337
+    "📏 Ver a distância até à área": "📏 Tazama umbali hadi eneo",
     // v336
     "Campo de plantio 2027": "Shamba la upandaji 2027", "🌳 Campo de plantio 2027": "🌳 Shamba la upandaji 2027", "🌳 Plantio 2027": "🌳 Upandaji 2027",     "Sobrepõe campo de campanha anterior": "Inaingiliana na shamba la kampeni iliyopita", "Sobrepõe campo antigo": "Inaingiliana na shamba la zamani", "Sobrepõe campo de campanha anterior (por confirmar)": "Inaingiliana na shamba la kampeni iliyopita (ithibitishwe)", "⚠️ Sobrepõe campo de campanha anterior": "⚠️ Inaingiliana na shamba la kampeni iliyopita", "Esta área medida para 2027 sobrepõe campos de campanhas anteriores que já estão na app:": "Eneo hili lililopimwa kwa 2027 linaingiliana na mashamba ya kampeni zilizopita ambayo tayari yako kwenye programu:", "o ponto do campo fica dentro desta área (sem limite medido)": "sehemu ya shamba iko ndani ya eneo hili (mpaka haujapimwa)", "desta área": "ya eneo hili", "campanha": "kampeni", "Pode ser um campo antigo dado de novo pelo produtor. Confirme no campo se é terreno novo antes de plantar.": "Huenda ni shamba la zamani lililotolewa tena na mkulima. Thibitisha shambani kama ni ardhi mpya kabla ya kupanda.",
     // v303
