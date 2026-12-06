@@ -1,0 +1,29 @@
+Como funciona a app Agrotecnia. Para os activistas de campo, em Palma.
+
+Para entrar, abra a app Agrotecnia no Chrome. Toque em Activista. Escreva o seu utilizador e o PIN de seis números. Toque em Entrar. Não precisa de sair no fim do dia.
+
+Ao chegar, em Pessoas hoje, toque em Registar. Os sazonais estão de férias, por isso normalmente trabalha só o activista: o número é um. Toque em Guardar. O número fica no Hoje.
+
+Em Campos vê só os seus campos. O botão por fazer mostra os campos que faltam. No mapa, laranja é por fazer, amarelo é em curso e verde é concluído. O botão eu mostra onde está.
+
+Para começar, abra o campo e toque em manutenção, cava-roda e mulching. Tem de estar no campo, porque a app lê o GPS. Tire a fotografia do início.
+
+Durante o trabalho, tire a fotografia durante o trabalho. Quando acabar, toque em terminei, marcar o fim.
+
+No fim, escreva as plantas com cava-roda feitas hoje. E as plantas com mulching feitas hoje. Se os números forem diferentes, diga porquê. Escreva as pessoas, tire a fotografia do fim e toque em marcar o fim e guardar. Atenção: conte as plantas. Não escreva de cabeça.
+
+A ficha do campo mostra o que já foi feito e o que falta. A app funciona sem rede e envia quando houver rede. Quando o campo estiver todo feito, o técnico conclui o campo.
+
+O horário é das seis horas às catorze e trinta. Chegue ao primeiro campo até às seis horas. Depois das catorze e trinta não se começa um campo novo. O que já está em curso termina e conta. Horas extras, só com o técnico ou o supervisor.
+
+Se não houver trabalho, no Hoje toque em registar dia sem actividade. Escolha o motivo: chuva, falta de material ou outro. Pode juntar uma fotografia. Toque em Guardar. O técnico confirma o motivo.
+
+A validação dos campos de dois mil e vinte e sete é só nas comunidades prioritárias. No Hoje, toque em abrir a lista. Escolha o produtor. Toque em validação preliminar.
+
+Na validação preliminar, a app lê a posição: tem de estar no campo. Escolha a proposta: validado, condicional ou não validado. Se for condicional, escreva a condição. Meça o campo e tire as fotografias. Toque em Gravar. O técnico aprova ou desaprova.
+
+Para medir um campo sem limite, na ficha do campo toque em medir a área. Toque em começar e ande pela borda do campo, à volta toda. No fim, toque em terminar e gravar a área. A medição fica à espera de aprovação do técnico.
+
+Se tiver um problema ou uma ideia, toque na lâmpada no topo. Escreva o que aconteceu. Pode juntar uma captura do ecrã. Toque em enviar a sugestão. A resposta aparece no Hoje.
+
+Para não esquecer. Registe sempre no campo, com as fotografias. Conte as plantas, não escreva de cabeça. Comece o último campo antes das catorze e trinta. Sem trabalho, registe o motivo no mesmo dia. Problema na app? Toque na lâmpada e fale com o técnico.

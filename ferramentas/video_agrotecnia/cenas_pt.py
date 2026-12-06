@@ -105,14 +105,14 @@ TEC = [
  dict(tag="Campos 2027", tit="Validação dos campos 2027", pts=[
    ("Meta: **5 campos visitados** por dia", "t07_hoje_cand", [0], "ok"),
    ("Toque em **Abrir a lista**", "t07_hoje_cand", [1], "ok"),
-   ("**Por aprovar**: os registos dos activistas", "t08_lista_cand", [1], "ok"),
+   ("**Por aprovar**: as validações dos activistas", "t08_lista_cand", [1], "ok"),
    ("Na ficha: **Validado**, **Condicional** ou **Não validado**", "t09_ficha_cand", [0, 1, 2], "ok")]),
  dict(tag="Campos 2027", tit="Registar a visita", pts=[
    ("**Validado**: o campo mede-se no **NAVUNA**", "t09_ficha_cand", [0], "ok"),
    ("**Condicional**: escreva a condição; limpo até **31/01/2027**", "t09_ficha_cand", [1], "ok"),
    ("**Não validado**: escolha o **motivo**", "t10_nao_validado", [1], "ok"),
    ("**Polígono** e **fotografias**, depois **Gravar**", "t10b_nao_validado_fim", [0, 1, 2], "ok")]),
- dict(tag="Campos 2027", tit="Aprovar o registo do activista", pts=[
+ dict(tag="Campos 2027", tit="Aprovar a validação do activista", pts=[
    ("Na ficha, a **validação preliminar** do activista", "t11_preliminar_por_aprovar", [0], "ok"),
    ("**Aprovar** ou **Desaprovar**", "t11_preliminar_por_aprovar", [1], "ok"),
    ("O **motivo** é obrigatório", "t12_aprovar", [0], "ok"),

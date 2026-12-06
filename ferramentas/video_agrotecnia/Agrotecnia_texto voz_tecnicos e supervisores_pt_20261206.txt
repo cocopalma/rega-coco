@@ -1,0 +1,35 @@
+Como funciona a app Agrotecnia. Para os técnicos e os supervisores, em Palma.
+
+Para entrar, toque em técnico, supervisor. Escreva o seu utilizador e a senha. Toque em Entrar.
+
+No O meu dia está o trabalho de hoje. Esteja no campo das seis horas às catorze e trinta. As listas a vermelho têm de ser tratadas hoje. Em cima está a sua nota da semana. Feche o dia até às dezoito horas.
+
+Cada equipa tem de ter actividade registada ou um motivo. Se uma equipa não tiver nada, toque em registar o motivo. Escolha o motivo e grave. Se o motivo foi escrito pelo activista, confirme-o.
+
+Quando o activista mede um campo, a medição aparece no O meu dia. Toque em abrir a ficha e aprovar. Pode aprovar ou recusar. A recusa pede o motivo.
+
+A seta para a esquerda abre o dia anterior. Voltar a hoje traz de volta o dia de hoje. Em período vê a semana inteira, e as notas do plano de melhoria.
+
+A nota vai de zero a dez, por semana. Conta a presença das seis horas às catorze e trinta e o fecho do dia até às dezoito horas. Conta também cinco campos visitados por dia e os alertas e as dúvidas tratados. Sete ou mais, cumpre. De cinco a sete, a melhorar. Abaixo de cinco, não cumpre.
+
+Na validação dos campos de dois mil e vinte e sete, a meta é cinco campos visitados por dia. Toque em abrir a lista. Em por aprovar estão as validações dos activistas. Na ficha do produtor escolha validado, condicional ou não validado.
+
+Validado: o campo mede-se no NAVUNA. Condicional: escreva a condição, o campo tem de estar limpo até trinta e um de Janeiro de dois mil e vinte e sete. Não validado: escolha o motivo. Depois meça o polígono, tire as fotografias e toque em Gravar.
+
+Na ficha do produtor aparece a validação preliminar do activista. Pode aprovar ou desaprovar. O motivo é obrigatório. Toque em Gravar.
+
+Na ficha do campo, em registar, tem: acompanhei a actividade, inventário de plantas mórbidas e fazer uma pergunta.
+
+No inventário de plantas mórbidas, a app diz quantas plantas verificar. Escolha o percurso: X, W, Z ou diagonal. Escreva as plantas mórbidas encontradas. Tire duas fotografias: o campo, e você com o activista.
+
+Para registar que acompanhou uma actividade, tem de estar no campo. Escolha a actividade que acompanhou. Tire a fotografia da equipa a trabalhar.
+
+Pode registar a cava-roda e o mulching pela equipa, com o motivo. Quando o campo estiver todo feito, toque em concluir o campo. A app calcula a sobrevivência indicativa. Se faltar mulching, diga porquê.
+
+Depois das catorze e trinta só se começa um campo com horas extras. Na equipa, toque em activar horas extras hoje. Vale só para essa equipa e esse dia.
+
+Para avaliar uma área de expansão, abra a área no mapa. Em registar a avaliação, escreva a limpeza, a água, o dono e a medição. A app diz se está dentro da área. Em registar trabalho na área, registe a limpeza, a demarcação, a reunião ou a visita. Os campos dos produtores medem-se no NAVUNA.
+
+Para tirar uma dúvida, no Hoje toque em fazer uma pergunta. Escolha o assunto e escreva a dúvida. O técnico pergunta ao supervisor, e o supervisor pergunta à coordenação. Responda em vinte e quatro horas.
+
+Para não esquecer. Esteja no campo das seis horas às catorze e trinta. Visite cinco campos por dia na validação de dois mil e vinte e sete. Trate as listas do O meu dia no próprio dia. Feche o dia até às dezoito horas. Problema na app? Toque na lâmpada no topo.
