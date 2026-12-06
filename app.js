@@ -2644,24 +2644,22 @@ function cartaoCandidatos() {
 // lista com filtros (estado, comunidade, procura)
 function ecraCandidatos(est, com) {
   S.candF = { est: est ?? S.candF?.est ?? '', com: com ?? S.candF?.com ?? '', txt: S.candF?.txt || '', fora: S.candF?.fora ?? false };
-  const coms = [...new Set(candsTodos().map((c) => c.comunidade))].sort();
+  const coms = [...new Set(candsTodos().filter((c) => c.fase1).map((c) => c.comunidade))].sort();
   folha(`<h2>🗂 Validação dos campos 2027</h2>
     <div class="chips" id="cd-est">${[['', 'Todos'], ['por_visitar', 'Por visitar'], ['validado', 'Validado'], ['condicional', 'Condicional'], ['nao_validado', 'Não validado'], ...(aprovaCand() ? [['aprovar', 'Por aprovar']] : [])].map(([v, t]) => `<button class="chip" data-v="${v}">${t}</button>`).join('')}</div>
     <div style="display:flex;gap:6px;margin:6px 0"><select id="cd-com" style="flex:1"><option value="">Todas as comunidades</option>${coms.map((c) => `<option class="sem-trad">${esc(c)}</option>`).join('')}</select>
       <input id="cd-txt" type="search" placeholder="Produtor ou PR" style="flex:1"></div>
-    <label class="pequeno" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cd-fora"> <span>Mostrar também as comunidades não prioritárias (não se validam nesta fase)</span></label>
     <div id="cd-lista"></div><button class="btn sec" onclick="fecharFolha();actHoje()">Fechar</button>`);
   const F = S.candF;
   document.querySelectorAll('#cd-est .chip').forEach((b) => { b.classList.toggle('on', b.dataset.v === F.est); b.onclick = () => { F.est = b.dataset.v; document.querySelectorAll('#cd-est .chip').forEach((y) => y.classList.toggle('on', y === b)); listaCandidatos(); }; });
   $('#cd-com').value = F.com; $('#cd-com').onchange = () => { F.com = $('#cd-com').value; listaCandidatos(); };
   $('#cd-txt').value = F.txt; $('#cd-txt').oninput = () => { F.txt = $('#cd-txt').value; listaCandidatos(); };
-  $('#cd-fora').checked = F.fora; $('#cd-fora').onchange = () => { F.fora = $('#cd-fora').checked; listaCandidatos(); };
   listaCandidatos();
   if (navigator.onLine) carregarCands(true).then(() => { if ($('#cd-lista')) listaCandidatos(); }).catch(() => {});
 }
 function listaCandidatos() {
   const F = S.candF, t = normC(F.txt || ''), d = $('#cd-lista'); if (!d) return;
-  let L = candsTodos().filter((c) => (F.fora || c.fase1) && (!F.com || c.comunidade === F.com)
+  let L = candsTodos().filter((c) => c.fase1 && (!F.com || c.comunidade === F.com)
     && (!t || normC(c.nome).includes(t) || normC(c.id).includes(t)));
   if (F.est === 'aprovar') L = L.filter((c) => porAprovarCand(c) > 0);
   else if (F.est) L = L.filter((c) => estCand(c).estado === F.est);

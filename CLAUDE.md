@@ -1367,3 +1367,9 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 ## Cartões do Hoje coerentes (v344, 06/12/2026, Valdo: «Os cartões estão coerentes?»)
 - Activista: o Hoje começa pelo dia (pessoas, cava-roda e mulching) e só depois as metas e a validação dos campos 2027; no cartão da validação «Registos preliminares hoje: N» (sem «de 5»: a meta de 5 campos por dia é dos técnicos e supervisores); a linha da cava-roda diz o nome do botão da ficha («🌱 Manutenção (cava-roda e mulching)»). Só app.
 - Por aplicar no servidor (à espera do «grava»): `supabase/migracoes/v344_nota_sem_dia_em_curso.sql` — a nota semanal do plano de melhoria não conta o dia de hoje antes das 18:00 (de manhã aparecia «0 · Não cumpre»).
+
+## Só os candidatos avaliados na 1.ª fase (v345, 06/12/2026, Valdo: «só deixarmos os produtores das comunidades prioritarias e os produtores prioritarios na agrotecnia»)
+- Servidor: `candidatos.activo = false` nos 143 candidatos fora da 1.ª fase (`not privado.cand_fase1`: Macala 70, Quirinde 42, Ncumbi 31; nenhum tinha registos). Ficam 176 activos. Para repor: `update candidatos set activo = true where not activo;`.
+- A nota semanal do plano de melhoria não conta o dia de hoje antes das 18:00 (migração `v344_nota_sem_dia_em_curso`, aplicada a 06/12).
+- App: sai a caixa «Mostrar também as comunidades não prioritárias» e a lista de comunidades só tem as da 1.ª fase. Teste: `testes/teste_v340.py`.
+
