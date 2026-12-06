@@ -1373,3 +1373,6 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 - A nota semanal do plano de melhoria não conta o dia de hoje antes das 18:00 (migração `v344_nota_sem_dia_em_curso`, aplicada a 06/12).
 - App: sai a caixa «Mostrar também as comunidades não prioritárias» e a lista de comunidades só tem as da 1.ª fase. Teste: `testes/teste_v340.py`.
 
+
+## Novos produtores do NAVUNA passam sozinhos para a Agrotecnia (06/12/2026, Valdo: «Cada vez que o NAVUNA tiver novos produtores deves exportar para o Agrotecnia»)
+- Procedimento: `ferramentas/IMPORTAR_CANDIDATOS_NAVUNA.md` (NAVUNA › Produtores com o filtro «Data de Registo», só leitura, no Chrome do Valdo; novos = referências que não estão em `candidatos`; activo = `privado.cand_fase1`). Tarefa agendada «Agrotecnia — novos produtores do NAVUNA», segunda a sábado às 19:47 de Maputo, com o computador do Valdo. A 06/12 às 21:50 não havia produtores novos (último registo 05/12).
