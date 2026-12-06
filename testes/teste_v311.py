@@ -117,6 +117,7 @@ with sync_playwright() as p:
     med = pg.inner_text("#rx2-med")
     verifica("4c medições: volta ao formulário com os dados e as fotografias; parte limpa e área total", nf == 2 and nf2 == 2 and mantem and med.count("✓") == 2, f"fotos {nf}/{nf2} mantem={mantem} | {titulo} | {med.replace(chr(10), ' | ')}")
     if SHOT: pg.screenshot(path=f"{SHOT}/v311_4_medido_{LING}.png", full_page=True)
+    if pg.locator("#pos-fora").count(): pg.check("#pos-fora")   # v339: fora da área pede «gravar mesmo assim»
     pg.click("#rx2-ok"); pg.wait_for_timeout(2500)
     x = REG[-1] if REG else {}
     verifica("4d enviado ao servidor com as duas áreas e 2 fotografias", REG and x.get("limpeza") == "parcial" and x.get("agua") == "poco" and len(x.get("poligono_limpo") or []) == 4

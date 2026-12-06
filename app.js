@@ -2324,9 +2324,10 @@ function ecraRegExp(eid, r) {
 // onde é que a pessoa esteve»): a avaliação guarda a posição onde foi feita; fora da área regista na mesma, com aviso
 function mostrarPosRegExp(eid, p) {
   const d = $('#rx2-pos'), e = (S.expansao || []).find((x) => x.id === eid); if (!d || !e) return;
-  d.innerHTML = p ? `${avisoPosExp(distPoligono(p.lat, p.lon, e.poligono), p.prec)}<button class="chip" id="rx2-gps" style="margin-top:6px">📍 Ler de novo a posição</button>`
+  d.innerHTML = p ? `${avisoPosExp(distPoligono(p.lat, p.lon, e.poligono), p.prec, eid, p)}<button class="chip" id="rx2-gps" style="margin-top:6px">📍 Ler de novo a posição</button>`
     : '<div class="msg info">📍 <span>A ler o GPS para marcar onde está…</span> <span class="sem-trad" id="gps-prec"></span></div>';
   const b = $('#rx2-gps'); if (b) b.onclick = () => lerPosRegExp(eid);
+  const m = $('#pos-mudar'); if (m) m.onclick = () => { guardarRascExp(eid); rascGuardar('rascExp', { eid: m.dataset.exp }); ecraRegExp(m.dataset.exp, rascLer('rascExp')); };   // v339
 }
 async function lerPosRegExp(eid) {
   mostrarPosRegExp(eid, null);
@@ -2355,6 +2356,7 @@ async function gravarRegExp(eid) {
   if (!pos) { $('#rx2-msg').innerHTML = '<div class="msg info">A ler o GPS para marcar onde está…</div>'; pos = await lerPosRegExp(eid); if (!$('#rx2-msg')) return; $('#rx2-msg').innerHTML = ''; }
   if (!pos) return msg('Sem posição do GPS: a avaliação precisa da posição onde está. Vá para céu aberto e toque em «Ler de novo a posição».');
   const ex = (S.expansao || []).find((y) => y.id === eid), dist = ex ? Math.round(distPoligono(pos.lat, pos.lon, ex.poligono)) : null;
+  if (dist > 0 && !$('#pos-fora')?.checked) return msg(MSG_FORA_EXP);   // v339
   const x = { id: crypto.randomUUID(), area_id: eid, feito_em: new Date().toISOString(), lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
     fotos_origem: Object.fromEntries((S.expMeta || []).map((m, i) => [i, m]).filter(([, m]) => m)),
     limpeza: r.limpeza, limpeza_garantida: r.limpeza === 'limpa' ? null : r.garante || null, ha_limpos: +r.haL > 0 ? +r.haL : null, ha_possiveis: +r.haT > 0 ? +r.haT : null,
@@ -2398,12 +2400,22 @@ const EVID_EXP = [['limpeza', '🧹', 'Limpeza'], ['demarcacao', '📏', 'Demarc
 const COR_EVID = { limpeza: '#2e7d32', demarcacao: '#1565c0', reuniao_dono: '#6a1b9a', visita: '#00838f', outro: '#5d4037', avaliacao: '#ad1457' };
 const icEvid = (t) => (t === 'avaliacao' ? '📋' : (EVID_EXP.find((x) => x[0] === t) || [])[1] || '📍');
 const txtEvid = (p) => (p.tipo === 'avaliacao' ? 'Avaliação no campo' : (EVID_EXP.find((x) => x[0] === p.tipo) || [])[2] || 'Trabalho');
-function avisoPosExp(dist, prec) {
-  const g = prec != null ? ` <span class="sem-trad">(GPS ±${prec} m)</span>` : '';
-  return dist > 0
-    ? `<div class="msg erro">⚠️ <span>Está fora da área de expansão, a</span> <b class="sem-trad">${distTxt(Math.round(dist))}</b> <span>da borda.</span>${g}<br><span>Pode registar: fica marcada a posição onde está e, no mapa, o registo aparece fora da área.</span></div>`
-    : `<div class="msg ok">📍 <b><span>Está dentro da área de expansão.</span></b>${g}</div>`;
+// v339 (06/12/2026, Valdo: «Esta questão poderia se evitar se o técnico… percebesse que abriu a área de expansão errada» → «sim»):
+// fora da área, a app diz em que outra área de expansão está (com «Mudar para…») e, para gravar fora, pede «gravar mesmo assim»
+function areaExpDoPonto(lat, lon, excepto) {
+  return (S.expansao || []).find((e) => e.id !== excepto && Array.isArray(e.poligono) && e.poligono.length >= 3 && dentroPoligono(lat, lon, e.poligono)) || null;
 }
+function avisoPosExp(dist, prec, eid, pos) {
+  const g = prec != null ? ` <span class="sem-trad">(GPS ±${prec} m)</span>` : '';
+  if (!(dist > 0)) return `<div class="msg ok">📍 <b><span>Está dentro da área de expansão.</span></b>${g}</div>`;
+  const e = (S.expansao || []).find((x) => x.id === eid), o = pos ? areaExpDoPonto(pos.lat, pos.lon, eid) : null;
+  const caixa = `<label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="pos-fora" style="width:20px;height:20px;flex:none;margin:1px 0 0"> <span style="text-align:left">Estou fora da área, gravar mesmo assim</span></label>`;
+  if (o) return `<div class="msg erro" id="pos-outra">⚠️ <b><span>Está dentro de outra área de expansão:</span> <span class="sem-trad">«${esc(nomeCurtoExp(o))}»</span></b><br>
+    <span>Abriu a área</span> <span class="sem-trad">«${esc(e ? nomeCurtoExp(e) : '')}»</span> <span>que fica a</span> <b class="sem-trad">${distTxt(Math.round(dist))}</b> <span>daqui.</span>${g}
+    <button class="btn" id="pos-mudar" data-exp="${esc(o.id)}" style="margin-top:8px">➡️ <span>Mudar para</span> <span class="sem-trad">«${esc(nomeCurtoExp(o))}»</span></button>${caixa}</div>`;
+  return `<div class="msg erro" id="pos-fora-msg">⚠️ <span>Está fora da área de expansão, a</span> <b class="sem-trad">${distTxt(Math.round(dist))}</b> <span>da borda.</span>${g}<br><span>Confirme que abriu a área certa. Se gravar, fica marcada a posição onde está e, no mapa, o registo aparece fora da área.</span>${caixa}</div>`;
+}
+const MSG_FORA_EXP = 'Está fora da área de expansão. Toque em «Mudar para…» se estiver noutra área, ou marque «Estou fora da área, gravar mesmo assim».';
 const linhaDistExp = (d) => (d == null ? '' : +d > 0 ? `<span class="tag" style="background:#fdecea;color:#8a1c1c">⚠️ <span>Fora da área, a</span> <span class="sem-trad">${distTxt(Math.round(+d))}</span> <span>da borda</span></span>` : '<span class="tag t-feita">📍 <span>Dentro da área</span></span>');
 // pontos: os do servidor + os que ainda estão no telefone (distância calculada aqui)
 function pontosExp() {
@@ -2487,7 +2499,7 @@ async function ecraEvidExp(eid, r) {
   }
   const dist = Math.round(distPoligono(pos.lat, pos.lon, e.poligono));
   folha(`<h2>📍 Registar trabalho na área</h2>${r?.camara ? AVISO_CAMARA : ''}<p class="pequeno sem-trad">${esc(e.nome)}</p>
-    ${avisoPosExp(dist, pos.prec)}<button class="chip" id="ev-gps-novo" style="margin-top:6px">📍 Ler de novo a posição</button>
+    ${avisoPosExp(dist, pos.prec, eid, pos)}<button class="chip" id="ev-gps-novo" style="margin-top:6px">📍 Ler de novo a posição</button>
     <label>Trabalho feito (obrigatório)</label>${escolha('ev-tipo', EVID_EXP.map(([k, i, t]) => [k, `${i} <span>${t}</span>`]))}
     <div id="ev-outro-b" hidden><label>Que trabalho? (obrigatório)<input id="ev-outro" autocomplete="off"></label></div>
     <label>Observação<textarea id="ev-obs" rows="2" placeholder="Ex.: 2 ha limpos hoje; reunião com o dono e 3 vizinhos"></textarea></label>
@@ -2501,6 +2513,7 @@ async function ecraEvidExp(eid, r) {
   if (r) { if (r.tipo) document.querySelector(`#ev-tipo .chip[data-v="${r.tipo}"]`)?.click(); if (r.outro) $('#ev-outro').value = r.outro; if (r.obs) $('#ev-obs').value = r.obs; }
   ['#ev-outro', '#ev-obs'].forEach((q) => $(q).addEventListener('input', guardar));
   $('#ev-gps-novo').onclick = () => { rascGuardar('rascEvid', { pos: null }); guardar(); ecraEvidExp(eid, { ...rascLer('rascEvid'), pos: null }); };
+  { const m = $('#pos-mudar'); if (m) m.onclick = () => { guardar(); rascGuardar('rascEvid', { eid: m.dataset.exp }); ecraEvidExp(m.dataset.exp, rascLer('rascEvid')); }; }   // v339
   const gravarFotos = async () => { const F = S.evFotos || []; for (let i = 0; i < MAX_FOTOS_EXP; i++) { try { if (F[i]) await FOTOS.guardar('evr-' + i, F[i]); else await FOTOS.apagar('evr-' + i); } catch {} } };
   const mostrarFotos = () => {
     const d = $('#ev-fotos'); if (!d) return; const F = S.evFotos || [];
@@ -2523,6 +2536,7 @@ async function ecraEvidExp(eid, r) {
     if (!tipo) return m('Escolha o trabalho feito.');
     if (tipo === 'outro' && outro.length < 3) return m('Escreva que trabalho foi feito.');
     if (!F.length) return m('Tire pelo menos uma fotografia do trabalho.');
+    if (dist > 0 && !$('#pos-fora')?.checked) return m(MSG_FORA_EXP);   // v339
     const x = { id: crypto.randomUUID(), area_id: eid, feito_em: new Date().toISOString(), lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
       tipo, tipo_outro: tipo === 'outro' ? outro : null, observacao: $('#ev-obs').value.trim() || null, nfotos: F.length,
       fotos_origem: Object.fromEntries((S.evMeta || []).map((mt, i) => [i, mt]).filter(([, mt]) => mt)) };
