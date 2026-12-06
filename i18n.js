@@ -754,6 +754,12 @@ document.addEventListener('DOMContentLoaded', () => {
     'A senha tem de ter pelo menos 8 caracteres': 'The password must have at least 8 characters', 'Esse utilizador já existe': 'That username already exists',
     'Utilizador não encontrado': 'User not found', 'O PIN tem de ter 6 dígitos': 'The PIN must have 6 digits', 'Activista não encontrado': 'Activist not found',
     "Este activista já tem login. Use 'repor PIN'.": "This activist already has a login. Use 'New PIN'.", 'Este activista ainda não tem login': 'This activist has no login yet',
+    // v346
+    "Falta de material (escreva qual)": "Lack of material (write which)",
+    "O activista não veio trabalhar": "The activist did not come to work",
+    "Trabalhou, mas não registou na app": "Worked, but did not record it in the app",
+    "Os sazonais estão de férias: normalmente trabalha só o activista.": "The seasonal workers are on holiday: usually only the activist works.",
+    "Quantas pessoas trabalham hoje (incluindo o activista)?": "How many people are working today (including the activist)?",
     'Acção desconhecida': 'Unknown action', 'Método não permitido': 'Method not allowed',
   };
   // textos com partes variáveis (números, horas, nomes)

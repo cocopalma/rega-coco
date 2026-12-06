@@ -2231,7 +2231,12 @@ window.I18N_SW_D = {
 "Todo o histórico": "Kumbukumbu zote",
 "A data \"De\" tem de ser anterior ou igual à data \"Até\".": "Tarehe ya \"Kuanzia\" lazima iwe kabla au sawa na tarehe ya \"Hadi\".",
 "Ronda, progresso e rondas concluídas mostram o estado actual; as restantes colunas referem-se ao período escolhido.": "Mzunguko, maendeleo na mizunguko iliyokamilika vinaonyesha hali ya sasa; safu nyingine zinahusu kipindi kilichochaguliwa.",
-"No período escolhido. Espera = minutos entre a entrada no campo e a chegada da água.": "Katika kipindi kilichochaguliwa. Kusubiri = dakika kati ya kuingia shambani na kuwasili kwa maji."
+"No período escolhido. Espera = minutos entre a entrada no campo e a chegada da água.": "Katika kipindi kilichochaguliwa. Kusubiri = dakika kati ya kuingia shambani na kuwasili kwa maji.",
+"Falta de material (escreva qual)": "Ukosefu wa vifaa (andika ni vipi)",
+"O activista não veio trabalhar": "Mwanaharakati hakuja kazini",
+"Trabalhou, mas não registou na app": "Alifanya kazi, lakini hakurekodi kwenye programu",
+"Os sazonais estão de férias: normalmente trabalha só o activista.": "Wafanyakazi wa msimu wako likizo: kwa kawaida anafanya kazi mwanaharakati peke yake.",
+"Quantas pessoas trabalham hoje (incluindo o activista)?": "Ni watu wangapi wanafanya kazi leo (pamoja na mwanaharakati)?",
 };
 window.I18N_SW_R = (tr) => [
     // v336

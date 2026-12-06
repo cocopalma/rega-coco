@@ -5499,7 +5499,7 @@ const presTec = (act) => { const p = LS.get('presTec', {})[act]; return p && p.d
 const activistaAusente = (act) => !!presTec(act)?.ausente || (() => { const a = LS.get('ausentes', null); return !!(a && a.data === hojeISO() && (a.ids || []).includes(act)); })();
 function faltaramHoje(act) {                              // nomes de quem não veio hoje (do telefone ou do servidor)
   const aus = activistaAusente(act) ? [nomeAct(act) + ' (activista)'] : [];
-  const l = membrosDe(act); if (!l.length) return aus.length ? aus : null;
+  const l = regaOn() ? membrosDe(act) : []; if (!l.length) return aus.length ? aus : null;   // v346: sazonais de férias
   const pt = presTec(act); if (pt) return [...aus, ...l.filter((m) => !pt.presentes.includes(m.id)).map((m) => m.nome)];
   const j = souActivista() && act === S.perfil?.activista_id ? jornadaHoje() : null;
   if (j && Array.isArray(j.presentes)) return l.filter((m) => !j.presentes.includes(m.id)).map((m) => m.nome);
@@ -5510,6 +5510,11 @@ const linhaFaltaram = (act) => { const f = faltaramHoje(act);
   return f && f.length ? `<div class="pequeno" style="color:var(--crit,#b42318)"><span>Faltou:</span> <span class="sem-trad">${f.map(esc).join(', ')}</span></div>` : ''; };
 function ecraJornada(depois = '') {
   const j = jornadaHoje(), l = membrosDe(S.perfil.activista_id), dep = JSON.stringify(depois).replace(/"/g, '&quot;');
+  if (!regaOn()) return folha(`<h2>${j ? 'Alterar pessoas presentes' : 'Início do dia'}</h2>
+    <p class="pequeno">Os sazonais estão de férias: normalmente trabalha só o activista.</p>
+    <label>Quantas pessoas trabalham hoje (incluindo o activista)?
+      <input id="j-pessoas" type="number" inputmode="numeric" min="1" max="30" value="${j ? j.pessoas : 1}"></label>
+    <button class="btn" onclick="guardarJornada(${dep})">Guardar</button>`);   // v346: sem a lista dos sazonais
   if (!l.length) return folha(`<h2>${j ? 'Alterar pessoas presentes' : 'Início do dia'}</h2>
     <label>Quantas pessoas estão hoje na rega com a equipa (incluindo o activista)?
       <input id="j-pessoas" type="number" inputmode="numeric" min="1" max="30" value="${j ? j.pessoas : ''}"></label>
@@ -7259,6 +7264,7 @@ async function gravarChuva() {
 const tamanhoEquipa = (id) => (S.activistas.find((t) => t.id === id) || {}).equipa_tamanho || null;   // null = por definir
 // "4/5 · 1 falta" (faltas a vermelho)
 function textoEquipa(presentes, tamanho) {
+  if (!regaOn()) return `${presentes}`;                   // v346: sazonais de férias, sem faltas
   if (!tamanho) return `${presentes} <span class="pequeno">(equipa por definir)</span>`;
   const f = tamanho - presentes;
   return `${presentes}/${tamanho}` + (f > 0 ? ` <span style="color:var(--crit,#b42318);font-weight:700">· ${f} ${f === 1 ? 'falta' : 'faltas'}</span>` : '');
@@ -8673,6 +8679,11 @@ const textoAviso = (v) => `${v.sem_rega} de ${v.plantas_obs} plantas da amostra 
 const MOTIVOS_DSR = [['tuk_tuk', 'O tuk-tuk não chegou'], ['avaria_tuk_tuk', 'Tuk-tuk avariado ou sem combustível'], ['avaria_camiao', 'Camião avariado'], ['sem_agua', 'Sem água na fonte ou no poço'],
   ['chuva', 'Choveu: não foi preciso regar'], ['material', 'Falta de material (bidões, regadores)'], ['equipa', 'A equipa não compareceu'],
   ['regou_sem_registo', 'A equipa regou, mas não registou na app'], ['outro', 'Outro motivo']];
+// v346 (06/12/2026, Valdo: "Os sazonais estão de férias e não se usa mais tuk-tuks para as actividades que ficaram com os activistas e técnicos"):
+// com a rega desligada saem os motivos do tuk-tuk, do camião e da água, e os outros dizem a mesma coisa sem falar de rega.
+const DSR_SO_REGA = ['tuk_tuk', 'avaria_tuk_tuk', 'avaria_camiao', 'sem_agua'];
+const NOMES_DSR_AGRO = { chuva: 'Choveu', material: 'Falta de material (escreva qual)', equipa: 'O activista não veio trabalhar', regou_sem_registo: 'Trabalhou, mas não registou na app' };
+const motivosDsr = () => regaOn() ? MOTIVOS_DSR : MOTIVOS_DSR.filter(([k]) => !DSR_SO_REGA.includes(k)).map(([k, t]) => [k, NOMES_DSR_AGRO[k] || t]);
 // v165 (31/10/2026, Valdo): observação obrigatória quando o motivo sozinho não explica. "Falta de material… têm que dizer que material
 // faltou. Na equipa não compareceu, também é obrigatório dizer porquê. Isto o activista pode não saber, mas o técnico/supervisor tem que saber."
 function obsDsr(mot) {
@@ -8687,7 +8698,7 @@ function ligarObsDsr(nome, obsId, lblId) {
     if (l) l.innerHTML = q ? `<span>Observação (obrigatória)</span>: <span>${q}</span>` : '<span>Observação (opcional)</span>'; };
   document.querySelectorAll(`input[name="${nome}"]`).forEach((x) => x.onchange = upd); upd();
 }
-const nomeMotivoDsr = (m) => (MOTIVOS_DSR.find((x) => x[0] === m) || [m, m])[1];
+const nomeMotivoDsr = (m) => (!regaOn() && NOMES_DSR_AGRO[m]) || (MOTIVOS_DSR.find((x) => x[0] === m) || [m, m])[1];
 async function carregarDiasSemRega() {
   const de = new Date(Date.now() - 14 * 864e5).toLocaleDateString('sv-SE');
   const r = await sb.rpc('dias_sem_rega_lista', { p_de: de, p_ate: hojeISO() }); if (r.error || !Array.isArray(r.data)) return;
@@ -8722,7 +8733,7 @@ function ecraDiaSemRega(pre) {
     <label>Dia<select id="dsr-dia">${diasRecentes(7).map((d, i) => `<option value="${d}">${i === 0 ? 'Hoje' : i === 1 ? 'Ontem' : fmtData(d)}</option>`).join('')}</select></label>
     <p class="pequeno">Pode registar até 7 dias depois.</p>
     <label>Porque não houve actividade?</label>
-    <div id="dsr-mot">${MOTIVOS_DSR.map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="dsr-m" value="${k}" style="width:auto"> <span>${t}</span></label>`).join('')}</div>
+    <div id="dsr-mot">${motivosDsr().map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="dsr-m" value="${k}" style="width:auto"> <span>${t}</span></label>`).join('')}</div>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dsr-todo" checked style="width:auto"> <span>Não houve actividade o dia todo</span></label>
     <p class="pequeno">Tire o visto se o trabalho parou a meio do dia.</p>
     <label><span id="dsr-obs-l">Observação (opcional)</span><textarea id="dsr-obs" rows="2" placeholder="Ex.: esperámos pelo tuk-tuk até às 10:00"></textarea></label>
@@ -10023,7 +10034,7 @@ async function mudarPltTeste(on) {
 // falta fazer. Esse painel só eu devo ter acesso." Servidor: RPC gestao_equipa_campo() (devolve null a quem não é gere_acessos).
 const souGestorPrincipal = () => S.perfil?.papel === 'gestor' && S.perfil?.gere_acessos === true && !S.perfil?.so_teste && !window.DEMO;
 const TIPO_ALERTA = { mais_que_base: 'Plantas regadas acima da base', ritmo: 'Ritmo fora do habitual', foto_data: 'Fotografia de outro dia' };
-const motivoDsrTxt = (m) => (MOTIVOS_DSR.find((x) => x[0] === m) || [m, m])[1];
+const motivoDsrTxt = (m) => (!regaOn() && NOMES_DSR_AGRO[m]) || (MOTIVOS_DSR.find((x) => x[0] === m) || [m, m])[1];
 // v259 (23/11/2026, Valdo: "cada tema estar dentro de um cartão… modelo de cascata… separar cada coisa no seu sítio para não ficar
 // tudo apinhado"): a Gestão é uma lista de cartões que abrem ao tocar, um de cada vez; o fechado mostra o número do que está à
 // espera. O telefone lembra o último aberto (gestaoAberto). Cada papel vê só os cartões a que já tinha acesso.
