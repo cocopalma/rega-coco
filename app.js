@@ -2605,7 +2605,7 @@ function diasSemVisita(c) {
   const d0 = c.data_registo || null; if (!d0) return 0;
   return Math.floor((new Date(hojeISO()) - new Date(d0)) / 864e5);
 }
-const meusCands = (c) => S.perfil?.papel === 'activista' || !['tecnico', 'supervisor'].includes(S.perfil?.papel) || [c.tecnico, c.supervisor].includes(S.perfil?.nome);
+// v342 (Valdo, 06/12/2026: «Não existe alocação, vão trabalhar apenas»): técnicos e supervisores vêem todos os campos candidatos
 // visitados hoje por mim (servidor + telefone): conta o candidato uma vez por dia
 function visitadosHoje() {
   const h = hojeISO(), ids = new Set();
@@ -2621,12 +2621,12 @@ function tagEstCand(c) {
 function cartaoCandidatos() {
   if (!veCands()) return '';
   const L = candsTodos().filter((c) => c.fase1); if (!L.length) return '';
-  const M = L.filter(meusCands), n = (k) => M.filter((c) => estCand(c).estado === k).length;
+  const M = L, n = (k) => M.filter((c) => estCand(c).estado === k).length;
   const pa = aprovaCand() ? M.reduce((s, c) => s + Math.max(0, porAprovarCand(c)), 0) : 0;
   const vh = registaCand() ? visitadosHoje() : null, velhos = M.filter((c) => diasSemVisita(c) > 7).length;
   const bar = (k) => `<div style="flex:${Math.max(n(k), 0.0001)};background:${CAND_EST[k][1]}" title="${CAND_EST[k][0]}"></div>`;
   return `<div class="cartao" id="hoje-cand"><h2>🗂 Validação dos campos 2027</h2>
-    <p class="pequeno" style="margin:0 0 6px">${M.length} <span>${S.perfil?.papel === 'activista' ? 'campos da sua comunidade' : ['tecnico', 'supervisor'].includes(S.perfil?.papel) ? 'campos das suas comunidades' : 'campos das comunidades e dos produtores prioritários'}</span></p>
+    <p class="pequeno" style="margin:0 0 6px">${M.length} <span>${S.perfil?.papel === 'activista' ? 'campos da sua comunidade' : 'campos das comunidades e dos produtores prioritários'}</span></p>
     <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0 6px">${['validado', 'condicional', 'nao_validado', 'por_visitar'].map(bar).join('')}</div>
     <div class="chips">${['por_visitar', 'validado', 'condicional', 'nao_validado'].map((k) => `<button class="chip" onclick="ecraCandidatos('${k}')">${CAND_EST[k][2]} <span>${CAND_EST[k][0]}</span>: <b>${n(k)}</b></button>`).join('')}</div>
     ${vh != null ? `<div class="lin"><span>Visitados hoje</span><b style="color:${vh >= CAND_META ? '#1b5e20' : '#c62828'}">${vh} <span>de</span> ${CAND_META}</b></div>` : ''}
@@ -2634,30 +2634,27 @@ function cartaoCandidatos() {
     ${velhos ? `<div class="lin"><span>Por visitar há mais de 7 dias</span><b style="color:#c62828">${velhos}</b></div>` : ''}
     <button class="btn" onclick="ecraCandidatos()">Abrir a lista</button></div>`;
 }
-// lista com filtros (estado, comunidade, procura; «Só os meus» para o técnico e o supervisor)
+// lista com filtros (estado, comunidade, procura)
 function ecraCandidatos(est, com) {
-  S.candF = { est: est ?? S.candF?.est ?? '', com: com ?? S.candF?.com ?? '', txt: S.candF?.txt || '', meus: S.candF?.meus ?? true, fora: S.candF?.fora ?? false };
+  S.candF = { est: est ?? S.candF?.est ?? '', com: com ?? S.candF?.com ?? '', txt: S.candF?.txt || '', fora: S.candF?.fora ?? false };
   const coms = [...new Set(candsTodos().map((c) => c.comunidade))].sort();
-  const tecSup = ['tecnico', 'supervisor'].includes(S.perfil?.papel);
   folha(`<h2>🗂 Validação dos campos 2027</h2>
     <div class="chips" id="cd-est">${[['', 'Todos'], ['por_visitar', 'Por visitar'], ['validado', 'Validado'], ['condicional', 'Condicional'], ['nao_validado', 'Não validado'], ...(aprovaCand() ? [['aprovar', 'Por aprovar']] : [])].map(([v, t]) => `<button class="chip" data-v="${v}">${t}</button>`).join('')}</div>
     <div style="display:flex;gap:6px;margin:6px 0"><select id="cd-com" style="flex:1"><option value="">Todas as comunidades</option>${coms.map((c) => `<option class="sem-trad">${esc(c)}</option>`).join('')}</select>
       <input id="cd-txt" type="search" placeholder="Produtor ou PR" style="flex:1"></div>
-    ${tecSup ? '<label class="pequeno" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cd-meus"> <span>Só os das minhas comunidades</span></label>' : ''}
     <label class="pequeno" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cd-fora"> <span>Mostrar também as comunidades não prioritárias (não se validam nesta fase)</span></label>
     <div id="cd-lista"></div><button class="btn sec" onclick="fecharFolha();actHoje()">Fechar</button>`);
   const F = S.candF;
   document.querySelectorAll('#cd-est .chip').forEach((b) => { b.classList.toggle('on', b.dataset.v === F.est); b.onclick = () => { F.est = b.dataset.v; document.querySelectorAll('#cd-est .chip').forEach((y) => y.classList.toggle('on', y === b)); listaCandidatos(); }; });
   $('#cd-com').value = F.com; $('#cd-com').onchange = () => { F.com = $('#cd-com').value; listaCandidatos(); };
   $('#cd-txt').value = F.txt; $('#cd-txt').oninput = () => { F.txt = $('#cd-txt').value; listaCandidatos(); };
-  if ($('#cd-meus')) { $('#cd-meus').checked = F.meus; $('#cd-meus').onchange = () => { F.meus = $('#cd-meus').checked; listaCandidatos(); }; }
   $('#cd-fora').checked = F.fora; $('#cd-fora').onchange = () => { F.fora = $('#cd-fora').checked; listaCandidatos(); };
   listaCandidatos();
   if (navigator.onLine) carregarCands(true).then(() => { if ($('#cd-lista')) listaCandidatos(); }).catch(() => {});
 }
 function listaCandidatos() {
   const F = S.candF, t = normC(F.txt || ''), d = $('#cd-lista'); if (!d) return;
-  let L = candsTodos().filter((c) => (F.fora || c.fase1) && (!F.com || c.comunidade === F.com) && (!F.meus || meusCands(c))
+  let L = candsTodos().filter((c) => (F.fora || c.fase1) && (!F.com || c.comunidade === F.com)
     && (!t || normC(c.nome).includes(t) || normC(c.id).includes(t)));
   if (F.est === 'aprovar') L = L.filter((c) => porAprovarCand(c) > 0);
   else if (F.est) L = L.filter((c) => estCand(c).estado === F.est);
@@ -2665,7 +2662,7 @@ function listaCandidatos() {
   d.innerHTML = `<p class="pequeno" style="margin:6px 0">${L.length} <span>campos</span></p>` + L.slice(0, 300).map((c) => {
     const dv = diasSemVisita(c), pa = porAprovarCand(c);
     return `<div class="item cand-it" data-id="${esc(c.id)}"><div style="flex:1"><div class="it-cab"><span class="nome sem-trad">${c.prioritario ? '⭐ ' : ''}${esc(c.nome)}</span>${tagEstCand(c)}</div>
-      <div class="sub"><span class="sem-trad">${esc(c.id.startsWith('PRIO-') ? 'sem código NAVUNA' : c.id)} · ${esc(c.comunidade)}</span>${c.tecnico ? ` · <span class="sem-trad">${esc(c.tecnico)}</span>` : ''}</div>
+      <div class="sub"><span class="sem-trad">${esc(c.id.startsWith('PRIO-') ? 'sem código NAVUNA' : c.id)} · ${esc(c.comunidade)}</span></div>
       <div class="it-tags">${!c.fase1 ? '<span class="tag">Comunidade não prioritária</span>' : ''}${dv > 7 ? `<span class="tag" style="color:#c62828">Por visitar há ${dv} dias</span>` : ''}${pa > 0 ? '<span class="tag" style="color:#c62828">Preliminar por aprovar</span>' : ''}${prelimPend(c) ? '<span class="tag">📱 Preliminar no telefone</span>' : ''}${estCand(c).local ? '<span class="tag">📱 No telefone</span>' : ''}${c.area_id ? '<span class="tag">📐 Polígono do NAVUNA</span>' : ''}</div></div></div>`;
   }).join('') + (L.length > 300 ? '<p class="pequeno">Use os filtros para ver os outros.</p>' : '');
   d.querySelectorAll('.cand-it').forEach((x) => (x.onclick = () => fichaCandidato(x.dataset.id)));
@@ -2686,8 +2683,6 @@ function fichaCandidato(id, msg = '') {
       ${e.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, e.motivo)}</b></div>` : ''}
       ${c.prioritario ? '<div class="lin"><span>Produtor prioritário</span><b>⭐ <span>Sim</span></b></div>' : ''}
       <div class="lin"><span>Comunidade prioritária</span><b>${c.com_prioritaria ? 'Sim' : 'Não'}</b></div>
-      <div class="lin"><span>Técnico</span><b class="sem-trad">${esc(c.tecnico || '—')}</b></div>
-      <div class="lin"><span>Supervisor</span><b class="sem-trad">${esc(c.supervisor || '—')}</b></div>
       <div class="lin"><span>Engajamento (referência)</span><b>${refCand(c)}</b></div>
       ${c.data_lista ? `<div class="lin"><span>Lista de interessados</span><b>${fmtData(c.data_lista)}</b></div>` : ''}
       ${c.data_registo ? `<div class="lin"><span>Registo no NAVUNA</span><b>${fmtData(c.data_registo)}</b></div>` : ''}
