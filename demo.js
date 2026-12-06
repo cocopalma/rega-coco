@@ -219,6 +219,20 @@
     if (papel === 'oficial_me') { const s = areasDoOficial(); return DB.areas.filter((a) => s.has(a.id)); }
     return DB.areas;
   }
+  // v341: o plano individual de exemplo e os seus dias (1.º e último registo com GPS e registos preliminares do Activista Exemplo)
+  const piPlano = () => { if (!['tecnico', 'supervisor', 'gestor', 'director', 'me', 'activista'].includes(papel)) return null;
+    if (!DB.pi) { DB.pi = { id: uid(), activista_id: A1, de: dia(9), ate: dia(-12), prazo_metas: dia(-2), motivo: 'Plano de melhoria (exemplo): metas definidas pelo supervisor, ponto de situação às sextas.', metas: null, pontos: [] }; guardarDB(); }
+    return DB.pi; };
+  const piJson = (P) => { const t = DB.activistas.find((x) => x.id === P.activista_id) || {};
+    return { id: P.id, activista_id: P.activista_id, nome: t.nome, comunidade: t.comunidade_principal, tecnico: t.tecnico, supervisor: t.supervisor, de: P.de, ate: P.ate, prazo_metas: P.prazo_metas, motivo: P.motivo, metas: P.metas, metas_em: P.metas_em || null, metas_por_nome: P.metas_por_nome || null, foto_assinada: P.foto_assinada || null, assinada_em: P.assinada_em || null, pode: ['supervisor', 'gestor'].includes(papel) }; };
+  const piDias = (P) => { const out = [], hoje = new Date().toLocaleDateString('sv-SE'), fim = P.ate < hoje ? P.ate : hoje;
+    const T = [...DB.registos.filter((r) => r.activista_id === P.activista_id && !r.teste).flatMap((r) => [r.entrada_em, r.saida_em]), ...(DB.act || []).filter((x) => x.activista_id === P.activista_id && !x.removido).flatMap((x) => [x.entrada_em, x.saida_em]), ...(DB.candReg || []).filter((r) => r.papel === 'activista').map((r) => r.feito_em)].filter(Boolean);
+    const loc = (t) => new Date(t).toLocaleDateString('sv-SE');
+    for (let d = new Date(P.de + 'T12:00:00'); d.toLocaleDateString('sv-SE') <= fim; d.setDate(d.getDate() + 1)) {
+      if (d.getDay() === 0) continue; const k = d.toLocaleDateString('sv-SE'), t = T.filter((x) => loc(x) === k).sort(), pr = (DB.candReg || []).filter((r) => r.tipo === 'preliminar' && loc(r.feito_em) === k);
+      const mot = DB.dsr.filter((x) => x.activista_id === P.activista_id && x.data === k && !x.removido).map((x) => x.motivo).join(', ') || null;
+      out.push({ data: k, primeiro: t[0] || null, ultimo: t[t.length - 1] || null, n_reg: t.length, prelim: pr.length, aprov: pr.filter((r) => r.aprovacao === 'aprovado').length, desaprov: pr.filter((r) => r.aprovacao === 'desaprovado').length, por_aprovar: pr.filter((r) => r.aprovacao === 'por_aprovar').length, motivo: mot }); }
+    return out; };
   const nomeAct = (id) => (DB.activistas.find((t) => t.id === id) || {}).nome || null;
   const nomeU = (id) => { const p = Object.entries(U).find(([, v]) => v === id); return p ? NOMES[p[0]] : nomeAct(Object.keys(DB.userAct).find((k2) => DB.userAct[k2] === id)) || null; };
   const area = (id) => DB.areas.find((a) => a.id === id) || {};
@@ -640,6 +654,17 @@
     aprovar_candidato_registo: (a) => { const r = (DB.candReg || []).find((x) => x.id === a.p_id); if (!r) throw new Error('Registo preliminar não encontrado');
       Object.assign(r, { aprovacao: a.p_aprovar ? 'aprovado' : 'desaprovado', aprovado_por: NOMES[papel], aprovado_em: a.p_em || new Date().toISOString(), aprovacao_motivo: a.p_motivo }); return { ok: true }; },
     remover_candidato_registo: () => null, painel_candidatos: () => null,
+    // v341: acompanhamento individual (simulação: Activista Exemplo, metas por definir; pode o supervisor e o gestor)
+    planos_individuais_lista: () => { const P = piPlano(); if (!P) return []; const seg = (() => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toLocaleDateString('sv-SE'); })();
+      const D = piDias(P).filter((d) => d.data >= seg);
+      return [{ ...piJson(P), semana: { de: seg, dias: D.length, com_registo: D.filter((d) => d.n_reg > 0).length, prelim: D.reduce((s, d) => s + d.prelim, 0), aprov: D.reduce((s, d) => s + d.aprov, 0), desaprov: D.reduce((s, d) => s + d.desaprov, 0), por_aprovar: D.reduce((s, d) => s + d.por_aprovar, 0) } }]; },
+    plano_individual: (a) => { const P = piPlano(); if (!P || P.id !== a.p_id) return null; return { ...piJson(P), dias: piDias(P), pontos: [...(P.pontos || [])].sort((x, y) => (x.semana < y.semana ? 1 : -1)) }; },
+    gravar_metas_individuais: (a) => { const P = piPlano(); if (!P || !['supervisor', 'gestor'].includes(papel)) throw new Error('Só o supervisor da equipa ou o gestor define as metas');
+      if (a.p_metas) Object.assign(P, { metas: a.p_metas, metas_por_nome: NOMES[papel], metas_em: new Date().toISOString() }); if (a.p_foto) Object.assign(P, { foto_assinada: a.p_foto, assinada_em: new Date().toISOString() }); guardarDB(); return { ok: true }; },
+    gravar_ponto_situacao: (a) => { const P = piPlano(); if (!P || !['supervisor', 'gestor'].includes(papel)) throw new Error('Só o supervisor da equipa ou o gestor escreve o ponto de situação');
+      const x = new Date(a.p_semana + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const seg = x.toLocaleDateString('sv-SE');
+      P.pontos = (P.pontos || []).filter((y) => y.semana !== seg); P.pontos.push({ id: a.p_id, semana: seg, avaliacao: a.p_avaliacao, grupos_nota: a.p_grupos_nota, texto: a.p_texto, feito_em: new Date().toISOString(), feito_por_nome: NOMES[papel] }); guardarDB(); return { ok: true }; },
+    terminar_plano_individual: () => null, criar_plano_individual: () => null,
     areas_expansao_lista: () => [], areas_expansao_retiradas: () => null, definir_estado_expansao: () => null, gravar_registo_expansao: () => null, expansao_pontos: () => [], campos_em_expansao: () => [], gravar_evidencia_expansao: () => null, remover_evidencia_expansao: () => null, registos_expansao: () => [], remover_registo_expansao: () => null, retirar_areas_expansao: () => null, repor_area_expansao: () => null,   // v310: retirar só o gestor principal (fora da simulação)
     campos_projecto: () => null,   // v268: na simulação não há campos fora da rega
     aprovar_poligono: (a) => { const ar = area(a.p_area); if (ar.id && ar.poligono_proposto) { if (a.p_aprovar) { ar.poligono = ar.poligono_proposto; ar.area_m2 = ar.area_m2_proposta; ar.limites_abertos = false; ar.recusa_medicao_motivo = null; ar.recusa_medicao_em = null; ar.recusa_medicao_por = null; } else { ar.recusa_medicao_motivo = a.p_motivo || null; ar.recusa_medicao_em = new Date().toISOString(); ar.recusa_medicao_por = null; } ar.poligono_proposto = null; ar.area_m2_proposta = null; ar.proposta_em = null; } return null; },

@@ -755,6 +755,7 @@ async function carregarTudo() {
   carregarExpansao().catch(() => {});
   carregarEmExp().catch(() => {});   // v338
   carregarCands().catch(() => {});   // v340
+  carregarPI().catch(() => {});   // v341
   carregarProj().catch(() => {});   // v268
   carregarManut().catch(() => {});   // lista dos oficiais no telefone (encaminhar sem rede)
   if (!pc.error && Array.isArray(pc.data)) { S.pontosCom = pc.data.map((x) => [x.comunidade, x.zona, +(+x.lat).toFixed(5), +(+x.lon).toFixed(5)]); LS.set('pontosCom', S.pontosCom); }
@@ -2868,6 +2869,192 @@ async function enviarCand() {
   }
   if (S._candEnv) { S._candEnv = false; carregarCands(true).catch(() => {}); }
   return null;
+}
+// ---------- v341 (06/12/2026, Valdo: «Podes colocar isto na app, para podermos acompanhar o trabalho do Alafo?»): acompanhamento
+// individual de um activista até uma data, com as metas do email ao Raul (presença e horário em campo, registos preliminares por
+// dia, qualidade = % aprovados pelo técnico, grupos de trabalho só para informação operacional), fotografia das metas assinadas,
+// indicadores calculados pelo servidor e ponto de situação semanal do supervisor (às sextas), que chega ao gestor como mensagem.
+// Escrever precisa de rede. Vêem: o activista, o técnico e o supervisor da equipa, gestor, director e M&E.
+const AV_PI = [['cumpriu', '✓ Cumpriu'], ['parte', '◐ Em parte'], ['nao', '✗ Não cumpriu']];
+const METAS_PI = [['presenca', 'Presença e horário em campo'], ['prelim', 'Registos preliminares por dia'], ['qualidade', 'Qualidade (aprovados pelo técnico)'], ['grupos', 'Grupos de trabalho só para informação operacional']];
+const vePI = () => ['tecnico', 'supervisor', 'gestor', 'director', 'me', 'activista'].includes(S.perfil?.papel);
+const planosInd = () => S.pInd || LS.get('pInd', []) || [];
+const hmPI = (ts) => (ts ? localISO(new Date(ts).getTime()).slice(11, 16) : null);
+const segPI = (d) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toLocaleDateString('sv-SE'); };
+async function carregarPI(forcar) {
+  if (!vePI() || !navigator.onLine) return;
+  if (!forcar && S.pInd && Date.now() - (S._piEm || 0) < 120000) return;
+  S._piEm = Date.now();
+  const r = await sb.rpc('planos_individuais_lista');
+  if (!r.error && Array.isArray(r.data)) { S.pInd = r.data; LS.set('pInd', r.data); }
+}
+// um dia: chegou até à hora do início e saiu depois da hora do fim (pelo 1.º e último registo de trabalho com GPS)
+function diaPI(d, m) {
+  const ini = m?.presenca_inicio, fim = m?.presenca_fim, h1 = hmPI(d.primeiro), h2 = hmPI(d.ultimo);
+  return { reg: d.n_reg > 0, cheg: !!(h1 && ini && h1 <= ini), saiu: !!(h2 && fim && h2 >= fim), h1, h2 };
+}
+function semanasPI(P) {
+  const m = P.metas || {}, W = {};
+  for (const d of P.dias || []) {
+    const s = segPI(d.data), w = (W[s] ||= { semana: s, dias: 0, reg: 0, completa: 0, prelim: 0, aprov: 0, desaprov: 0, por_aprovar: 0, motivo: 0 });
+    const x = diaPI(d, m); w.dias++; if (x.reg) w.reg++; if (x.cheg && x.saiu) w.completa++; if (!x.reg && d.motivo) w.motivo++;
+    w.prelim += d.prelim; w.aprov += d.aprov; w.desaprov += d.desaprov; w.por_aprovar += d.por_aprovar;
+  }
+  return Object.values(W).sort((a, b) => (a.semana < b.semana ? 1 : -1));
+}
+const pctPI = (a, b) => (b ? Math.round((a / b) * 100) : null);
+const corPI = (ok) => (ok ? '#1b5e20' : '#c62828');
+function resumoMetasPI(m) {
+  if (!m) return '';
+  return `<ol style="margin:4px 0 0;padding-left:20px;font-size:14px">
+    <li><span>Presença em campo</span>: <span>das</span> <b>${esc(m.presenca_inicio)}</b> <span>às</span> <b>${esc(m.presenca_fim)}</b>, <span>todos os dias de trabalho</span></li>
+    <li><span>Registos preliminares (validação 2027)</span>: <b>${+m.prelim_dia}</b> <span>por dia</span></li>
+    <li><span>Qualidade: registos aprovados pelo técnico</span>: ${m.aprov_pct != null && m.aprov_pct !== '' ? `<span>pelo menos</span> <b>${+m.aprov_pct}%</b>` : '<span>por definir</span>'}</li>
+    <li><span>Grupos de trabalho</span>: <span class="sem-trad">${esc(m.grupos || 'Só para informação operacional')}</span></li>
+    ${m.outras ? `<li><span>Outras</span>: <span class="sem-trad">${esc(m.outras)}</span></li>` : ''}</ol>`;
+}
+// cartão do Hoje
+function cartaoPI() {
+  if (!vePI()) return '';
+  const L = planosInd(); if (!L.length) return '';
+  const act = S.perfil?.papel === 'activista';
+  return `<div class="cartao" id="hoje-pi"><h2>🎯 ${act ? 'As suas metas' : 'Acompanhamento individual'}</h2>${L.map((p) => {
+    const w = p.semana || {}, m = p.metas, venc = !m && p.prazo_metas && p.prazo_metas < hojeISO(), meta = m ? (+m.prelim_dia || 0) * (w.dias || 0) : 0;
+    const dec = (w.aprov || 0) + (w.desaprov || 0), ap = pctPI(w.aprov || 0, dec);
+    return `<div class="item pi-it" style="cursor:pointer" onclick="ecraPI('${esc(p.id)}')"><div style="flex:1">
+      <div class="it-cab"><span class="nome sem-trad">${esc(p.nome)}</span><span class="tag"><span>até</span> ${fmtData(p.ate)}</span></div>
+      <div class="sub"><span class="sem-trad">${esc(p.comunidade || '')}</span> · <span>Supervisor</span>: <span class="sem-trad">${esc(p.supervisor || '—')}</span></div>
+      ${!m ? `<p class="pequeno" style="margin:2px 0;color:${venc ? '#c62828' : '#ef8f00'}">⏳ <span>Metas por definir pelo supervisor</span> · <span>prazo</span> ${fmtData(p.prazo_metas)}</p>` : ''}
+      <div class="pequeno" style="margin-top:2px"><span>Esta semana</span>: <b>${w.com_registo || 0}</b> <span>de</span> <b>${w.dias || 0}</b> <span>dias com registo</span> · <span>Preliminares</span>: <b style="color:${m ? corPI((w.prelim || 0) >= meta) : 'inherit'}">${w.prelim || 0}</b>${m ? ` <span>de</span> <b>${meta}</b>` : ''}${ap != null ? ` · <span>Aprovados</span>: <b>${ap}%</b>` : ''}${w.por_aprovar ? ` · <span>Por aprovar</span>: <b>${w.por_aprovar}</b>` : ''}</div>
+      ${!p.foto_assinada && m ? '<p class="pequeno" style="margin:2px 0;color:#ef8f00">📷 <span>Falta a fotografia das metas assinadas</span></p>' : ''}
+    </div></div>`;
+  }).join('')}</div>`;
+}
+async function ecraPI(id, msg = '') {
+  const base = planosInd().find((x) => x.id === id) || {};
+  let P = LS.get('pIndD-' + id, null);
+  folha(`${msg}<h2>🎯 <span class="sem-trad">${esc(base.nome || '')}</span></h2><div id="pi-corpo"><p class="pequeno">A carregar…</p></div>`);
+  if (navigator.onLine) { try { const r = await sb.rpc('plano_individual', { p_id: id }); if (!r.error && r.data) { P = r.data; LS.set('pIndD-' + id, P); } } catch {} }
+  const d = $('#pi-corpo'); if (!d) return;
+  if (!P) { d.innerHTML = `<p class="pequeno">${navigator.onLine ? 'Não foi possível abrir o acompanhamento.' : 'Sem rede: abra este acompanhamento uma vez com rede para o ver no telefone.'}</p><button class="btn sec" onclick="fecharFolha()">Fechar</button>`; return; }
+  const m = P.metas, W = semanasPI(P), hoje = hojeISO(), sHoje = segPI(hoje), pode = P.pode;
+  const pts = Object.fromEntries((P.pontos || []).map((x) => [x.semana, x]));
+  const dec = (w) => w.aprov + w.desaprov;
+  d.innerHTML = `<p class="pequeno sem-trad" style="margin:0 0 6px">${esc(P.comunidade || '')} · <span>Técnico</span>: ${esc(P.tecnico || '—')} · <span>Supervisor</span>: ${esc(P.supervisor || '—')}</p>
+    <div class="lin"><span>Período</span><b>${fmtData(P.de)} – ${fmtData(P.ate)}</b></div>
+    ${P.motivo ? `<p class="pequeno sem-trad" style="margin:4px 0">${esc(P.motivo)}</p>` : ''}
+    <div class="cartao" id="pi-metas"><h3 style="font-size:15px;margin:0 0 4px">Metas</h3>
+      ${m ? resumoMetasPI(m) + `<p class="pequeno" style="margin:4px 0 0"><span>Definidas por</span> <span class="sem-trad">${esc(P.metas_por_nome || '—')}</span> <span>em</span> ${fmtData(P.metas_em)}</p>`
+        : `<p class="pequeno" style="margin:0;color:${P.prazo_metas && P.prazo_metas < hoje ? '#c62828' : '#ef8f00'}"><span>As metas ainda não foram definidas.</span> <span>Prazo</span>: ${fmtData(P.prazo_metas)} (<span class="sem-trad">${esc(P.supervisor || '')}</span>)</p>`}
+      <div class="lin"><span>Metas assinadas pelo activista</span><b>${P.foto_assinada && !fotoVisivel(P.foto_assinada) ? `✓ ${fmtData(P.assinada_em)}` : P.foto_assinada ? `<button class="chip" onclick="verFoto('rega-fotos','${esc(P.foto_assinada)}','📷')">📷 ${fmtData(P.assinada_em)}</button>` : '<span style="color:#ef8f00">Falta a fotografia</span>'}</b></div>
+      ${pode ? `<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+        <button class="btn" id="pi-ed">${m ? '✏️ Mudar as metas' : '✏️ Definir as metas'}</button>
+        <button class="btn sec" id="pi-foto-b">📷 Fotografia das metas assinadas</button></div>` : ''}</div>
+    <div class="cartao"><h3 style="font-size:15px;margin:0 0 4px">Por semana</h3>
+      ${W.length ? `<div style="overflow-x:auto"><table class="tab" id="pi-sem"><thead><tr><th>Semana de</th><th class="n">Dias de trabalho</th><th class="n">Dias com registo</th><th class="n">Presença completa</th><th class="n">Preliminares</th><th class="n">Aprovados</th><th>Ponto de situação</th></tr></thead><tbody>
+        ${W.map((w) => { const mt = m ? (+m.prelim_dia || 0) * w.dias : null, ap = pctPI(w.aprov, dec(w));
+          return `<tr><td>${fmtData(w.semana)}</td><td class="n">${w.dias}</td><td class="n" style="color:${corPI(w.reg + w.motivo >= w.dias)}">${w.reg}${w.motivo ? ` <span class="pequeno">(+${w.motivo} <span>com motivo</span>)</span>` : ''}</td>
+            <td class="n">${m ? `<b style="color:${corPI(w.completa >= w.dias)}">${w.completa}</b>` : '—'}</td>
+            <td class="n">${mt != null ? `<b style="color:${corPI(w.prelim >= mt)}">${w.prelim}</b> / ${mt}` : w.prelim}</td>
+            <td class="n">${ap != null ? `<b style="color:${m?.aprov_pct != null && m.aprov_pct !== '' ? corPI(ap >= +m.aprov_pct) : 'inherit'}">${ap}%</b>` : '—'}${w.por_aprovar ? ` <span class="pequeno">(${w.por_aprovar} <span>por aprovar</span>)</span>` : ''}</td>
+            <td>${pts[w.semana] ? '✓' : w.semana < sHoje ? '<span style="color:#c62828">Falta</span>' : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="pequeno">O acompanhamento ainda não começou.</p>'}
+      <p class="pequeno" style="margin:4px 0 0">${info('Dias com registo: dias com pelo menos um registo de trabalho com GPS (início ou fim de uma actividade, plantio, registo de candidato 2027). Presença completa: o 1.º registo foi até à hora do início e o último depois da hora do fim. Dias sem registo com motivo registado aparecem à parte. Preliminares: registos preliminares dos campos candidatos 2027; a meta da semana é a meta por dia vezes os dias de trabalho.')}</p>
+      <details class="fi-mais"><summary>Ver os dias</summary><div style="overflow-x:auto"><table class="tab" id="pi-dias"><thead><tr><th>Dia</th><th>1.º registo</th><th>Último registo</th><th class="n">Preliminares</th><th class="n">Aprovados</th><th class="n">Desaprovados</th><th>Observação</th></tr></thead><tbody>
+        ${(P.dias || []).slice().reverse().map((x) => { const y = diaPI(x, m);
+          return `<tr><td>${fmtData(x.data)}</td><td style="color:${m && y.h1 ? corPI(y.cheg) : 'inherit'}">${y.h1 || '—'}</td><td style="color:${m && y.h2 ? corPI(y.saiu) : 'inherit'}">${y.h2 || '—'}</td>
+            <td class="n">${x.prelim}</td><td class="n">${x.aprov}</td><td class="n">${x.desaprov}</td>
+            <td>${!y.reg ? (x.motivo ? `<span>Dia sem actividade</span>: ${x.motivo.split(', ').map((k) => txtOp(MOTIVOS_DSR, k)).join(', ')}` : x.data === hoje ? '<span>Hoje, ainda sem registo</span>' : '<span style="color:#c62828">Sem registo nem motivo</span>') : x.por_aprovar ? `${x.por_aprovar} <span>por aprovar</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div></details></div>
+    <div class="cartao" id="pi-pts"><h3 style="font-size:15px;margin:0 0 4px">Pontos de situação (às sextas)</h3>
+      ${(P.pontos || []).length ? P.pontos.map((x) => `<div style="border-top:1px solid var(--borda,#ddd);padding:6px 0">
+        <p class="pequeno" style="margin:0"><b><span>Semana de</span> ${fmtData(x.semana)}</b> · <span class="sem-trad">${esc(x.feito_por_nome || '')}</span> · ${fmtDataHora(x.feito_em)}</p>
+        <div class="pequeno">${METAS_PI.map(([k, t]) => x.avaliacao?.[k] ? `<div><span>${t}</span>: <b>${txtOp(AV_PI, x.avaliacao[k])}</b></div>` : '').join('')}</div>
+        ${x.grupos_nota ? `<p class="pequeno sem-trad" style="margin:2px 0">${esc(x.grupos_nota)}</p>` : ''}<p class="sem-trad" style="margin:2px 0;font-size:14px">${esc(x.texto)}</p></div>`).join('') : '<p class="pequeno">Ainda sem pontos de situação.</p>'}
+      ${pode ? '<button class="btn" id="pi-pt">📝 Ponto de situação da semana</button>' : ''}</div>
+    ${souGestorPrincipal() ? '<button class="btn sec" id="pi-fim" style="color:#c62828">Terminar este acompanhamento</button>' : ''}
+    <button class="btn sec" onclick="fecharFolha();actHoje()">Fechar</button>`;
+  if ($('#pi-ed')) $('#pi-ed').onclick = () => ecraMetasPI(id);
+  if ($('#pi-foto-b')) $('#pi-foto-b').onclick = () => ecraFotoPI(id);
+  if ($('#pi-pt')) $('#pi-pt').onclick = () => ecraPontoPI(id);
+  if ($('#pi-fim')) $('#pi-fim').onclick = async () => {
+    if (!confirm('Terminar o acompanhamento? Deixa de aparecer a todos.')) return;
+    const r = await sb.rpc('terminar_plano_individual', { p_id: id }); if (r.error) return aviso(r.error.message, 'erro');
+    S.pInd = planosInd().filter((x) => x.id !== id); LS.set('pInd', S.pInd); fecharFolha(); actHoje();
+  };
+}
+function ecraMetasPI(id) {
+  const P = LS.get('pIndD-' + id, null) || {}, m = P.metas || {};
+  folha(`<h2>✏️ Metas · <span class="sem-trad">${esc(P.nome || '')}</span></h2>
+    <p class="pequeno"><span>Até</span> ${fmtData(P.ate)}. <span>O activista assina as metas; depois tire a fotografia da folha assinada.</span></p>
+    <label>1. Presença em campo: hora do início<input id="pm-ini" type="time" value="${esc(m.presenca_inicio || '06:00')}"></label>
+    <label>Hora do fim<input id="pm-fim" type="time" value="${esc(m.presenca_fim || '14:30')}"></label>
+    <label>2. Registos preliminares por dia (validação 2027)<input id="pm-pd" type="number" min="0" max="50" inputmode="numeric" value="${esc(String(m.prelim_dia ?? 5))}"></label>
+    <label>3. Qualidade: % mínima de registos aprovados pelo técnico<input id="pm-ap" type="number" min="0" max="100" inputmode="numeric" placeholder="Ex.: 80" value="${esc(m.aprov_pct != null ? String(m.aprov_pct) : '')}"></label>
+    <label>4. Grupos de trabalho<input id="pm-gr" value="${esc(m.grupos || 'Só para informação operacional')}"></label>
+    <label>Outras metas (opcional)<textarea id="pm-out" rows="2">${esc(m.outras || '')}</textarea></label>
+    <div id="pm-msg"></div><button class="btn" id="pm-ok">Gravar as metas</button><button class="btn sec" onclick="ecraPI('${esc(id)}')">Cancelar</button>`);
+  $('#pm-ok').onclick = async () => {
+    const v = (s) => $(s).value.trim(), erro = (t) => ($('#pm-msg').innerHTML = `<div class="msg erro">${t}</div>`);
+    if (!/^\d{2}:\d{2}$/.test(v('#pm-ini')) || !/^\d{2}:\d{2}$/.test(v('#pm-fim'))) return erro('Escreva a hora do início e do fim.');
+    if (v('#pm-fim') <= v('#pm-ini')) return erro('A hora do fim tem de ser depois da hora do início.');
+    const pd = v('#pm-pd'); if (pd === '' || +pd < 0 || +pd > 50) return erro('Registos preliminares por dia: de 0 a 50.');
+    const ap = v('#pm-ap'); if (ap !== '' && (+ap < 0 || +ap > 100)) return erro('Percentagem aprovada: de 0 a 100.');
+    if (!navigator.onLine) return erro('Precisa de rede para gravar as metas.');
+    $('#pm-ok').disabled = true;
+    const metas = { presenca_inicio: v('#pm-ini'), presenca_fim: v('#pm-fim'), prelim_dia: +pd, aprov_pct: ap === '' ? null : +ap, grupos: v('#pm-gr') || null, outras: v('#pm-out') || null };
+    const r = await sb.rpc('gravar_metas_individuais', { p_id: id, p_metas: metas, p_foto: null });
+    if (r.error) { $('#pm-ok').disabled = false; return erro(semRede(r.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : esc(r.error.message)); }
+    carregarPI(true).catch(() => {}); ecraPI(id, '<div class="msg ok">Metas gravadas.</div>');
+  };
+}
+function ecraFotoPI(id) {
+  folha(`<h2>📷 Metas assinadas</h2><p class="pequeno">Tire a fotografia da folha das metas assinada pelo activista e pelo supervisor.</p>
+    ${campoFoto('pf-foto', 'Fotografia')}<div id="pf-msg"></div><button class="btn sec" onclick="ecraPI('${esc(id)}')">Cancelar</button>`);
+  ligarFoto('pf-foto', null, async (b) => {
+    if (!b) return;
+    if (!navigator.onLine) return ($('#pf-msg').innerHTML = '<div class="msg erro">Precisa de rede para enviar a fotografia.</div>');
+    $('#pf-msg').innerHTML = '<p class="pequeno">A enviar…</p>';
+    const c = `${S.perfil.id}/metas-${id}-${Date.now()}.jpg`;
+    const up = await sb.storage.from('rega-fotos').upload(c, b, { contentType: 'image/jpeg', upsert: true });
+    if (up.error) return ($('#pf-msg').innerHTML = `<div class="msg erro">${esc(up.error.message)}</div>`);
+    const r = await sb.rpc('gravar_metas_individuais', { p_id: id, p_metas: null, p_foto: c });
+    if (r.error) return ($('#pf-msg').innerHTML = `<div class="msg erro">${esc(r.error.message)}</div>`);
+    carregarPI(true).catch(() => {}); ecraPI(id, '<div class="msg ok">Fotografia gravada.</div>');
+  });
+}
+function ecraPontoPI(id) {
+  const P = LS.get('pIndD-' + id, null) || {}, W = semanasPI(P);
+  if (!W.length) return aviso('O acompanhamento ainda não começou.', 'erro');
+  const ex = Object.fromEntries((P.pontos || []).map((x) => [x.semana, x]));
+  folha(`<h2>📝 Ponto de situação · <span class="sem-trad">${esc(P.nome || '')}</span></h2>
+    <label>Semana<select id="pp-sem">${W.map((w) => `<option value="${w.semana}">${fmtData(w.semana)}${ex[w.semana] ? ' ✓' : ''}</option>`).join('')}</select></label>
+    <div id="pp-num" class="cartao"></div>
+    ${METAS_PI.map(([k, t], i) => `<label>${i + 1}. ${t} (obrigatório)</label>${escolha('pp-' + k, AV_PI)}`).join('')}
+    <label>Nota sobre os grupos de trabalho (opcional)<input id="pp-gn"></label>
+    <label>Ponto de situação (obrigatório)<textarea id="pp-txt" rows="4" placeholder="O que correu bem, o que falta e o que foi combinado com o activista"></textarea></label>
+    <p class="pequeno">O ponto de situação chega ao gestor como mensagem.</p>
+    <div id="pp-msg"></div><button class="btn" id="pp-ok">Gravar e enviar</button><button class="btn sec" onclick="ecraPI('${esc(id)}')">Cancelar</button>`);
+  const sel = {};
+  METAS_PI.forEach(([k]) => document.querySelectorAll(`#pp-${k} .chip`).forEach((b) => (b.onclick = () => { sel[k] = b.dataset.v; document.querySelectorAll(`#pp-${k} .chip`).forEach((y) => y.classList.toggle('on', y === b)); })));
+  const mostra = () => {
+    const w = W.find((x) => x.semana === $('#pp-sem').value), m = P.metas, mt = m ? (+m.prelim_dia || 0) * w.dias : null, ap = pctPI(w.aprov, w.aprov + w.desaprov);
+    $('#pp-num').innerHTML = `<div class="lin"><span>Dias com registo</span><b>${w.reg} <span>de</span> ${w.dias}</b></div>
+      ${m ? `<div class="lin"><span>Presença completa</span><b>${w.completa} <span>de</span> ${w.dias}</b></div>` : ''}
+      <div class="lin"><span>Preliminares</span><b>${w.prelim}${mt != null ? ` <span>de</span> ${mt}` : ''}</b></div>
+      <div class="lin"><span>Aprovados</span><b>${ap != null ? ap + '%' : '—'}</b></div>`;
+    const x = ex[w.semana]; METAS_PI.forEach(([k]) => { sel[k] = x?.avaliacao?.[k] || null; document.querySelectorAll(`#pp-${k} .chip`).forEach((y) => y.classList.toggle('on', y.dataset.v === sel[k])); });
+    $('#pp-gn').value = x?.grupos_nota || ''; $('#pp-txt').value = x?.texto || '';
+  };
+  $('#pp-sem').onchange = mostra; mostra();
+  $('#pp-ok').onclick = async () => {
+    const erro = (t) => ($('#pp-msg').innerHTML = `<div class="msg erro">${t}</div>`);
+    if (METAS_PI.some(([k]) => !sel[k])) return erro('Avalie as quatro metas.');
+    const txt = $('#pp-txt').value.trim(); if (txt.length < 5) return erro('Escreva o ponto de situação.');
+    if (!navigator.onLine) return erro('Precisa de rede para gravar o ponto de situação.');
+    $('#pp-ok').disabled = true;
+    const r = await sb.rpc('gravar_ponto_situacao', { p_id: crypto.randomUUID(), p_plano: id, p_semana: $('#pp-sem').value, p_avaliacao: { ...sel }, p_grupos_nota: $('#pp-gn').value.trim() || null, p_texto: txt });
+    if (r.error) { $('#pp-ok').disabled = false; return erro(semRede(r.error) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : esc(r.error.message)); }
+    ecraPI(id, '<div class="msg ok">Ponto de situação gravado e enviado ao gestor.</div>');
+  };
 }
 function navegarCampo(id) { fecharFolha(); mudar('mapa'); setTimeout(() => { mapa.invalidateSize(); navegar('campo', id); }, 80); }
 function navArrastou() { if (S.nav) S.nav.arrastou = Date.now(); }
@@ -7224,6 +7411,7 @@ async function desenharHoje(o) {
   if (rede && ['activista', 'tecnico', 'supervisor', 'gestor'].includes(papel)) P.push(ok(carregarAvisos()));
   if (rede && !regaOn()) P.push(ok(carregarPltHoje(!auto)));   // v333: plantio de hoje
   if (rede && veCands()) P.push(ok(carregarCands(!auto)));   // v340
+  if (rede && vePI()) P.push(ok(carregarPI(!auto)));   // v341
   if (papel === 'activista') {
     if (rede) pReg = sb.from('registos_rega').select('id,area_id,activista_id,data,teste,pessoas,entrada_em,saida_em,plantas_regadas,plantas_20l,alerta,agua_em,tuk_chegada,tuk_extra').eq('data', h).order('entrada_em');
   } else {
@@ -7289,8 +7477,8 @@ async function desenharHoje(o) {
     }
   }
   // v212 (H1–H4): técnico e supervisor — «O meu dia» como lista de tarefas no topo e o resto em «Mais»
-  if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoCandidatos() + cartaoPltHoje() + cartaoMaisHoje(html);
-  else html = cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
+  if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoMaisHoje(html);
+  else html = cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
   S.hojeRega = { d: h, html };                           // para voltar a "Rega hoje" sem esperar
   if (veRecontagens() && !MEU_DIA() && vistaActual() !== 'rega') return;   // mudou para as recontagens enquanto carregava
   html = cartaoMensagens() + cartaoAvisosPush() + (veRecontagens() && !MEU_DIA() ? abasHoje('rega') : '') + html;
