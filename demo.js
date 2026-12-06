@@ -621,6 +621,25 @@
     pedir_recontagem2: (a) => { if (!DB.recontagens.some((x) => x.id === a.p_id)) DB.recontagens.push({ id: a.p_id, area_id: a.p_area, motivo: a.p_motivo, estado: a.p_oficial && ['me', 'gestor'].includes(papel) ? 'encaminhada' : 'por_encaminhar', pedido_em: a.p_em || new Date().toISOString(), pedido_por: EU, oficial_id: ['me', 'gestor'].includes(papel) ? a.p_oficial || null : null }); return null; },
     gravar_queimada2: (a) => { if (!DB.queimadas.some((x) => x.id === a.p_id)) { DB.queimadas.push({ id: a.p_id, area_id: a.p_area, data: a.p_data, observacao: a.p_obs || null, foto_path: a.p_foto || null, registada_por: EU, registada_em: new Date().toISOString(), plantas_afectadas: a.p_afectadas, plantas_mortas: a.p_mortas ?? null, removida: false });
       DB.recontagens.push({ id: uid(), area_id: a.p_area, queimada_id: a.p_id, motivo: 'Queimada', estado: 'por_encaminhar', pedido_em: new Date().toISOString(), pedido_por: EU, oficial_id: null }); } return null; },
+    // v340: campos candidatos 2027 (simulação: 4 candidatos de exemplo na comunidade Exemplo Norte, prioritária)
+    candidatos_lista: () => {
+      if (['cliente', 'oficial_me'].includes(papel)) return [];
+      DB.cand ||= [['PrX000001', 'Produtor Candidato Um', true], ['PrX000002', 'Produtora Candidata Dois', false], ['PrX000003', 'Produtor Candidato Três', false], ['PRIO-1', 'Produtor Prioritário Exemplo', true]]
+        .map(([id, nome, pri]) => ({ id, nome, comunidade: 'Exemplo Norte', data_registo: dia(9), data_lista: dia(12), data_engajamento: dia(20), prioritario: pri }));
+      const R = DB.candReg || [];
+      return DB.cand.map((c) => { const mine = R.filter((r) => r.candidato_id === c.id && !r.removido).sort((x, y) => (x.feito_em < y.feito_em ? 1 : -1));
+        const dec = mine.find((r) => r.tipo === 'tecnico' || r.aprovacao === 'aprovado');
+        return { ...c, engajamento_com: false, fase1: true, com_prioritaria: true, tecnico: NOMES.tecnico, supervisor: NOMES.supervisor, estado: dec?.estado || null, motivo: dec?.motivo || null, estado_em: dec?.feito_em || null,
+          condicional_vencido: false, area_id: null, por_aprovar: mine.filter((r) => r.aprovacao === 'por_aprovar').length,
+          ultimo: mine[0] ? { id: mine[0].id, tipo: mine[0].tipo, estado: mine[0].estado, feito_em: mine[0].feito_em, quem: mine[0].quem, aprovacao: mine[0].aprovacao, dist_m: mine[0].dist_m, meu: mine[0].papel === papel } : null }; });
+    },
+    candidato_registos: (a) => (DB.candReg || []).filter((r) => r.candidato_id === a.p_cand && !r.removido).map((r) => ({ ...r, meu: r.papel === papel })).reverse(),
+    gravar_candidato_registo: (a) => { const p = a.p; DB.candReg ||= []; if (DB.candReg.some((r) => r.id === p.id)) return { ja: true };
+      const tipo = papel === 'activista' ? 'preliminar' : 'tecnico';
+      DB.candReg.push({ ...p, tipo, papel, quem: NOMES[papel], aprovacao: tipo === 'preliminar' ? 'por_aprovar' : null, dist_m: p.dist_m ?? 0, removido: false }); return { ok: true, tipo }; },
+    aprovar_candidato_registo: (a) => { const r = (DB.candReg || []).find((x) => x.id === a.p_id); if (!r) throw new Error('Registo preliminar não encontrado');
+      Object.assign(r, { aprovacao: a.p_aprovar ? 'aprovado' : 'desaprovado', aprovado_por: NOMES[papel], aprovado_em: a.p_em || new Date().toISOString(), aprovacao_motivo: a.p_motivo }); return { ok: true }; },
+    remover_candidato_registo: () => null, painel_candidatos: () => null,
     areas_expansao_lista: () => [], areas_expansao_retiradas: () => null, definir_estado_expansao: () => null, gravar_registo_expansao: () => null, expansao_pontos: () => [], campos_em_expansao: () => [], gravar_evidencia_expansao: () => null, remover_evidencia_expansao: () => null, registos_expansao: () => [], remover_registo_expansao: () => null, retirar_areas_expansao: () => null, repor_area_expansao: () => null,   // v310: retirar só o gestor principal (fora da simulação)
     campos_projecto: () => null,   // v268: na simulação não há campos fora da rega
     aprovar_poligono: (a) => { const ar = area(a.p_area); if (ar.id && ar.poligono_proposto) { if (a.p_aprovar) { ar.poligono = ar.poligono_proposto; ar.area_m2 = ar.area_m2_proposta; ar.limites_abertos = false; ar.recusa_medicao_motivo = null; ar.recusa_medicao_em = null; ar.recusa_medicao_por = null; } else { ar.recusa_medicao_motivo = a.p_motivo || null; ar.recusa_medicao_em = new Date().toISOString(); ar.recusa_medicao_por = null; } ar.poligono_proposto = null; ar.area_m2_proposta = null; ar.proposta_em = null; } return null; },

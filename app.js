@@ -515,7 +515,7 @@ function marcarRecusa(fila, item, e, tabela, igual = (x) => x.id === item.id) {
 function avisoRecusado(e, txt, tipo) { problemaApp('envio_descartado', String(e?.message || ''), { codigo: e?.code || null }); aviso(txt, tipo); }
 // v302 (01/12/2026, Valdo: «Trata disto»): todas as filas guardam o que o servidor recusa (antes, queimadas, acompanhamentos,
 // inventários, sugestões, manutenção, coqueiros, medições, recontagens e monitorias deitavam-no fora)
-const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp', 'filaEvid'];
+const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp', 'filaEvid', 'filaCand'];
 // v302: fotografia recusada pelo armazenamento (4xx: formato, tamanho, permissão) = recusa como as outras; sem rede ou servidor ocupado pára o envio
 function fotoRecusada(e) { const st = +(e?.status || e?.statusCode || 0), m = String(e?.message || ''); return st >= 400 && st < 500 && ![401, 408, 429].includes(st) && !/JWT|fetch|network|abort|timeout/i.test(m); }
 const erroFoto = (e) => ({ code: 'FOTO' + (e?.status || e?.statusCode || ''), message: 'Fotografia: ' + String(e?.message || '') });
@@ -653,6 +653,7 @@ async function sincronizarAgora(silencioso) {
   if (!erro && LS.get('filaMorb', []).length) erro = await enviarMorb();
   if (!erro && LS.get('filaExp', []).length) erro = await enviarExp();   // v311
   if (!erro && LS.get('filaEvid', []).length) erro = await enviarEvid();   // v329
+  if (!erro && filaCand().length) erro = await enviarCand();   // v340
   if (!erro) erro = await enviarSugestoes();
   if (!erro && filaMan().length) erro = await enviarManut();
   if (!erro && filaCoq().length) erro = await enviarCoq();
@@ -671,7 +672,7 @@ async function sincronizarAgora(silencioso) {
   if ($('#pe-lista')) ecraPorEnviar();   // ecrã «Registos por enviar» aberto: actualiza
 }
 function nPorEnviar() {
-  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaExp', []).length + LS.get('filaEvid', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
+  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaExp', []).length + LS.get('filaEvid', []).length + LS.get('filaCand', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
 }
 // v302 (passo C, decisão do Valdo de 10/11/2026: aviso depois de 1 hora, para o técnico e o supervisor): o telefone diz ao servidor
 // quantos registos tem por enviar e quais o servidor recusou; no máximo de 30 em 30 min, ou logo que isso muda
@@ -753,6 +754,7 @@ async function carregarTudo() {
   actualizarAvisosPush().catch(() => {});   // v275: avisos das mensagens com a app fechada
   carregarExpansao().catch(() => {});
   carregarEmExp().catch(() => {});   // v338
+  carregarCands().catch(() => {});   // v340
   carregarProj().catch(() => {});   // v268
   carregarManut().catch(() => {});   // lista dos oficiais no telefone (encaminhar sem rede)
   if (!pc.error && Array.isArray(pc.data)) { S.pontosCom = pc.data.map((x) => [x.comunidade, x.zona, +(+x.lat).toFixed(5), +(+x.lon).toFixed(5)]); LS.set('pontosCom', S.pontosCom); }
@@ -925,7 +927,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -2565,6 +2567,306 @@ async function enviarEvid() {
     S._evEnviado = true;
   }
   if (S._evEnviado) { S._evEnviado = false; carregarExpansao().catch(() => {}); }
+  return null;
+}
+// ---------- v340 (06/12/2026, Valdo): validação dos campos candidatos ao plantio de 2027 ----------
+// A lista de produtores interessados carregada no NAVUNA passa para a app (cada linha = um campo candidato). O técnico marca:
+// validado (medido no NAVUNA; o polígono vem do NAVUNA), condicional (sujo, o produtor promete limpar até 31/01/2027; diz qual é a
+// condição; fotografia) ou não validado (polígono, fotografia carimbada e motivo da lista). Nas comunidades prioritárias o activista
+// faz o registo preliminar (polígono, fotografia e proposta) e o técnico aprova ou desaprova, sempre com motivo.
+// Primeira fase (Valdo, 06/12): só as comunidades prioritárias e os produtores prioritários. Meta: 5 campos por dia (técnico e activista).
+const CAND_EST = { por_visitar: ['Por visitar', '#9e9e9e', '🔎'], validado: ['Validado', '#2e7d32', '✓'], condicional: ['Condicional', '#ef8f00', '⏳'], nao_validado: ['Não validado', '#c62828', '✗'] };
+const MOT_CAND = [['sem_agua', 'Não tem água próxima'], ['sujo', 'Está sujo e o produtor não se compromete a limpar'], ['corte_arvores', 'Corte de árvores com DAP acima de 12 cm, depois do engajamento'], ['queimada', 'Queimadas para limpar o campo, depois do engajamento'], ['outro', 'Outro motivo']];
+const MAX_FOTOS_CAND = 4, CAND_META = 5, CAND_PRAZO = '2027-01-31', CAND_FORA_M = 50;
+const veCands = () => ['tecnico', 'supervisor', 'gestor', 'director', 'me', 'activista'].includes(S.perfil?.papel);
+const registaCand = () => ['tecnico', 'supervisor', 'gestor', 'activista'].includes(S.perfil?.papel) && !S.perfil?.so_teste;
+const aprovaCand = () => ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel) && !S.perfil?.so_teste;
+const normC = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const candsTodos = () => S.cands || LS.get('cands', []) || [];
+const filaCand = () => LS.get('filaCand', []) || [];
+async function carregarCands(forcar) {
+  if (!veCands() || !navigator.onLine) return;
+  if (!forcar && S.cands && Date.now() - (S._candEm || 0) < 120000) return;
+  S._candEm = Date.now();
+  const r = await sb.rpc('candidatos_lista');
+  if (!r.error && Array.isArray(r.data)) { S.cands = r.data; LS.set('cands', r.data); }
+}
+// estado com o que ainda está no telefone (o registo do técnico conta logo; o preliminar do activista fica «por aprovar»)
+function estCand(c) {
+  const loc = filaCand().filter((x) => x.op === 'reg' && x.candidato_id === c.id).sort((a, b) => (a.feito_em < b.feito_em ? 1 : -1))[0];
+  if (loc && loc.tipo === 'tecnico') return { estado: loc.estado, motivo: loc.motivo, em: loc.feito_em, local: true };
+  return { estado: c.estado || 'por_visitar', motivo: c.motivo, em: c.estado_em, vencido: c.condicional_vencido };
+}
+const prelimPend = (c) => filaCand().some((x) => x.op === 'reg' && x.candidato_id === c.id && x.tipo === 'preliminar');
+const porAprovarCand = (c) => (+c.por_aprovar || 0) - filaCand().filter((x) => x.op === 'aprovar' && x.candidato_id === c.id).length;
+function diasSemVisita(c) {
+  if (estCand(c).estado !== 'por_visitar' || c.ultimo || prelimPend(c)) return 0;
+  const d0 = c.data_registo || null; if (!d0) return 0;
+  return Math.floor((new Date(hojeISO()) - new Date(d0)) / 864e5);
+}
+const meusCands = (c) => S.perfil?.papel === 'activista' || !['tecnico', 'supervisor'].includes(S.perfil?.papel) || [c.tecnico, c.supervisor].includes(S.perfil?.nome);
+// visitados hoje por mim (servidor + telefone): conta o candidato uma vez por dia
+function visitadosHoje() {
+  const h = hojeISO(), ids = new Set();
+  for (const c of candsTodos()) if (c.ultimo?.meu && String(c.ultimo.feito_em || '').slice(0, 10) === h) ids.add(c.id);
+  for (const x of filaCand()) if (x.op === 'reg' && String(x.feito_em).slice(0, 10) === h) ids.add(x.candidato_id);
+  return ids.size;
+}
+function tagEstCand(c) {
+  const e = estCand(c), x = CAND_EST[e.estado] || CAND_EST.por_visitar;
+  return `<span class="tag" style="background:${x.cor}22;color:${x.cor};border:1px solid ${x.cor}66">${x[2]} <span>${x[0]}</span></span>`;
+}
+// cartão do Hoje (técnico, supervisor, gestor, director, M&E e activistas das comunidades prioritárias)
+function cartaoCandidatos() {
+  if (!veCands()) return '';
+  const L = candsTodos().filter((c) => c.fase1); if (!L.length) return '';
+  const M = L.filter(meusCands), n = (k) => M.filter((c) => estCand(c).estado === k).length;
+  const pa = aprovaCand() ? M.reduce((s, c) => s + Math.max(0, porAprovarCand(c)), 0) : 0;
+  const vh = registaCand() ? visitadosHoje() : null, velhos = M.filter((c) => diasSemVisita(c) > 7).length;
+  const bar = (k) => `<div style="flex:${Math.max(n(k), 0.0001)};background:${CAND_EST[k][1]}" title="${CAND_EST[k][0]}"></div>`;
+  return `<div class="cartao" id="hoje-cand"><h2>🗂 Validação dos campos 2027</h2>
+    <p class="pequeno" style="margin:0 0 6px">${M.length} <span>${S.perfil?.papel === 'activista' ? 'campos da sua comunidade' : ['tecnico', 'supervisor'].includes(S.perfil?.papel) ? 'campos das suas comunidades' : 'campos das comunidades e dos produtores prioritários'}</span></p>
+    <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0 6px">${['validado', 'condicional', 'nao_validado', 'por_visitar'].map(bar).join('')}</div>
+    <div class="chips">${['por_visitar', 'validado', 'condicional', 'nao_validado'].map((k) => `<button class="chip" onclick="ecraCandidatos('${k}')">${CAND_EST[k][2]} <span>${CAND_EST[k][0]}</span>: <b>${n(k)}</b></button>`).join('')}</div>
+    ${vh != null ? `<div class="lin"><span>Visitados hoje</span><b style="color:${vh >= CAND_META ? '#1b5e20' : '#c62828'}">${vh} <span>de</span> ${CAND_META}</b></div>` : ''}
+    ${pa > 0 ? `<div class="lin"><span>Registos preliminares por aprovar</span><b style="color:#c62828">${pa}</b></div>` : ''}
+    ${velhos ? `<div class="lin"><span>Por visitar há mais de 7 dias</span><b style="color:#c62828">${velhos}</b></div>` : ''}
+    <button class="btn" onclick="ecraCandidatos()">Abrir a lista</button></div>`;
+}
+// lista com filtros (estado, comunidade, procura; «Só os meus» para o técnico e o supervisor)
+function ecraCandidatos(est, com) {
+  S.candF = { est: est ?? S.candF?.est ?? '', com: com ?? S.candF?.com ?? '', txt: S.candF?.txt || '', meus: S.candF?.meus ?? true, fora: S.candF?.fora ?? false };
+  const coms = [...new Set(candsTodos().map((c) => c.comunidade))].sort();
+  const tecSup = ['tecnico', 'supervisor'].includes(S.perfil?.papel);
+  folha(`<h2>🗂 Validação dos campos 2027</h2>
+    <div class="chips" id="cd-est">${[['', 'Todos'], ['por_visitar', 'Por visitar'], ['validado', 'Validado'], ['condicional', 'Condicional'], ['nao_validado', 'Não validado'], ...(aprovaCand() ? [['aprovar', 'Por aprovar']] : [])].map(([v, t]) => `<button class="chip" data-v="${v}">${t}</button>`).join('')}</div>
+    <div style="display:flex;gap:6px;margin:6px 0"><select id="cd-com" style="flex:1"><option value="">Todas as comunidades</option>${coms.map((c) => `<option class="sem-trad">${esc(c)}</option>`).join('')}</select>
+      <input id="cd-txt" type="search" placeholder="Produtor ou PR" style="flex:1"></div>
+    ${tecSup ? '<label class="pequeno" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cd-meus"> <span>Só os das minhas comunidades</span></label>' : ''}
+    <label class="pequeno" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cd-fora"> <span>Mostrar também as comunidades não prioritárias (não se validam nesta fase)</span></label>
+    <div id="cd-lista"></div><button class="btn sec" onclick="fecharFolha();actHoje()">Fechar</button>`);
+  const F = S.candF;
+  document.querySelectorAll('#cd-est .chip').forEach((b) => { b.classList.toggle('on', b.dataset.v === F.est); b.onclick = () => { F.est = b.dataset.v; document.querySelectorAll('#cd-est .chip').forEach((y) => y.classList.toggle('on', y === b)); listaCandidatos(); }; });
+  $('#cd-com').value = F.com; $('#cd-com').onchange = () => { F.com = $('#cd-com').value; listaCandidatos(); };
+  $('#cd-txt').value = F.txt; $('#cd-txt').oninput = () => { F.txt = $('#cd-txt').value; listaCandidatos(); };
+  if ($('#cd-meus')) { $('#cd-meus').checked = F.meus; $('#cd-meus').onchange = () => { F.meus = $('#cd-meus').checked; listaCandidatos(); }; }
+  $('#cd-fora').checked = F.fora; $('#cd-fora').onchange = () => { F.fora = $('#cd-fora').checked; listaCandidatos(); };
+  listaCandidatos();
+  if (navigator.onLine) carregarCands(true).then(() => { if ($('#cd-lista')) listaCandidatos(); }).catch(() => {});
+}
+function listaCandidatos() {
+  const F = S.candF, t = normC(F.txt || ''), d = $('#cd-lista'); if (!d) return;
+  let L = candsTodos().filter((c) => (F.fora || c.fase1) && (!F.com || c.comunidade === F.com) && (!F.meus || meusCands(c))
+    && (!t || normC(c.nome).includes(t) || normC(c.id).includes(t)));
+  if (F.est === 'aprovar') L = L.filter((c) => porAprovarCand(c) > 0);
+  else if (F.est) L = L.filter((c) => estCand(c).estado === F.est);
+  L.sort((a, b) => (b.prioritario ? 1 : 0) - (a.prioritario ? 1 : 0) || diasSemVisita(b) - diasSemVisita(a) || a.comunidade.localeCompare(b.comunidade) || a.nome.localeCompare(b.nome));
+  d.innerHTML = `<p class="pequeno" style="margin:6px 0">${L.length} <span>campos</span></p>` + L.slice(0, 300).map((c) => {
+    const dv = diasSemVisita(c), pa = porAprovarCand(c);
+    return `<div class="item cand-it" data-id="${esc(c.id)}"><div style="flex:1"><div class="it-cab"><span class="nome sem-trad">${c.prioritario ? '⭐ ' : ''}${esc(c.nome)}</span>${tagEstCand(c)}</div>
+      <div class="sub"><span class="sem-trad">${esc(c.id.startsWith('PRIO-') ? 'sem código NAVUNA' : c.id)} · ${esc(c.comunidade)}</span>${c.tecnico ? ` · <span class="sem-trad">${esc(c.tecnico)}</span>` : ''}</div>
+      <div class="it-tags">${!c.fase1 ? '<span class="tag">Comunidade não prioritária</span>' : ''}${dv > 7 ? `<span class="tag" style="color:#c62828">Por visitar há ${dv} dias</span>` : ''}${pa > 0 ? '<span class="tag" style="color:#c62828">Preliminar por aprovar</span>' : ''}${prelimPend(c) ? '<span class="tag">📱 Preliminar no telefone</span>' : ''}${estCand(c).local ? '<span class="tag">📱 No telefone</span>' : ''}${c.area_id ? '<span class="tag">📐 Polígono do NAVUNA</span>' : ''}</div></div></div>`;
+  }).join('') + (L.length > 300 ? '<p class="pequeno">Use os filtros para ver os outros.</p>' : '');
+  d.querySelectorAll('.cand-it').forEach((x) => (x.onclick = () => fichaCandidato(x.dataset.id)));
+}
+function refCand(c) {
+  if (c.data_engajamento) return `${fmtData(c.data_engajamento)} <span>${c.engajamento_com ? '(reunião de engajamento da comunidade)' : '(reunião de engajamento)'}</span>`;
+  if (c.data_lista) return `${fmtData(c.data_lista)} <span>(entrega da lista de interessados)</span>`;
+  return '<span>sem data</span>';
+}
+function fichaCandidato(id, msg = '') {
+  const c = candsTodos().find((x) => x.id === id); if (!c) return;
+  const e = estCand(c), x = CAND_EST[e.estado] || CAND_EST.por_visitar, act = S.perfil?.papel === 'activista';
+  const pend = filaCand().filter((y) => y.op === 'reg' && y.candidato_id === id);
+  folha(`${msg}<h2 class="sem-trad">${c.prioritario ? '⭐ ' : ''}${esc(c.nome)}</h2>
+    <p class="pequeno sem-trad" style="margin:0 0 6px">${esc(c.id.startsWith('PRIO-') ? 'Sem código no NAVUNA' : c.id)} · ${esc(c.comunidade)}</p>
+    <div class="cartao" style="border-left:5px solid ${x[1]}"><div class="lin"><span>Situação</span><b>${x[2]} <span>${x[0]}</span></b></div>
+      ${e.vencido ? `<p class="pequeno" style="margin:2px 0;color:#c62828">O prazo de limpeza (${fmtData(CAND_PRAZO)}) passou sem nova visita: conta como não validado.</p>` : ''}
+      ${e.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, e.motivo)}</b></div>` : ''}
+      ${c.prioritario ? '<div class="lin"><span>Produtor prioritário</span><b>⭐ <span>Sim</span></b></div>' : ''}
+      <div class="lin"><span>Comunidade prioritária</span><b>${c.com_prioritaria ? 'Sim' : 'Não'}</b></div>
+      <div class="lin"><span>Técnico</span><b class="sem-trad">${esc(c.tecnico || '—')}</b></div>
+      <div class="lin"><span>Supervisor</span><b class="sem-trad">${esc(c.supervisor || '—')}</b></div>
+      <div class="lin"><span>Engajamento (referência)</span><b>${refCand(c)}</b></div>
+      ${c.data_lista ? `<div class="lin"><span>Lista de interessados</span><b>${fmtData(c.data_lista)}</b></div>` : ''}
+      ${c.data_registo ? `<div class="lin"><span>Registo no NAVUNA</span><b>${fmtData(c.data_registo)}</b></div>` : ''}
+      <div class="lin"><span>Polígono do NAVUNA</span><b>${c.area_id ? `<button class="chip" onclick="fecharFolha();abrirFicha('${esc(c.area_id)}')">📐 <span class="sem-trad">${esc(c.area_id)}</span></button>` : '<span>Ainda não chegou</span>'}</b></div></div>
+    ${!c.fase1 ? '<div class="msg info">Comunidade não prioritária: nesta fase não se valida.</div>' : ''}
+    ${pend.length ? `<div class="msg info">📱 ${pend.length} <span>registo(s) no telefone, por enviar.</span></div>` : ''}
+    ${registaCand() && c.fase1 ? (act
+      ? '<h3 style="font-size:15px;margin:10px 0 4px">Registo preliminar</h3><p class="pequeno" style="margin:0 0 6px">Meça o campo, tire a fotografia e proponha a situação. O técnico aprova ou desaprova.</p><button class="btn" onclick="ecraRegCand(\'' + esc(id) + '\')">📝 Registo preliminar</button>'
+      : `<h3 style="font-size:15px;margin:10px 0 4px">Registar a visita</h3><div class="fi-par" style="display:flex;flex-direction:column;gap:6px">
+          <button class="btn" style="background:#2e7d32" onclick="ecraRegCand('${esc(id)}','validado')">✓ Validado (medido no NAVUNA)</button>
+          <button class="btn" style="background:#ef8f00" onclick="ecraRegCand('${esc(id)}','condicional')">⏳ Condicional</button>
+          <button class="btn" style="background:#c62828" onclick="ecraRegCand('${esc(id)}','nao_validado')">✗ Não validado</button></div>`) : ''}
+    <div id="cd-hist"></div>
+    <button class="btn sec" onclick="ecraCandidatos()">Voltar à lista</button>`);
+  histCandidato(id);
+}
+async function histCandidato(id) {
+  const loc = filaCand().filter((y) => y.op === 'reg' && y.candidato_id === id).map((y) => ({ ...y, quem: S.perfil?.nome, meu: true, local: true, aprovacao: y.tipo === 'preliminar' ? 'por_aprovar' : null, fotos: [] }));
+  let L = [];
+  if (navigator.onLine) { try { const r = await sb.rpc('candidato_registos', { p_cand: id }); if (!r.error && Array.isArray(r.data)) L = r.data; } catch {} }
+  const d = $('#cd-hist'); if (!d) return;
+  const T = [...loc, ...L]; if (!T.length) { d.innerHTML = navigator.onLine ? '' : '<p class="pequeno">Sem rede: o histórico aparece quando houver rede.</p>'; return; }
+  const aprovLoc = new Set(filaCand().filter((y) => y.op === 'aprovar').map((y) => y.reg_id));
+  d.innerHTML = '<h3 style="font-size:15px;margin:10px 0 4px">Registos</h3>' + T.map((r) => {
+    const x = CAND_EST[r.estado] || CAND_EST.por_visitar, fora = r.dist_m > CAND_FORA_M;
+    const F = (r.fotos || []).filter((c) => fotoVisivel(c));
+    return `<div class="cartao" style="border-left:4px solid ${x[1]}">
+      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Registo preliminar do activista</span>' : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
+      <div class="lin"><span>${r.tipo === 'preliminar' ? 'Proposta' : 'Situação'}</span><b>${x[2]} <span>${x[0]}</span></b></div>
+      ${r.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, r.motivo)}</b></div>` : ''}${r.motivo_texto ? `<p class="pequeno sem-trad" style="margin:0">${esc(r.motivo_texto)}</p>` : ''}
+      ${r.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(r.condicao)}</b></div>` : ''}
+      ${r.area_m2 ? `<div class="lin"><span>Área medida</span><b>${textoArea(r.area_m2)}</b></div>` : ''}
+      ${r.dist_m != null ? `<div class="lin"><span>GPS</span><b style="color:${fora ? '#c62828' : '#1b5e20'}">${fora ? `<span>fora do campo, a</span> ${distTxt(Math.round(r.dist_m))}` : '<span>no campo</span>'}</b></div>` : ''}
+      ${r.observacao ? `<p class="pequeno sem-trad" style="margin:2px 0">${esc(r.observacao)}</p>` : ''}
+      ${F.length ? `<div class="chips">${F.map((c, i) => `<button class="chip" onclick="verFoto('rega-fotos','${esc(c)}','📷 ${i + 1}')">📷 ${i + 1}</button>`).join('')}</div>` : ''}
+      ${r.tipo === 'preliminar' ? (r.aprovacao === 'por_aprovar' && !aprovLoc.has(r.id)
+        ? (aprovaCand() && !r.local ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn" style="flex:1" onclick="ecraAprovarCand('${esc(r.id)}','${esc(id)}',true)">✓ Aprovar</button><button class="btn sec" style="flex:1" onclick="ecraAprovarCand('${esc(r.id)}','${esc(id)}',false)">✗ Desaprovar</button></div>` : '<p class="pequeno" style="margin:4px 0 0">⏳ <span>À espera do técnico.</span></p>')
+        : aprovLoc.has(r.id) ? '<p class="pequeno" style="margin:4px 0 0">📱 <span>Decisão no telefone, por enviar.</span></p>'
+        : `<p class="pequeno" style="margin:4px 0 0">${r.aprovacao === 'aprovado' ? '✓ <span>Aprovado</span>' : '✗ <span>Desaprovado</span>'} · <span class="sem-trad">${esc(r.aprovado_por || '')}</span> · <span class="sem-trad">${esc(r.aprovacao_motivo || '')}</span></p>`) : ''}
+    </div>`;
+  }).join('');
+}
+function ecraAprovarCand(rid, cid, aprovar) {
+  folha(`<h2>${aprovar ? '✓ Aprovar o registo preliminar' : '✗ Desaprovar o registo preliminar'}</h2>
+    <label>Motivo (obrigatório)<textarea id="ac-mot" rows="3" placeholder="${aprovar ? 'Ex.: confirmei no campo' : 'Ex.: o polígono não corresponde ao campo'}"></textarea></label>
+    <div id="ac-msg"></div><button class="btn" id="ac-ok">Gravar</button><button class="btn sec" onclick="fichaCandidato('${esc(cid)}')">Cancelar</button>`);
+  $('#ac-ok').onclick = () => {
+    const m = $('#ac-mot').value.trim(); if (m.length < 3) return ($('#ac-msg').innerHTML = '<div class="msg erro">Escreva o motivo.</div>');
+    const f = filaCand(); f.push({ op: 'aprovar', id: crypto.randomUUID(), reg_id: rid, candidato_id: cid, aprovar, motivo: m, em: new Date().toISOString() }); LS.set('filaCand', f);
+    actSync(); sincronizar(true); fichaCandidato(cid, `<div class="msg ok">${aprovar ? 'Aprovado' : 'Desaprovado'}${navigator.onLine ? '' : ' (no telefone; é enviado quando houver rede)'}.</div>`);
+  };
+}
+// formulário da visita (técnico) ou do registo preliminar (activista); rascunho rascCand para voltar depois de medir
+function ecraRegCand(cid, estado, r) {
+  const c = candsTodos().find((x) => x.id === cid); if (!c || !registaCand()) return;
+  const act = S.perfil?.papel === 'activista';
+  if (!r) { LS.del('rascCand'); LS.del('rascMedir'); S.candFotos = []; S.candMeta = []; for (let i = 0; i < MAX_FOTOS_CAND; i++) FOTOS.apagar('candr-' + i).catch(() => {}); r = { perfil: S.perfil?.id, cid, estado: estado || '' }; rascGuardar('rascCand', r); }
+  const est = r.estado || estado || '', pol = r.med;
+  const precisaPol = act || est === 'nao_validado', precisaFoto = act || est === 'nao_validado' || est === 'condicional';
+  const ref = c.data_engajamento || c.data_lista;
+  folha(`<h2>${act ? '📝 Registo preliminar' : est === 'validado' ? '✓ Validado' : est === 'condicional' ? '⏳ Condicional' : '✗ Não validado'}</h2>${r.camara ? AVISO_CAMARA : ''}
+    <p class="pequeno sem-trad">${esc(c.nome)} · ${esc(c.comunidade)}</p>
+    <div id="rc-pos"></div>
+    ${act ? `<label>Proposta (obrigatório)</label>${escolha('rc-est', [['validado', '✓ Validado'], ['condicional', '⏳ Condicional'], ['nao_validado', '✗ Não validado']])}` : ''}
+    <div id="rc-val" ${est === 'validado' && !act ? '' : 'hidden'}><div class="msg info">O campo foi medido no NAVUNA. O polígono entra na app com a exportação do NAVUNA.</div></div>
+    <div id="rc-cond" ${est === 'condicional' ? '' : 'hidden'}><label>Qual é a condição? (obrigatório)<textarea id="rc-cnd" rows="2" placeholder="Ex.: o produtor limpa a parte norte até ao fim de Dezembro"></textarea></label>
+      <p class="pequeno">O campo tem de estar limpo até ${fmtData(CAND_PRAZO)}. Se não estiver, passa a não validado.</p></div>
+    <div id="rc-nv" ${est === 'nao_validado' ? '' : 'hidden'}><label>Motivo (obrigatório)</label>${escolha('rc-mot', MOT_CAND)}
+      <div id="rc-ref" class="msg info" hidden><span>Referência do engajamento (protocolos de limpeza e ambiental):</span> <b>${ref ? refCand(c) : '[sem data]'}</b>.</div>
+      <textarea id="rc-mtx" rows="2" placeholder="Explique (obrigatório em «Outro motivo»)"></textarea></div>
+    <div class="cartao" style="margin-top:8px"><h3 style="font-size:14px;margin:0 0 4px">📐 Polígono do campo${precisaPol ? ' (obrigatório)' : ' (opcional)'}</h3>
+      <div class="lin"><span>Área</span><b>${pol ? textoArea(pol.m2) + ' ✓' : '<span>Por medir</span>'}</b></div>
+      <button class="chip" id="rc-medir" onclick="medirCand('${esc(cid)}')">📐 ${pol ? '<span>Medir de novo</span>' : '<span>Medir andando pela borda</span>'}</button></div>
+    ${campoFoto('rc-f', `Fotografias${precisaFoto ? ' (pelo menos 1, até ' + MAX_FOTOS_CAND + ')' : ' (opcional, até ' + MAX_FOTOS_CAND + ')'}`)}<div id="rc-fotos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+    <label>Observação (opcional)<textarea id="rc-obs" rows="2"></textarea></label>
+    <div id="rc-msg"></div><button class="btn" id="rc-ok">Gravar</button><button class="btn sec" onclick="LS.del('rascCand');LS.del('rascMedir');fichaCandidato('${esc(cid)}')">Cancelar</button>`);
+  const vis = () => { const e = act ? vEsc('rc-est') : est; $('#rc-cond').hidden = e !== 'condicional'; $('#rc-nv').hidden = e !== 'nao_validado'; const m = vEsc('rc-mot'); $('#rc-ref').hidden = !['corte_arvores', 'queimada'].includes(m); };
+  const marca = (id, v) => document.querySelectorAll(`#${id} .chip`).forEach((b) => b.classList.toggle('on', !!v && b.dataset.v === v));
+  for (const id of ['rc-est', 'rc-mot']) document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { marca(id, b.dataset.v); vis(); guardarRascCand(cid); }));
+  if (act) marca('rc-est', r.propEst || ''); marca('rc-mot', r.motivo || '');
+  if (r.condicao) $('#rc-cnd').value = r.condicao; if (r.mtx) $('#rc-mtx').value = r.mtx; if (r.obs) $('#rc-obs').value = r.obs;
+  vis();
+  ['rc-cnd', 'rc-mtx', 'rc-obs'].forEach((i) => $('#' + i).addEventListener('input', () => guardarRascCand(cid)));
+  const mostrarFotos = () => {
+    const d = $('#rc-fotos'); if (!d) return; const F = S.candFotos || [];
+    d.innerHTML = F.map((f, i) => `<span style="position:relative;display:inline-block"><img src="${URL.createObjectURL(f)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px"><button class="chip rc-x" data-i="${i}" style="position:absolute;top:-6px;right:-6px;padding:0 6px;min-height:0">✕</button></span>`).join('');
+    d.querySelectorAll('.rc-x').forEach((b) => (b.onclick = async () => { S.candFotos.splice(+b.dataset.i, 1); (S.candMeta || []).splice(+b.dataset.i, 1); await gravarFotosRascCand(); mostrarFotos(); guardarRascCand(cid); }));
+  };
+  ligarFoto('rc-f', 'rascCand', async (foto, meta) => {
+    if (!foto) return; S.candFotos = S.candFotos || [];
+    if (S.candFotos.length >= MAX_FOTOS_CAND) return aviso(`No máximo ${MAX_FOTOS_CAND} fotografias.`, 'erro');
+    try { foto = await carimbarFoto(foto, meta, rascLer('rascCand')?.pos); } catch {}
+    S.candFotos.push(foto); S.candMeta = [...(S.candMeta || []).slice(0, S.candFotos.length - 1), meta || null]; await gravarFotosRascCand(); mostrarFotos(); guardarRascCand(cid);
+  });
+  if (r.nfotos && !(S.candFotos || []).length) (async () => { const F = []; for (let i = 0; i < r.nfotos; i++) { try { const f = await FOTOS.ler('candr-' + i); if (f) F.push(f); } catch {} } S.candFotos = F; mostrarFotos(); })();
+  else mostrarFotos();
+  $('#rc-ok').onclick = () => gravarRegCand(cid);
+  const p0 = rascLer('rascCand')?.pos;
+  if (p0 && Date.now() - p0.t < 30 * 60000) mostrarPosCand(cid, p0); else lerPosCand(cid);
+}
+function guardarRascCand(cid) {
+  if (!$('#rc-obs')) return;
+  rascGuardar('rascCand', { perfil: S.perfil?.id, cid, propEst: vEsc('rc-est'), motivo: vEsc('rc-mot'), condicao: $('#rc-cnd').value, mtx: $('#rc-mtx').value, obs: $('#rc-obs').value, nfotos: (S.candFotos || []).length });
+}
+async function gravarFotosRascCand() { const F = S.candFotos || []; for (let i = 0; i < MAX_FOTOS_CAND; i++) { try { if (F[i]) await FOTOS.guardar('candr-' + i, F[i]); else await FOTOS.apagar('candr-' + i); } catch {} } }
+function mostrarPosCand(cid, p) {
+  const d = $('#rc-pos'); if (!d) return;
+  d.innerHTML = p ? `<div class="msg ok">📍 <span>Posição lida</span> (±${p.prec} m).</div><button class="chip" id="rc-gps" style="margin-top:4px">📍 Ler de novo a posição</button>`
+    : '<div class="msg info">📍 <span>A ler o GPS para marcar onde está…</span> <span class="sem-trad" id="gps-prec"></span></div>';
+  const b = $('#rc-gps'); if (b) b.onclick = () => lerPosCand(cid);
+}
+async function lerPosCand(cid) {
+  mostrarPosCand(cid, null);
+  try { const c = await lerGPSBom(25, 20000), p = { lat: c.latitude, lon: c.longitude, prec: Math.round(c.accuracy || 0), t: Date.now() };
+    if (!$('#rc-pos')) return null; rascGuardar('rascCand', { pos: p }); mostrarPosCand(cid, p); return p;
+  } catch (err) { const d = $('#rc-pos'); if (d) d.innerHTML = `<div class="msg erro">${esc(err.message)}</div><button class="chip" id="rc-gps">📍 Ler de novo a posição</button>`; const b = $('#rc-gps'); if (b) b.onclick = () => lerPosCand(cid); return null; }
+}
+function medirCand(cid) {
+  guardarRascCand(cid);
+  if (rascLer('rascMedir')?.area_id !== `cand:${cid}`) LS.del('rascMedir');
+  ecraMedir(`cand:${cid}`);
+}
+function areaMedirCand(id) { const c = candsTodos().find((x) => x.id === id.slice(5)); return c ? { id, cand: true, produtor: c.nome } : null; }
+function gravarMedicaoCand(M, P) {
+  const cid = M.id.slice(5);
+  rascGuardar('rascCand', { perfil: S.perfil?.id, cid, med: { pts: P, m2: Math.round(areaPontos(P) * 10) / 10, prec: M.melhor || null } });
+  LS.del('rascMedir'); S.medir = null;
+  const r = rascLer('rascCand'); ecraRegCand(cid, r.estado, r);
+  $('#rc-msg').innerHTML = `<div class="msg ok">Campo medido: ${textoArea(r.med.m2)}.</div>`;
+}
+async function gravarRegCand(cid) {
+  const msg = (t) => { $('#rc-msg').innerHTML = `<div class="msg erro">${t}</div>`; };
+  guardarRascCand(cid);
+  const r = rascLer('rascCand') || {}, act = S.perfil?.papel === 'activista', est = act ? r.propEst : r.estado, med = r.med, nf = (S.candFotos || []).length;
+  if (!est) return msg('Escolha a proposta: validado, condicional ou não validado.');
+  if (est === 'condicional' && (r.condicao || '').trim().length < 3) return msg('Escreva qual é a condição.');
+  if (est === 'nao_validado' && !r.motivo) return msg('Escolha o motivo.');
+  if (est === 'nao_validado' && r.motivo === 'outro' && (r.mtx || '').trim().length < 3) return msg('Escreva o motivo.');
+  if ((act || est === 'nao_validado') && !med) return msg('Falta o polígono: toque em «Medir andando pela borda».');
+  if ((act || est !== 'validado') && nf < 1) return msg('Falta a fotografia.');
+  let pos = r.pos && Date.now() - r.pos.t < 10 * 60000 ? r.pos : null;
+  if (!pos) { $('#rc-msg').innerHTML = '<div class="msg info">A ler o GPS para marcar onde está…</div>'; pos = await lerPosCand(cid); if (!$('#rc-msg')) return; $('#rc-msg').innerHTML = ''; }
+  if (!pos) return msg('Sem posição do GPS: o registo precisa da posição onde está. Vá para céu aberto e toque em «Ler de novo a posição».');
+  const dist = med ? Math.round(distPoligono(pos.lat, pos.lon, med.pts)) : null;
+  const x = { op: 'reg', id: crypto.randomUUID(), candidato_id: cid, tipo: act ? 'preliminar' : 'tecnico', estado: est, motivo: est === 'nao_validado' ? r.motivo : null,
+    motivo_texto: est === 'nao_validado' ? (r.mtx || '').trim() || null : null, condicao: est === 'condicional' ? r.condicao.trim() : null,
+    poligono: med?.pts || null, area_m2: med?.m2 ?? null, precisao_medicao: med?.prec || null, lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
+    fotos_origem: Object.fromEntries((S.candMeta || []).map((m, i) => [i, m]).filter(([, m]) => m)), observacao: (r.obs || '').trim() || null,
+    feito_em: new Date().toISOString(), nfotos: nf };
+  for (let i = 0; i < nf; i++) { try { await FOTOS.guardar(`cand-${x.id}-${i}`, S.candFotos[i]); } catch { S.fotosMem = { ...(S.fotosMem || {}), [`cand-${x.id}-${i}`]: S.candFotos[i] }; } }
+  const f = filaCand(); f.push(x); LS.set('filaCand', f);
+  LS.del('rascCand'); LS.del('rascMedir'); S.candFotos = []; S.candMeta = []; for (let i = 0; i < MAX_FOTOS_CAND; i++) FOTOS.apagar('candr-' + i).catch(() => {});
+  actSync(); sincronizar(true);
+  fichaCandidato(cid, `<div class="msg ok">${act ? 'Registo preliminar gravado: fica à espera do técnico.' : 'Visita registada.'}${dist > CAND_FORA_M ? ` <span>A posição ficou fora do polígono, a</span> ${distTxt(dist)}.` : ''}${navigator.onLine ? '' : ' <span>(no telefone; é enviado quando houver rede)</span>'}</div>`);
+}
+async function enviarCand() {
+  for (const x of filaCand()) {
+    if (x.op === 'aprovar') {
+      if (filaCand().some((y) => y.op === 'reg' && y.id === x.reg_id)) continue;   // o registo ainda não foi enviado
+      const r = await sb.rpc('aprovar_candidato_registo', { p_id: x.reg_id, p_aprovar: x.aprovar, p_motivo: x.motivo, p_em: x.em });
+      if (r.error && erroPassageiro(r.error)) return r.error.message;
+      if (r.error) { marcarRecusa('filaCand', x, r.error, 'candidatos_registos'); continue; }
+      LS.set('filaCand', filaCand().filter((y) => y.id !== x.id)); S._candEnv = true; continue;
+    }
+    const cam = [];
+    for (let i = 0; i < (x.nfotos || 0); i++) {
+      let f = null; try { f = await FOTOS.ler(`cand-${x.id}-${i}`); } catch {} f = f || S.fotosMem?.[`cand-${x.id}-${i}`] || null; if (!f) continue;
+      const c = `${S.perfil.id}/cand-${x.id}-${i}.jpg`, up = await sb.storage.from('rega-fotos').upload(c, f, { contentType: 'image/jpeg', upsert: true });
+      if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; continue; }
+      cam.push(c);
+    }
+    const { op, nfotos, _recusa, tipo, dist_m, ...p } = x;
+    const r = await sb.rpc('gravar_candidato_registo', { p: { ...p, fotos: cam } });
+    if (r.error && erroPassageiro(r.error)) return r.error.message;
+    if (r.error) { marcarRecusa('filaCand', x, r.error, 'candidatos_registos'); continue; }
+    LS.set('filaCand', filaCand().filter((y) => y.id !== x.id));
+    for (let i = 0; i < (x.nfotos || 0); i++) { try { await FOTOS.apagar(`cand-${x.id}-${i}`); } catch {} }
+    S._candEnv = true;
+  }
+  if (S._candEnv) { S._candEnv = false; carregarCands(true).catch(() => {}); }
   return null;
 }
 function navegarCampo(id) { fecharFolha(); mudar('mapa'); setTimeout(() => { mapa.invalidateSize(); navegar('campo', id); }, 80); }
@@ -4361,11 +4663,11 @@ function desenhoPontos(P, pos) {
     ${pos ? `<circle cx="${pt(m[m.length - 1]).split(',')[0]}" cy="${pt(m[m.length - 1]).split(',')[1]}" r="5" fill="#1565c0"/>` : ''}</svg>`;
 }
 // v97 (22/10/2026, Valdo): também mede campos da manutenção que não estão na rega (não vêm em S.areas), p. ex. os sem coordenada
-const areaMedir = (id) => (String(id).startsWith('expm:') ? areaMedirExp(id) : S.areas.find((x) => x.id === id) || (S.manut?.campos || []).find((x) => x.id === id) || null);
-const voltarFichaMedir = (id) => (String(id).startsWith('expm:') ? ecraRegExp(id.split(':')[1], rascLer('rascExp')) : S.areas.some((x) => x.id === id) && !modoManut() ? abrirFicha(id) : abrirFichaManut(id));
+const areaMedir = (id) => (String(id).startsWith('cand:') ? areaMedirCand(id) : String(id).startsWith('expm:') ? areaMedirExp(id) : S.areas.find((x) => x.id === id) || (S.manut?.campos || []).find((x) => x.id === id) || null);
+const voltarFichaMedir = (id) => (String(id).startsWith('cand:') ? ecraRegCand(id.slice(5), rascLer('rascCand')?.estado, rascLer('rascCand')) : String(id).startsWith('expm:') ? ecraRegExp(id.split(':')[1], rascLer('rascExp')) : S.areas.some((x) => x.id === id) && !modoManut() ? abrirFicha(id) : abrirFichaManut(id));
 function ecraMedir(id, r) {
   const a = areaMedir(id); if (!a) return;
-  if (!String(id).startsWith('expm:') && dentroExp(id)) { if (rascLer('rascMedir')?.area_id === id) LS.del('rascMedir'); aviso('A área deste campo mede-se no NAVUNA e depois passa para a app.', 'info'); return; }   // v338
+  if (!/^(expm|cand):/.test(String(id)) && dentroExp(id)) { if (rascLer('rascMedir')?.area_id === id) LS.del('rascMedir'); aviso('A área deste campo mede-se no NAVUNA e depois passa para a app.', 'info'); return; }   // v338
   pararVigia();
   const rr = r && r.area_id === id ? r : (rascLer('rascMedir')?.area_id === id && rascLer('rascMedir')?.perfil === S.perfil?.id ? rascLer('rascMedir') : null);
   S.medir = { id, pts: rr?.pts || [], prec: null, pos: null, a_andar: false, melhor: rr?.melhor || null };
@@ -4387,7 +4689,7 @@ function ecraMedir(id, r) {
   $('#md-desf').onclick = () => { S.medir.pts.pop(); guardarMedicao(); mostrarMedicao(); };
   $('#md-limpar').onclick = () => { if (S.medir.pts.length && !confirm('Apagar os pontos marcados e recomeçar?')) return; S.medir.pts = []; S.medir.melhor = null; guardarMedicao(); mostrarMedicao(); };
   $('#md-fim').onclick = terminarMedicao;
-  if (window.DEMO && !String(id).startsWith('expm:')) DEMO.cantoMedir(id);                    // v156: na apresentação, o GPS vai para um canto do campo e anda à volta ao «Começar»
+  if (window.DEMO && !/^(expm|cand):/.test(String(id))) DEMO.cantoMedir(id);                    // v156: na apresentação, o GPS vai para um canto do campo e anda à volta ao «Começar»
   mostrarMedicao();
   if (!navigator.geolocation) return aviso('Este telefone não tem GPS disponível no navegador.', 'erro');
   if (continuar) comecarMedicao();
@@ -4405,7 +4707,7 @@ function ecraMedir(id, r) {
 }
 async function comecarMedicao() {
   S.medir.a_andar = true; guardarMedicao(); $('#md-ir').textContent = '⏸ Pausar';
-  if (window.DEMO && !String(S.medir.id).startsWith('expm:')) DEMO.andarMedir(S.medir.id);
+  if (window.DEMO && !/^(expm|cand):/.test(String(S.medir.id))) DEMO.andarMedir(S.medir.id);
   try { if (navigator.wakeLock) travaEcra = await navigator.wakeLock.request('screen'); } catch {}
   const p = S.medir.pos; if (p && p.prec <= CFG.precisaoCoord && !S.medir.pts.length) juntarPonto(p, true);
 }
@@ -4445,6 +4747,7 @@ function terminarMedicao() {
 }
 function gravarMedicao() {
   const M = S.medir, P = M.final, a = areaMedir(M.id); if (!P || !a) return;
+  if (a.cand) return gravarMedicaoCand(M, P);                   // v340: campo candidato 2027
   if (a.exp) return gravarMedicaoExp(M, P);                     // v311: área de expansão (parte limpa ou área total)
   const area = Math.round(areaPontos(P) * 10) / 10, proposta = S.perfil.papel === 'activista', quando = new Date().toISOString();
   if (proposta) { a.poligono_proposto = P; a.area_m2_proposta = area; a.proposta_em = quando; }   // activista: fica por aprovar
@@ -6405,7 +6708,7 @@ function explicaRecusa(r) {
 }
 const NOMES_FILA = { fila: 'Rega', filaJ: 'Início do dia', filaChuva: 'Chuva', filaAct: 'Cava-roda e mulching', filaPlt: 'Plantio', filaMudas: 'Chegada das mudas',
   filaQueim: 'Queimada', filaAcomp: 'Acompanhamento', filaMorb: 'Inventário de plantas mórbidas', filaSug: 'Sugestão', filaMan: 'Manutenção', filaCoq: 'Coqueiro',
-  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaEvid: 'Trabalho na área de expansão', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
+  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaEvid: 'Trabalho na área de expansão', filaCand: 'Validação dos campos 2027', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
 function linhaRecusado({ fila, x }) {
   const r = x._recusa, a = x.area_id ? (S.areas || []).find((y) => y.id === x.area_id) : null;
   const tipo = NOMES_FILA[fila] || 'Alteração';
@@ -6920,6 +7223,7 @@ async function desenharHoje(o) {
   let pReg = null;
   if (rede && ['activista', 'tecnico', 'supervisor', 'gestor'].includes(papel)) P.push(ok(carregarAvisos()));
   if (rede && !regaOn()) P.push(ok(carregarPltHoje(!auto)));   // v333: plantio de hoje
+  if (rede && veCands()) P.push(ok(carregarCands(!auto)));   // v340
   if (papel === 'activista') {
     if (rede) pReg = sb.from('registos_rega').select('id,area_id,activista_id,data,teste,pessoas,entrada_em,saida_em,plantas_regadas,plantas_20l,alerta,agua_em,tuk_chegada,tuk_extra').eq('data', h).order('entrada_em');
   } else {
@@ -6985,8 +7289,8 @@ async function desenharHoje(o) {
     }
   }
   // v212 (H1–H4): técnico e supervisor — «O meu dia» como lista de tarefas no topo e o resto em «Mais»
-  if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoPltHoje() + cartaoMaisHoje(html);
-  else html = cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
+  if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoCandidatos() + cartaoPltHoje() + cartaoMaisHoje(html);
+  else html = cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
   S.hojeRega = { d: h, html };                           // para voltar a "Rega hoje" sem esperar
   if (veRecontagens() && !MEU_DIA() && vistaActual() !== 'rega') return;   // mudou para as recontagens enquanto carregava
   html = cartaoMensagens() + cartaoAvisosPush() + (veRecontagens() && !MEU_DIA() ? abasHoje('rega') : '') + html;
