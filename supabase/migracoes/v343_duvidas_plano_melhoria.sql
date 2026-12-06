@@ -1,4 +1,4 @@
--- v342 (06/12/2026, Valdo: «Porque não fazes?» aos pontos 1–4 do que faltava; pedido de 06/12 «Pedido de desenvolvimento: app Agrotecnia»)
+-- v343 (06/12/2026, Valdo: «Porque não fazes?» aos pontos 1–4 do que faltava; pedido de 06/12 «Pedido de desenvolvimento: app Agrotecnia»)
 -- 1) hora limite do trabalho no campo às 14:30 (antes 15:00);
 -- 2) dúvidas e orientações: o técnico pergunta ao supervisor; o supervisor responde ou escala à coordenação (motivo obrigatório);
 --    a coordenação responde e o supervisor transmite à equipa; o técnico marca esclarecida. As dúvidas do supervisor vão à coordenação;

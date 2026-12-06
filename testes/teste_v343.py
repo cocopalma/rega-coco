@@ -1,4 +1,4 @@
-# v342 (06/12/2026, Valdo): dúvidas e orientações, nota do plano de melhoria, «O meu dia» por período, hora limite 14:30. Simulação. LING=en / sw.
+# v343 (06/12/2026, Valdo): dúvidas e orientações, nota do plano de melhoria, «O meu dia» por período, hora limite 14:30. Simulação. LING=en / sw.
 import os, sys
 sys.argv = ["teste_v178.py"]
 SRC = open("/home/claude/rega-test/teste_v178.py").read()
@@ -21,10 +21,10 @@ with sync_playwright() as p:
     pg.evaluate("carregarDuvidas(true).then(() => mudar('hoje'))"); pg.wait_for_timeout(2000)
     passo("3 pergunta enviada e em curso", pg.locator("#hoje-duv .duv-it").count() == 1, pg.text_content("#hoje-duv")[:200])
     passo("3b «Período» no O meu dia", pg.locator("#md-per").count() == 1)
-    pg.screenshot(path=f"/home/claude/rega-test/v342_tec_{LG}.png", full_page=True)
+    pg.screenshot(path=f"/home/claude/rega-test/v343_tec_{LG}.png", full_page=True)
     pg.click("#md-per"); pg.wait_for_timeout(3000)
     passo("4 O meu dia por período com a tabela e o plano de melhoria", pg.locator("#pm-corpo table").count() >= 1 and pg.locator("#pm-corpo .pm-tab").count() >= 1)
-    pg.screenshot(path=f"/home/claude/rega-test/v342_periodo_{LG}.png", full_page=True)
+    pg.screenshot(path=f"/home/claude/rega-test/v343_periodo_{LG}.png", full_page=True)
     pg.evaluate("fecharFolha()")
     # supervisor responde
     demo(pg, "supervisor"); pg.evaluate("fecharFolha()"); pg.wait_for_timeout(1500)

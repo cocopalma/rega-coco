@@ -28,7 +28,7 @@ Repositório cocopalma/rega-coco (CLAUDE.md, secções v277 a v289) para percebe
 - R3. Chegada da equipa ao 1.º campo até à hora combinada (`hora_chegada`, 06:00 desde 29/11/2026). Depois = atraso (o técnico pergunta porquê).
 - R4. Motivos de dia sem actividade registados pelo activista ficam por confirmar pelo técnico ou pelo supervisor da equipa (`motivos`).
 - R5. Medições da área feitas pelos activistas ficam por aprovar ou recusar pelo técnico ou pelo supervisor (`medicoes`).
-A hora limite para começar trabalho no campo é a `hora_limite` (15:00); não é cobrada no relatório.
+A hora limite para começar trabalho no campo é a `hora_limite` (14:30 desde 06/12/2026; antes 15:00); não é cobrada no relatório.
 
 ## Só o que tem número
 Nas listas de incumprimentos só entram regras, pessoas e linhas com pelo menos 1 caso. Não escrever «nenhum», nem quem cumpriu. Cada hora diz a que acontecimento se refere («chegou ao 1.º campo às 07:10 (hora combinada: 06:00; atraso: 70 minutos)», «fechou o dia às 18:40 (limite: 18:00)»). Uma consulta que falhou não prova que falta um registo: dizer «não há dados».
