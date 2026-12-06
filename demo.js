@@ -665,6 +665,33 @@
       const x = new Date(a.p_semana + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const seg = x.toLocaleDateString('sv-SE');
       P.pontos = (P.pontos || []).filter((y) => y.semana !== seg); P.pontos.push({ id: a.p_id, semana: seg, avaliacao: a.p_avaliacao, grupos_nota: a.p_grupos_nota, texto: a.p_texto, feito_em: new Date().toISOString(), feito_por_nome: NOMES[papel] }); guardarDB(); return { ok: true }; },
     terminar_plano_individual: () => null, criar_plano_individual: () => null,
+    // v342: dúvidas e orientações (técnico → supervisor → coordenação) e painel do plano de melhoria
+    duvidas_lista: () => { if (!['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(papel)) return [];
+      const eu = papel === 'tecnico' ? NOMES.tecnico : papel === 'supervisor' ? NOMES.supervisor : null;
+      return (DB.duv || []).filter((d) => ['gestor', 'director', 'me'].includes(papel) || d.autor_nome === eu || d.para_nome === eu)
+        .map((d) => ({ ...d, minha: d.autor_nome === eu, para_mim: d.para_nome === eu, coord: false })).sort((x, y) => (x.criada_em < y.criada_em ? 1 : -1)); },
+    gravar_duvida: (a) => { const p = a.p; DB.duv ||= []; if (DB.duv.some((d) => d.id === p.id)) return { ja: true };
+      if (!['tecnico', 'supervisor'].includes(papel)) throw new Error('Só o técnico e o supervisor registam dúvidas');
+      const para = papel === 'tecnico' ? NOMES.supervisor : null;
+      DB.duv.push({ id: p.id, autor_nome: NOMES[papel], papel, categoria: p.categoria, texto: p.texto, foto_path: p.foto, area_id: p.area_id, para_nome: para, para: para ? 'sup' : null,
+        estado: 'aberta', criada_em: p.em || new Date().toISOString(), passos: [] }); guardarDB(); return { ok: true, para }; },
+    acao_duvida: (a) => { const d = (DB.duv || []).find((x) => x.id === a.p_duvida); if (!d) throw new Error('Dúvida não encontrada');
+      if (d.passos.some((x) => x.id === a.p_id)) return { ja: true };
+      const t = a.p_tipo, em = a.p_em || new Date().toISOString();
+      if (t === 'resposta' || t === 'transmitida') d.estado = 'respondida'; else if (t === 'escalada') { d.estado = 'escalada'; d.escalada_em = em; }
+      else if (t === 'esclarecida') d.estado = 'esclarecida'; else if (t === 'reaberta') d.estado = 'aberta'; else if (t === 'resposta_coord') { d.coord_resposta_em = em; d.estado = d.para ? 'escalada' : 'respondida'; }
+      if (['resposta', 'escalada'].includes(t) && !d.primeira_resposta_em) d.primeira_resposta_em = em;
+      d.passos.push({ id: a.p_id, tipo: t, texto: a.p_texto, em, quem: NOMES[papel], papel }); guardarDB(); return { ok: true }; },
+    painel_plano_melhoria: () => { if (!['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(papel)) return null;
+      const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const seg = x.toLocaleDateString('sv-SE');
+      const dias = Math.max(1, Math.min(6, ((new Date().getDay() + 6) % 7) + 1)), D = DB.duv || [];
+      const lin = (nome, p) => { const rec = p === 'supervisor' ? D.filter((d) => d.para_nome === nome) : [];
+        const nr = rec.length ? Math.round(100 * rec.filter((d) => d.primeira_resposta_em).length / rec.length) / 10 : null, ns = rec.length ? Math.round(100 * rec.filter((d) => !d.escalada_em && ['respondida', 'esclarecida'].includes(d.estado)).length / rec.length) / 10 : null;
+        const N = [0, 0, 0, nr, ns].filter((v) => v != null); return { perfil_id: p, nome, papel: p, semana: seg, dias, dias_com_registo: 0, n_presenca: 0, inicio_medio: null, fim_medio: null,
+          fechou: 0, n_fecho: 0, campos: 0, n_campos: 0, alertas: 0, alertas_tratados: 0, n_alertas: null, duvidas: rec.length, n_resposta: nr, n_sem_escalar: ns,
+          media: Math.round(10 * N.reduce((s, v) => s + v, 0) / N.length) / 10 }; };
+      const L = [lin(NOMES.tecnico, 'tecnico'), lin(NOMES.supervisor, 'supervisor')].filter((l) => ['gestor', 'director', 'me'].includes(papel) || l.papel === papel || (papel === 'supervisor'));
+      return { inicio: seg, fim: dia(0), presenca: '06:00–14:30', meta_campos: 5, horas_resposta: 24, linhas: L }; },
     areas_expansao_lista: () => [], areas_expansao_retiradas: () => null, definir_estado_expansao: () => null, gravar_registo_expansao: () => null, expansao_pontos: () => [], campos_em_expansao: () => [], gravar_evidencia_expansao: () => null, remover_evidencia_expansao: () => null, registos_expansao: () => [], remover_registo_expansao: () => null, retirar_areas_expansao: () => null, repor_area_expansao: () => null,   // v310: retirar só o gestor principal (fora da simulação)
     campos_projecto: () => null,   // v268: na simulação não há campos fora da rega
     aprovar_poligono: (a) => { const ar = area(a.p_area); if (ar.id && ar.poligono_proposto) { if (a.p_aprovar) { ar.poligono = ar.poligono_proposto; ar.area_m2 = ar.area_m2_proposta; ar.limites_abertos = false; ar.recusa_medicao_motivo = null; ar.recusa_medicao_em = null; ar.recusa_medicao_por = null; } else { ar.recusa_medicao_motivo = a.p_motivo || null; ar.recusa_medicao_em = new Date().toISOString(); ar.recusa_medicao_por = null; } ar.poligono_proposto = null; ar.area_m2_proposta = null; ar.proposta_em = null; } return null; },

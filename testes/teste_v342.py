@@ -1,0 +1,51 @@
+# v342 (06/12/2026, Valdo): dúvidas e orientações, nota do plano de melhoria, «O meu dia» por período, hora limite 14:30. Simulação. LING=en / sw.
+import os, sys
+sys.argv = ["teste_v178.py"]
+SRC = open("/home/claude/rega-test/teste_v178.py").read()
+exec(SRC.split("with sync_playwright() as p:")[0].replace('"8858"', '"8917"').replace("localhost:8858", "localhost:8917"))
+LG = os.environ.get("LING", "pt"); res = {}
+def passo(k, v, extra=""): res[k] = bool(v); print(k, "OK" if v else "FALHOU", extra)
+with sync_playwright() as p:
+    b = p.chromium.launch(); PAPEL["v"] = "gestor"
+    ctx, pg = contexto(b); pg.clock.install(time="2026-12-09T09:00:00+02:00")
+    entrar(pg, "tecnico", "segredo12"); pg.wait_for_selector("#app", state="visible"); pg.wait_for_timeout(2500); pg.evaluate(f"fecharFolha(); escolherLingua('{LG}')"); pg.wait_for_timeout(800)
+    PEDIDOS["contar"] = True; PEDIDOS["n"] = 0
+    passo("0 hora limite 14:30", pg.evaluate("HORA_LIMITE_INICIO") == "14:30")
+    demo(pg, "tecnico"); pg.evaluate("fecharFolha()"); pg.wait_for_timeout(1500)
+    pg.evaluate("carregarDuvidas(true).then(()=>carregarPM()).then(() => mudar('hoje'))"); pg.wait_for_timeout(2500)
+    passo("1 técnico: cartão das dúvidas com «Fazer uma pergunta»", pg.locator("#hoje-duv #duv-nova").count() == 1)
+    pg.click("#duv-nova"); pg.wait_for_timeout(500)
+    pg.fill("#dn-txt", "Como registo um campo condicional sem fotografia?"); pg.click("#dn-ok"); pg.wait_for_timeout(300)
+    passo("2 sem assunto não envia", pg.text_content("#dn-msg").strip() != "")
+    pg.click("#dn-cat .chip[data-v='validacao']"); pg.click("#dn-ok"); pg.wait_for_timeout(3000)
+    pg.evaluate("carregarDuvidas(true).then(() => mudar('hoje'))"); pg.wait_for_timeout(2000)
+    passo("3 pergunta enviada e em curso", pg.locator("#hoje-duv .duv-it").count() == 1, pg.text_content("#hoje-duv")[:200])
+    passo("3b «Período» no O meu dia", pg.locator("#md-per").count() == 1)
+    pg.screenshot(path=f"/home/claude/rega-test/v342_tec_{LG}.png", full_page=True)
+    pg.click("#md-per"); pg.wait_for_timeout(3000)
+    passo("4 O meu dia por período com a tabela e o plano de melhoria", pg.locator("#pm-corpo table").count() >= 1 and pg.locator("#pm-corpo .pm-tab").count() >= 1)
+    pg.screenshot(path=f"/home/claude/rega-test/v342_periodo_{LG}.png", full_page=True)
+    pg.evaluate("fecharFolha()")
+    # supervisor responde
+    demo(pg, "supervisor"); pg.evaluate("fecharFolha()"); pg.wait_for_timeout(1500)
+    pg.evaluate("carregarDuvidas(true).then(() => mudar('hoje'))"); pg.wait_for_timeout(2500)
+    passo("5 supervisor: a pergunta espera por ele", "👉" in (pg.text_content("#hoje-duv") or ""))
+    pg.locator("#hoje-duv .duv-it").first.click(); pg.wait_for_timeout(600)
+    pg.click("#du-esc"); pg.wait_for_timeout(300)
+    passo("6 passar à coordenação sem motivo não grava", pg.text_content("#du-msg").strip() != "")
+    pg.fill("#du-txt", "Fotografia é obrigatória no condicional."); pg.click("#du-resp"); pg.wait_for_timeout(3000)
+    passo("6b linha da nota da semana no O meu dia", pg.locator("#meu-dia .pm-nota").count() == 1)
+    # técnico marca esclarecida
+    demo(pg, "tecnico"); pg.evaluate("fecharFolha()"); pg.wait_for_timeout(1500)
+    pg.evaluate("carregarDuvidas(true).then(() => mudar('hoje'))"); pg.wait_for_timeout(2500)
+    pg.locator("#hoje-duv .duv-it").first.click(); pg.wait_for_timeout(600)
+    passo("7 técnico vê a resposta", "obrigatória no condicional" in pg.text_content("#folha"))
+    pg.click("#du-ok"); pg.wait_for_timeout(3000)
+    pg.evaluate("carregarDuvidas(true).then(() => mudar('hoje'))"); pg.wait_for_timeout(2000)
+    passo("8 esclarecida (sai das que esperam)", pg.locator("#hoje-duv .duv-it").count() == 0 or "👉" not in pg.text_content("#hoje-duv"))
+    demo(pg, "activista"); pg.evaluate("fecharFolha()"); pg.wait_for_timeout(1500); pg.evaluate("mudar('hoje')"); pg.wait_for_timeout(1500)
+    passo("9 activista não vê as dúvidas", pg.locator("#hoje-duv").count() == 0)
+    passo("10 nada saiu para o servidor", PEDIDOS["n"] == 0, f"pedidos={PEDIDOS['n']}")
+    passo("11 sem erros na página", not erros, "; ".join(erros[:3]))
+    b.close()
+print("RESULTADO", "OK" if all(res.values()) else "FALHOU", sum(res.values()), "/", len(res))

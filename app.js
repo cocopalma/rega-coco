@@ -607,12 +607,15 @@ async function sincronizarAgora(silencioso) {
         : x.tipo === 'horas_extras' ? await sb.rpc('activar_horas_extras', { p_id: x.he_id, p_activista: x.activista_id, p_data: x.data, p_em: x.em })
         : x.tipo === 'it_fecho' ? await sb.rpc('fechar_itinerario_dia', { p_plano: x.plano_id, p_dia: x.dia_n, p_data: x.data, p_falhas: x.falhas })   // v248
         : x.tipo === 'concluir' ? (filaAct().some((y) => y.area_id === x.area_id) ? { adiar: true } : await sb.rpc('concluir_cavaroda2', { p_area: x.area_id, p_em: x.em, p_mot_mulching: x.mot_mul || null, p_mot_texto: x.mot_mul_txt || null }))   // v248, v321
+        : x.tipo === 'duvida' ? await enviarDuvida(x.d)   // v342
+        : x.tipo === 'duv_acao' ? await sb.rpc('acao_duvida', { p_id: x.passo_id, p_duvida: x.duvida_id, p_tipo: x.acao, p_texto: x.texto, p_em: x.em })
         : x.tipo === 'chefe_man' ? { error: null }   // v239: já não há chefes de manutenção (14/11/2026, Valdo); o pedido antigo sai da fila
         : await sb.rpc('atribuir_area2', { p_area: x.area_id, p_activista: x.activista_id, p_motivo: x.motivo || null });
       if (r4.adiar) continue;                            // v248: a conclusão espera que a cava-roda desse campo seja enviada
       if (r4.error && erroPassageiro(r4.error)) { erro = r4.error.message; sessao = erroSessao(r4.error); break; }   // sem rede: fica na fila
       if (r4.error) { marcarRecusa('filaAlt', x, r4.error, x.tipo || 'atrib'); recusadas++; continue; }   // recusado: fica na fila, marcado (antes saía e perdia-se)
-      LS.set('filaAlt', LS.get('filaAlt', []).filter((y) => y.id !== x.id)); if (!['aval_sug', 'msg_vista', 'msg_resp', 'com_act', 'justif', 'dia_sem_rega', 'dia_sem_rega_rem', 'conf_dsr', 'membro', 'presencas', 'meta_mot', 'meta_mot2', 'agua', 'chefe_man', 'horas_extras', 'it_fecho'].includes(x.tipo)) alteradas++;
+      LS.set('filaAlt', LS.get('filaAlt', []).filter((y) => y.id !== x.id)); if (!['aval_sug', 'msg_vista', 'msg_resp', 'com_act', 'justif', 'dia_sem_rega', 'dia_sem_rega_rem', 'conf_dsr', 'membro', 'presencas', 'meta_mot', 'meta_mot2', 'agua', 'chefe_man', 'horas_extras', 'it_fecho', 'duvida', 'duv_acao'].includes(x.tipo)) alteradas++;
+      if (['duvida', 'duv_acao'].includes(x.tipo)) S._duvEm = 0;   // v342: a lista das dúvidas vem de novo do servidor
       if (x.tipo === 'horas_extras') {   // v249: fica já no telefone como enviada (sem esperar pela lista do servidor), para o Hoje não perder o «Cancelar»
         const L = (LS.get('horasExtras', []) || []).filter((h) => !(h.activista_id === x.activista_id && h.data === x.data));
         L.push({ id: x.he_id, activista_id: x.activista_id, data: x.data, por: S.perfil?.nome, em: x.em }); LS.set('horasExtras', L);
@@ -756,6 +759,8 @@ async function carregarTudo() {
   carregarEmExp().catch(() => {});   // v338
   carregarCands().catch(() => {});   // v340
   carregarPI().catch(() => {});   // v341
+  carregarDuvidas().catch(() => {});   // v342
+  carregarPM().catch(() => {});
   carregarProj().catch(() => {});   // v268
   carregarManut().catch(() => {});   // lista dos oficiais no telefone (encaminhar sem rede)
   if (!pc.error && Array.isArray(pc.data)) { S.pontosCom = pc.data.map((x) => [x.comunidade, x.zona, +(+x.lat).toFixed(5), +(+x.lon).toFixed(5)]); LS.set('pontosCom', S.pontosCom); }
@@ -5041,6 +5046,7 @@ function botoesCampo(a) {
   if (PODE_REGAR.includes(papel)) q.push(quadro(`ecraQueimada('${id}')`, '🔥', queimadaDe(a.id) ? 'Registar outra queimada' : 'Marcar queimada'));
   if (podePedirRecCampo(a)) q.push(quadro(`ecraPedirRecontagem('${id}')`, '📋', 'Pedir recontagem'));
   if (podeMorb()) q.push(quadro(`ecraMorbidas('${id}')`, '🩺', 'Inventário de plantas mórbidas'));
+  if (['tecnico', 'supervisor'].includes(papel) && !S.perfil?.so_teste) q.push(quadro(`ecraNovaDuvida('${id}')`, '❓', 'Fazer uma pergunta'));   // v342
   if (coord) { const np = plantasLocais(a.id).length; q.push(quadro(`ecraPlantas('${id}')`, '🌴', 'Mapa das plantas', `<small>${np ? `(${np}) · ` : ''}<span>teste</span></small>`)); }
   const navuna = dentroExp(a.id);   // v338
   if (papel === 'activista' && a.activista_id === S.perfil.activista_id && (!temPoligono(a) || a.limites_abertos || a.poligono_proposto)) {
@@ -7407,6 +7413,7 @@ async function desenharHoje(o) {
   if (rede && !regaOn()) P.push(ok(carregarPltHoje(!auto)));   // v333: plantio de hoje
   if (rede && veCands()) P.push(ok(carregarCands(!auto)));   // v340
   if (rede && vePI()) P.push(ok(carregarPI(!auto)));   // v341
+  if (rede && veDuv()) P.push(ok(carregarDuvidas(!auto)));   // v342
   if (papel === 'activista') {
     if (rede) pReg = sb.from('registos_rega').select('id,area_id,activista_id,data,teste,pessoas,entrada_em,saida_em,plantas_regadas,plantas_20l,alerta,agua_em,tuk_chegada,tuk_extra').eq('data', h).order('entrada_em');
   } else {
@@ -7472,8 +7479,8 @@ async function desenharHoje(o) {
     }
   }
   // v212 (H1–H4): técnico e supervisor — «O meu dia» como lista de tarefas no topo e o resto em «Mais»
-  if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoMaisHoje(html);
-  else html = cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
+  if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoMaisHoje(html);
+  else html = cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
   S.hojeRega = { d: h, html };                           // para voltar a "Rega hoje" sem esperar
   if (veRecontagens() && !MEU_DIA() && vistaActual() !== 'rega') return;   // mudou para as recontagens enquanto carregava
   html = cartaoMensagens() + cartaoAvisosPush() + (veRecontagens() && !MEU_DIA() ? abasHoje('rega') : '') + html;
@@ -7772,7 +7779,7 @@ function abrirCampoDoPainel(id) {
 // Fim do trabalho no campo (Valdo, 14/11/2026): depois das 15:30 não se começa nada novo (rega nem cava-roda), salvo com «horas extras»
 // activadas pelo técnico, pelo supervisor ou pelo gestor para essa equipa nesse dia. O que está em curso pode ser terminado. «Fechar o dia» fica às 18:00.
 // Só vale para o que conta para a equipa (regas reais e cava-roda); as regas de teste do técnico/supervisor não têm limite.
-const HORA_LIMITE_INICIO = '15:00';
+const HORA_LIMITE_INICIO = '14:30';
 const ACT_HORA_LIMITE = HORA_LIMITE_INICIO;
 const MOTIVOS_ACT = [['tuk_tuk', 'O tuk-tuk não chegou'], ['avaria_tuk_tuk', 'Tuk-tuk avariado ou sem combustível'], ['avaria_camiao', 'Camião avariado'],
   ['sem_agua', 'Sem água na fonte ou no poço'], ['chuva', 'Choveu: não foi preciso regar'], ['material', 'Falta de material (bidões, regadores)'], ['outro', 'Outro motivo']];
@@ -7793,7 +7800,7 @@ const horasExtras = (act, dia = hojeISO()) => !act ? null : (LS.get('horasExtras
 const podeComecar = (act) => dentroHora() || !!horasExtras(act);
 const actDe = (a) => (souActivista() ? S.perfil?.activista_id : a?.activista_id);
 const textoHorasExtras = (h) => `⏰ <span>Horas extras hoje, activadas por</span> <b class="sem-trad">${esc(h.por || '')}</b> <span>às</span> ${fmtHora(h.em)}${h.local ? ' (<span>por enviar</span>)' : ''}`;
-const MSG_DEPOIS = 'Depois das 15:00 não se começa uma rega nem cava-roda e mulching. Só com horas extras activadas pelo técnico, pelo supervisor ou pelo gestor para esta equipa, hoje.';
+const MSG_DEPOIS = 'Depois das 14:30 não se começa uma rega nem cava-roda e mulching. Só com horas extras activadas pelo técnico, pelo supervisor ou pelo gestor para esta equipa, hoje.';
 async function carregarHorasExtras() {
   if (!navigator.onLine) return;
   try { const r = await sb.rpc('horas_extras_lista'); if (!r.error && Array.isArray(r.data)) LS.set('horasExtras', r.data); } catch {}
@@ -7802,7 +7809,7 @@ async function carregarHorasExtras() {
 const podeActivarHE = () => ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel) && !S.perfil?.so_teste;   // gestor: 15/11/2026, Valdo
 function activarHorasExtras(act) {
   if (!podeActivarHE() || horasExtras(act)) return;
-  if (!confirm(`Activar horas extras hoje para a equipa de ${nomeAct(act)}? Depois das 15:00 a equipa pode começar regas e cava-roda e mulching. Fica registado que foi activado por si, a esta hora.`)) return;
+  if (!confirm(`Activar horas extras hoje para a equipa de ${nomeAct(act)}? Depois das 14:30 a equipa pode começar regas e cava-roda e mulching. Fica registado que foi activado por si, a esta hora.`)) return;
   const f = LS.get('filaAlt', []); f.push({ id: crypto.randomUUID(), tipo: 'horas_extras', he_id: crypto.randomUUID(), activista_id: act, data: hojeISO(), em: new Date().toISOString() }); LS.set('filaAlt', f);
   actSync(); sincronizar(true); aviso('Horas extras activadas.', 'ok'); if ($('#e-hoje')?.classList.contains('on')) desenharHoje();
 }
@@ -7810,7 +7817,7 @@ function activarHorasExtras(act) {
 const botaoCancelarHE = (act) => podeActivarHE() && horasExtras(act) ? ` <button class="chip he-cancel" onclick="cancelarHorasExtras('${esc(act)}')">✕ <span>Cancelar (engano)</span></button>` : '';
 async function cancelarHorasExtras(act) {
   const h = horasExtras(act); if (!h || !podeActivarHE()) return;
-  if (!confirm(`Cancelar as horas extras de hoje da equipa de ${nomeAct(act)}? Só se a equipa ainda não começou nenhuma rega nem cava-roda e mulching depois das 15:00.`)) return;
+  if (!confirm(`Cancelar as horas extras de hoje da equipa de ${nomeAct(act)}? Só se a equipa ainda não começou nenhuma rega nem cava-roda e mulching depois das 14:30.`)) return;
   const redesenhar = () => { if ($('#e-hoje')?.classList.contains('on')) desenharHoje(); if (S.fichaAberta && $('#folha')?.classList.contains('on') && $('#he-ficha')) abrirFicha(S.fichaAberta); };
   if (h.local) {
     LS.set('filaAlt', (LS.get('filaAlt', []) || []).filter((x) => !(x.tipo === 'horas_extras' && x.activista_id === act && x.data === h.data)));
@@ -7824,7 +7831,7 @@ async function cancelarHorasExtras(act) {
     aviso('Horas extras canceladas.', 'ok'); redesenhar();
   } catch (e) {
     const m = String(e?.message || e);
-    aviso(semRede(e) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : /já começou trabalho/.test(m) ? 'A equipa já começou trabalho depois das 15:00: as horas extras não se podem cancelar.' : m, 'erro');
+    aviso(semRede(e) ? 'Sem ligação ao servidor. Tente de novo quando tiver rede.' : /já começou trabalho/.test(m) ? 'A equipa já começou trabalho depois das 14:30: as horas extras não se podem cancelar.' : m, 'erro');
   }
 }
 const linhaHorasExtras = (e) => { const h = horasExtras(e.id);
@@ -7838,7 +7845,7 @@ function podeAct(a) {
 }
 function botaoAct(a) {
   if (!podeAct(a)) return '';
-  if (!podeComecar(actDe(a))) return `<p class="pequeno" style="margin:6px 0;text-align:center">🌱 <span>Cava-roda e mulching: depois das 15:00 só com horas extras.</span></p>`;
+  if (!podeComecar(actDe(a))) return `<p class="pequeno" style="margin:6px 0;text-align:center">🌱 <span>Cava-roda e mulching: depois das 14:30 só com horas extras.</span></p>`;
   return `<button class="btn ${regaOn() ? 'sec' : 'principal'}" id="b-act" onclick="ecraActMotivo('${esc(a.id)}')">🌱 <span>${regaOn() ? 'Cava-roda e mulching (sem rega)' : 'Manutenção (cava-roda e mulching)'}</span></button>${regaOn() || a.activista_id ? '' : '<p class="pequeno" style="margin:4px 0;text-align:center">Campo sem activista: fica registado sem equipa, como feito por si.</p>'}`;
 }
 // 1. motivo (constrangimento), sempre; e, para o técnico/supervisor, porque regista pela equipa
@@ -8159,7 +8166,7 @@ function linhasPlt(id, teste = false) {
 // ficha: botões do plantio (campo da campanha do plantio, quem pode registar)
 function botoesPlt(a) {
   if (!podeAct(a)) return '';
-  if (!podeComecar(actDe(a))) return `<p class="pequeno" style="margin:6px 0;text-align:center">🌳 <span>Plantio: depois das 15:00 só com horas extras.</span></p>`;
+  if (!podeComecar(actDe(a))) return `<p class="pequeno" style="margin:6px 0;text-align:center">🌳 <span>Plantio: depois das 14:30 só com horas extras.</span></p>`;
   return `<button class="btn principal" id="b-plt" onclick="ecraPltEtapa('${esc(a.id)}')">🌳 <span>Plantio: registar o trabalho de hoje</span></button>
     <button class="btn sec" id="b-mudas" onclick="ecraMudas('${esc(a.id)}')">🚚 <span>Chegaram mudas ao campo</span></button>
     ${a.activista_id ? '' : '<p class="pequeno" style="margin:4px 0;text-align:center">Campo sem activista: fica registado sem equipa, como feito por si.</p>'}`;
@@ -9477,7 +9484,7 @@ function navMeuDia(dia) {
   return `<div class="md-nav" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px">
     <button class="chip" id="md-ant" onclick="mudarDiaMD(-1)" title="Dia anterior" aria-label="Dia anterior" style="margin:0">‹</button>
     <input type="date" id="md-data" max="${h}" value="${esc(dia)}" onchange="verDiaMD(this.value)" style="width:auto;margin:0;padding:4px 6px">
-    ${dia < h ? `<button class="chip" onclick="mudarDiaMD(1)" title="Dia seguinte" aria-label="Dia seguinte" style="margin:0">›</button><button class="chip" id="md-hoje" onclick="verDiaMD('')" style="margin:0"><span>Voltar a hoje</span></button>` : ''}</div>`;
+    ${dia < h ? `<button class="chip" onclick="mudarDiaMD(1)" title="Dia seguinte" aria-label="Dia seguinte" style="margin:0">›</button><button class="chip" id="md-hoje" onclick="verDiaMD('')" style="margin:0"><span>Voltar a hoje</span></button>` : ''}<button class="chip" id="md-per" onclick="ecraPeriodoMD()" style="margin:0">📅 <span>Período</span></button></div>`;
 }
 function mudarDiaMD(n) {
   const d = new Date((S.mdDia || hojeISO()) + 'T12:00:00'); d.setDate(d.getDate() + n);
@@ -9627,7 +9634,7 @@ function cartaoMeuDia() {
     if (veRecontagens()) { const ev = eventosRec(hojeISO()); if (ev.length) M.push(linhaTar('rc', 'Recontagens das plantas: o que mudou hoje', ev.length, 'b', cartaoRecDia(hojeISO()))); }
     M.push(...linhasFeito(hojeISO()).filter((x) => x[2] > 0));   // v299: o que está no telefone
     if (sem && !M.length) return '';
-    return `<div class="cartao" id="meu-dia"><h2>📋 O meu dia</h2>${navMeuDia(hojeISO())}${sem ? '' : '<p class="pequeno">As equipas, os avisos e «Fechar o dia» aparecem quando houver rede.</p>'}${M.join('')}</div>`;
+    return `<div class="cartao" id="meu-dia"><h2>📋 O meu dia</h2>${navMeuDia(hojeISO())}${linhaNotaPM()}${sem ? '' : '<p class="pequeno">As equipas, os avisos e «Fechar o dia» aparecem quando houver rede.</p>'}${M.join('')}</div>`;
   }
   // v234: as regas com uma correcção das plantas ainda por enviar saem da lista (no servidor a correcção trata o ⚠️)
   const corrPend = new Set(LS.get('filaAlt', []).filter((x) => x.tipo === 'plantas_rega').map((x) => x.registo_id));
@@ -9655,7 +9662,7 @@ function cartaoMeuDia() {
         : e.comecou && !ms.length && !cedo && !iniConta ? `<span style="color:var(--erro,#c62828)"><span>Começou às</span> ${fmtHora(e.comecou)}, <span>mas sem actividade registada · falta o motivo</span></span> <button class="chip" onclick="ecraDiaSemRega('${e.id}')">Registar o motivo</button>`
         : e.comecou ? `🟢 <span>Começou às</span> ${fmtHora(e.comecou)}`
         : ms.length ? `<span>Sem actividade</span>: ${esc(nomeMot(ms.map((m) => m.motivo).join(', ')))}`
-        : cedo ? `<span style="color:var(--suave,#777)">Ainda sem actividade · pode começar até às 15:00</span> <button class="chip" onclick="ecraDiaSemRega('${e.id}')">Registar o motivo</button>`
+        : cedo ? `<span style="color:var(--suave,#777)">Ainda sem actividade · pode começar até às 14:30</span> <button class="chip" onclick="ecraDiaSemRega('${e.id}')">Registar o motivo</button>`
         : `<span style="color:var(--erro,#c62828)">Sem actividade hoje · falta o motivo</span> <button class="chip" onclick="ecraDiaSemRega('${e.id}')">Registar o motivo</button>`}</b></div>` + (!e.regas && !temAct(e) ? linhaTelEq(e.id) : '') + linhaActEquipa(e) + linhaHorasExtras(e) + ms.filter((m) => m.id).map((m) => linhaMot(e, m)).join(''); }).join('') +
     `<div class="pequeno" style="margin:6px 0">🟢 = <span>a equipa começou o dia na app</span> ${info('<span>A equipa começou o dia na app (trabalho em curso ou ainda por enviar). Se a equipa estiver sem rede, o início só chega quando o telefone tiver rede.</span>')}</div>`,
     `${eqs.length - falta.length} / ${eqs.length} <span>com actividade, a trabalhar ou com motivo</span>${porConf ? ` · ${num(porConf)} <span>motivos por confirmar</span>` : ''}`]);
@@ -9729,7 +9736,7 @@ function cartaoMeuDia() {
   // primeiro as linhas com alguma coisa por tratar (pela ordem acima), depois as outras
   const ord = [...L.filter((x) => x[2] > 0), ...L.filter((x) => !(x[2] > 0))], porTratar = L.filter((x) => x[2] > 0).length;
   const nAnt = A.reduce((n, x) => n + (x[2] || 0), 0);
-  let h = `<div class="cartao" id="meu-dia"><h2 style="margin-bottom:2px">📋 <span>O meu dia</span> · ${fmtData(d.data)}</h2>${navMeuDia(d.data)}
+  let h = `<div class="cartao" id="meu-dia"><h2 style="margin-bottom:2px">📋 <span>O meu dia</span> · ${fmtData(d.data)}</h2>${navMeuDia(d.data)}${linhaNotaPM()}
     <p class="pequeno" style="margin:0 0 6px">${d.fechado_em ? `✓ <span>Dia fechado às</span> ${fmtHora(d.fechado_em)}` : porTratar ? `${porTratar} <span>${porTratar === 1 ? 'lista por tratar' : 'listas por tratar'}</span> · <span>fechar o dia até às 18:00</span>` : '<span>Nada por tratar</span> · <span>fechar o dia até às 18:00</span>'}</p>` +
     ord.map((x) => linhaTar(...x)).join('') +
     linhasFeito(d.data).map((x) => linhaTar(...x)).join('') +   // v299: o que fez hoje (não conta nas listas por tratar)
@@ -10581,3 +10588,183 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   $('#login').style.display = 'block';
 });
+
+// ===================== v342 (06/12/2026, Valdo: «Porque não fazes?»; pedido «Pedido de desenvolvimento: app Agrotecnia») =====================
+// Dúvidas e orientações: o técnico pergunta ao supervisor; o supervisor responde ou passa à coordenação (motivo obrigatório);
+// a coordenação responde e o supervisor transmite à equipa; quem perguntou marca «esclarecida». O supervisor pergunta à coordenação.
+const CAT_DUV = [['rega', 'Rega'], ['cavaroda', 'Cava-roda e mulching'], ['validacao', 'Validação dos campos 2027'], ['engajamento', 'Engajamento'], ['logistica', 'Logística'], ['outro', 'Outro']];
+const EST_DUV = { aberta: ['Por responder', '#c62828'], respondida: ['Respondida · falta marcar esclarecida', '#ef8f00'], escalada: ['Na coordenação', '#6a1b9a'], esclarecida: ['Esclarecida', '#1b5e20'] };
+const veDuv = () => ['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(S.perfil?.papel);
+const souCoord = () => S.perfil?.papel === 'gestor' && S.perfil?.gere_acessos === true && !S.perfil?.so_teste && !window.DEMO;
+async function carregarDuvidas(forcar) {
+  if (!veDuv() || !navigator.onLine) return;
+  if (!forcar && S.duv && Date.now() - (S._duvEm || 0) < 60000) return;
+  S._duvEm = Date.now();
+  const r = await sb.rpc('duvidas_lista');
+  if (!r.error && Array.isArray(r.data)) { S.duv = r.data; LS.set('duvidas', r.data); }
+}
+// lista do servidor + o que ainda está no telefone por enviar (perguntas novas e acções)
+function duvidas() {
+  const L = (S.duv || LS.get('duvidas', []) || []).map((d) => ({ ...d, passos: [...(d.passos || [])] })), fila = LS.get('filaAlt', []) || [], ids = new Set(L.map((d) => d.id));
+  for (const x of fila) if (x.tipo === 'duvida' && !ids.has(x.d.id)) L.unshift({ ...x.d, autor: S.perfil?.id, autor_nome: S.perfil?.nome, papel: S.perfil?.papel, estado: 'aberta', criada_em: x.d.em, minha: true, passos: [], local: true, para_nome: x.d.para_nome || null });
+  for (const x of fila) if (x.tipo === 'duv_acao') { const d = L.find((y) => y.id === x.duvida_id); if (!d || d.passos.some((p) => p.id === x.passo_id)) continue;
+    d.passos.push({ id: x.passo_id, tipo: x.acao, texto: x.texto, em: x.em, quem: S.perfil?.nome, local: true });
+    d.estado = x.acao === 'resposta' || x.acao === 'transmitida' ? 'respondida' : x.acao === 'escalada' ? 'escalada' : x.acao === 'esclarecida' ? 'esclarecida' : x.acao === 'reaberta' ? 'aberta'
+      : x.acao === 'resposta_coord' ? (d.para ? 'escalada' : 'respondida') : d.estado;
+    if (x.acao === 'resposta_coord') d.coord_resposta_em = x.em; }
+  return L;
+}
+// o que espera por mim
+function duvPorMim(d) {
+  if (d.estado === 'esclarecida') return false;
+  if (d.minha && d.estado === 'respondida') return 'Marcar esclarecida';
+  if (d.para_mim && d.estado === 'aberta') return 'Responder';
+  if (d.para_mim && d.estado === 'escalada' && d.coord_resposta_em) return 'Transmitir à equipa';
+  if (souCoord() && ((d.estado === 'escalada' && !d.coord_resposta_em) || (!d.para && d.estado === 'aberta'))) return 'Responder (coordenação)';
+  return false;
+}
+const horasDesde = (t) => Math.round((Date.now() - new Date(t).getTime()) / 3600e3);
+function itemDuv(d) {
+  const e = EST_DUV[d.estado] || ['', '#777'], cat = (CAT_DUV.find((c) => c[0] === d.categoria) || [])[1] || '', a = d.area_id ? S.areas.find((x) => x.id === d.area_id) : null, acc = duvPorMim(d);
+  const atraso = d.estado === 'aberta' && !d.local && horasDesde(d.criada_em) >= 48;
+  return `<div class="item duv-it" style="cursor:pointer;display:block" onclick="ecraDuvida('${esc(d.id)}')">
+    <div class="it-cab"><span class="nome"><span>${esc(cat)}</span>${d.minha ? '' : ` · <span class="sem-trad">${esc(d.autor_nome || '')}</span>`}</span><span class="tag" style="background:${e[1]};color:#fff">${e[0]}</span></div>
+    <div class="sub sem-trad" style="white-space:normal">${esc((d.texto || '').slice(0, 140))}${(d.texto || '').length > 140 ? '…' : ''}</div>
+    <div class="pequeno">${fmtDataHora(d.criada_em)}${a ? ` · <span class="sem-trad">${esc(a.produtor)}</span>` : ''}${d.local ? ' · <b style="color:#8a4b00">por enviar</b>' : ''}${atraso ? ' · <b style="color:#c62828">⏰ há mais de 48 h sem resposta</b>' : ''}${d.ja_orientado ? ' · <b style="color:#6a1b9a">já tinha sido orientado</b>' : ''}${acc ? ` · <b style="color:#0b6e8a">👉 <span>${acc}</span></b>` : ''}</div></div>`;
+}
+function cartaoDuvidas() {
+  if (!veDuv()) return '';
+  const L = duvidas(), papel = S.perfil?.papel, meu = L.filter((d) => duvPorMim(d)), abertas = L.filter((d) => d.estado !== 'esclarecida' && !duvPorMim(d));
+  const pode = ['tecnico', 'supervisor'].includes(papel) && !S.perfil?.so_teste;
+  if (!pode && !meu.length && !abertas.length && !souCoord()) return '';
+  const para = papel === 'tecnico' ? 'ao seu supervisor' : 'à coordenação';
+  return `<div class="cartao" id="hoje-duv"><h2>❓ <span>Dúvidas e orientações</span>${meu.length ? ` <span class="tag" style="background:#c62828;color:#fff">${meu.length}</span>` : ''}</h2>
+    ${pode ? `<button class="btn sec" id="duv-nova" onclick="ecraNovaDuvida()">✍️ <span>Fazer uma pergunta</span> <span>${para}</span></button>` : ''}
+    ${meu.length ? `<h3 style="margin:10px 0 4px;font-size:15px"><span>Esperam por si</span> (${meu.length})</h3>${meu.map(itemDuv).join('')}` : ''}
+    ${abertas.length ? `<details${meu.length ? '' : ' open'}><summary class="pequeno"><span>Em curso</span> (${abertas.length})</summary>${abertas.map(itemDuv).join('')}</details>` : ''}
+    ${!meu.length && !abertas.length ? '<p class="pequeno">Sem dúvidas em curso.</p>' : ''}
+    ${info('O técnico pergunta ao supervisor. O supervisor responde ou passa à coordenação, com o motivo. A resposta da coordenação volta pelo supervisor. Quem perguntou marca «esclarecida». Meta: primeira resposta em 24 horas.')}</div>`;
+}
+function ecraNovaDuvida(area) {
+  S.duvFoto = null;
+  const a = area ? S.areas.find((x) => x.id === area) : null, papel = S.perfil?.papel;
+  folha(`<h2>✍️ <span>Fazer uma pergunta</span></h2>
+    <p class="pequeno">${papel === 'tecnico' ? 'Vai para o seu supervisor.' : 'Vai para a coordenação.'}${a ? ` <span>Campo</span>: <b class="sem-trad">${esc(a.produtor)} · ${esc(a.id)}</b>` : ''}</p>
+    <label>Assunto</label><div class="chips" id="dn-cat">${CAT_DUV.map(([k, t]) => `<button type="button" class="chip" data-v="${k}" onclick="document.querySelectorAll('#dn-cat .chip').forEach(c=>c.classList.toggle('on',c===this))">${t}</button>`).join('')}</div>
+    <label for="dn-txt">A sua dúvida</label><textarea id="dn-txt" rows="4" placeholder="Escreva a pergunta"></textarea>
+    ${campoFoto('dn-foto', 'Fotografia (opcional)')}<div id="dn-prev" class="pequeno"></div>
+    <div id="dn-msg"></div><button class="btn" id="dn-ok" onclick="gravarDuvida('${esc(area || '')}')">Enviar a pergunta</button>
+    <button class="btn sec" onclick="fecharFolha()">Cancelar</button>`);
+  ligarFoto('dn-foto', null, (b) => { S.duvFoto = b; $('#dn-prev').textContent = b ? '📷 Fotografia junta.' : ''; });
+}
+async function gravarDuvida(area) {
+  const cat = document.querySelector('#dn-cat .chip.on')?.dataset.v, txt = $('#dn-txt').value.trim();
+  if (!cat) return ($('#dn-msg').innerHTML = '<div class="msg erro">Escolha o assunto.</div>');
+  if (txt.length < 5) return ($('#dn-msg').innerHTML = '<div class="msg erro">Escreva a dúvida.</div>');
+  const id = crypto.randomUUID(), d = { id, categoria: cat, texto: txt, area_id: area || null, em: new Date().toISOString(), foto: !!S.duvFoto };
+  if (S.duvFoto) { try { await FOTOS.guardar('duv-' + id, S.duvFoto); } catch { S.fotosMem = { ...(S.fotosMem || {}), ['duv-' + id]: S.duvFoto }; } }
+  const f = LS.get('filaAlt', []); f.push({ id: crypto.randomUUID(), tipo: 'duvida', d }); LS.set('filaAlt', f);
+  fecharFolha(); aviso(navigator.onLine ? 'Pergunta enviada.' : 'Pergunta guardada no telefone: é enviada quando houver rede.', 'ok');
+  sincronizar(); if ($('#e-hoje')?.classList.contains('on')) desenharHoje({ auto: true });
+}
+async function enviarDuvida(d) {
+  let caminho = null, foto = null;
+  if (d.foto) { try { foto = await FOTOS.ler('duv-' + d.id); } catch {} foto = foto || S.fotosMem?.['duv-' + d.id] || null; }
+  if (foto) { caminho = `${S.perfil.id}/duv-${d.id}.jpg`; const up = await sb.storage.from('rega-fotos').upload(caminho, foto, { contentType: 'image/jpeg', upsert: true }); if (up.error) return { error: fotoRecusada(up.error) ? erroFoto(up.error) : up.error }; }
+  const r = await sb.rpc('gravar_duvida', { p: { id: d.id, categoria: d.categoria, texto: d.texto, area_id: d.area_id, em: d.em, foto: caminho } });
+  if (!r.error && foto) { try { await FOTOS.apagar('duv-' + d.id); } catch {} }
+  return r;
+}
+const NOME_PASSO = { resposta: 'Resposta do supervisor', escalada: 'Passada à coordenação', resposta_coord: 'Resposta da coordenação', transmitida: 'Transmitida à equipa', esclarecida: 'Esclarecida', reaberta: 'Ainda não está claro', ja_orientado: 'Já tinha sido orientado' };
+function ecraDuvida(id) {
+  const d = duvidas().find((x) => x.id === id); if (!d) return aviso('Dúvida não encontrada.', 'erro');
+  const e = EST_DUV[d.estado] || ['', '#777'], cat = (CAT_DUV.find((c) => c[0] === d.categoria) || [])[1] || '', a = d.area_id ? S.areas.find((x) => x.id === d.area_id) : null;
+  const passos = (d.passos || []).map((p) => `<div class="lin" style="display:block;border-left:3px solid ${p.tipo === 'escalada' ? '#6a1b9a' : p.tipo === 'resposta_coord' ? '#0b6e8a' : '#1b5e20'};padding-left:8px;margin:6px 0">
+      <div class="pequeno"><b>${NOME_PASSO[p.tipo] || p.tipo}</b> · <span class="sem-trad">${esc(p.quem || '')}</span> · ${fmtDataHora(p.em)}${p.local ? ' · <b style="color:#8a4b00">por enviar</b>' : ''}</div>
+      ${p.texto ? `<div class="sem-trad" style="white-space:pre-wrap">${esc(p.texto)}</div>` : ''}</div>`).join('');
+  const acc = duvPorMim(d), B = [];
+  if (acc === 'Responder') B.push(`<label for="du-txt">Resposta</label><textarea id="du-txt" rows="3"></textarea><button class="btn" id="du-resp" onclick="acaoDuvida('${esc(id)}','resposta')">Enviar a resposta</button>
+      <button class="btn sec" id="du-esc" onclick="acaoDuvida('${esc(id)}','escalada')">⬆️ <span>Passar à coordenação (escreva acima o motivo)</span></button>`);
+  if (acc === 'Transmitir à equipa') B.push(`<label for="du-txt">Mensagem à equipa (opcional)</label><textarea id="du-txt" rows="2"></textarea><button class="btn" id="du-tr" onclick="acaoDuvida('${esc(id)}','transmitida')">✓ <span>Já transmiti a resposta à equipa</span></button>`);
+  if (acc === 'Responder (coordenação)') B.push(`<label for="du-txt">Resposta da coordenação</label><textarea id="du-txt" rows="3"></textarea><button class="btn" id="du-coord" onclick="acaoDuvida('${esc(id)}','resposta_coord')">Enviar a resposta</button>`);
+  if (acc === 'Marcar esclarecida') B.push(`<button class="btn" id="du-ok" onclick="acaoDuvida('${esc(id)}','esclarecida')">✓ <span>Ficou esclarecida</span></button>
+      <label for="du-txt">Se ainda não está claro, escreva o que falta</label><textarea id="du-txt" rows="2"></textarea><button class="btn sec" id="du-reab" onclick="acaoDuvida('${esc(id)}','reaberta')">Ainda não está claro</button>`);
+  if (souCoord() && d.papel === 'supervisor' && !d.ja_orientado) B.push(`<details style="margin-top:8px"><summary class="pequeno">Assunto já orientado antes?</summary><label for="du-jo">Quando e como foi orientado</label><textarea id="du-jo" rows="2"></textarea>
+      <button class="btn sec" id="du-jo-b" onclick="acaoDuvida('${esc(id)}','ja_orientado')">Marcar «já tinha sido orientado»</button></details>`);
+  folha(`<h2>❓ <span>${esc(cat)}</span></h2>
+    <p><span class="tag" style="background:${e[1]};color:#fff">${e[0]}</span></p>
+    <p class="pequeno"><span>Pergunta de</span> <b class="sem-trad">${esc(d.autor_nome || '')}</b> · ${fmtDataHora(d.criada_em)} · <span>para</span> <b class="sem-trad">${esc(d.para_nome || 'coordenação')}</b>${a ? ` · <span>Campo</span>: <span class="sem-trad">${esc(a.produtor)} · ${esc(a.id)}</span>` : ''}</p>
+    <div class="sem-trad" style="white-space:pre-wrap;background:var(--fundo2,#f4f1ea);padding:8px;border-radius:8px">${esc(d.texto)}</div>
+    ${d.foto_path ? `<button class="chip" onclick="verFoto('rega-fotos','${esc(d.foto_path)}','Dúvida')">📷 <span>Ver a fotografia</span></button>` : ''}
+    ${passos}${d.ja_orientado ? `<p class="pequeno" style="color:#6a1b9a">⚠️ <span>Já tinha sido orientado</span>: <span class="sem-trad">${esc(d.ja_orientado_nota || '')}</span></p>` : ''}
+    <div id="du-msg"></div>${B.join('')}<button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
+}
+function acaoDuvida(id, acao) {
+  const txt = ($(acao === 'ja_orientado' ? '#du-jo' : '#du-txt')?.value || '').trim();
+  if (['resposta', 'escalada', 'resposta_coord', 'reaberta', 'ja_orientado'].includes(acao) && txt.length < 3)
+    return ($('#du-msg').innerHTML = `<div class="msg erro">${acao === 'escalada' ? 'Escreva o motivo de passar à coordenação.' : 'Escreva o texto.'}</div>`);
+  const f = LS.get('filaAlt', []); f.push({ id: crypto.randomUUID(), tipo: 'duv_acao', passo_id: crypto.randomUUID(), duvida_id: id, acao, texto: txt || null, em: new Date().toISOString() }); LS.set('filaAlt', f);
+  fecharFolha(); aviso(navigator.onLine ? 'Gravado.' : 'Guardado no telefone: é enviado quando houver rede.', 'ok');
+  sincronizar(); if ($('#e-hoje')?.classList.contains('on')) desenharHoje({ auto: true });
+}
+
+// Painel semanal do plano de melhoria: a nota de cada pessoa (técnico e supervisor vêem a sua; o supervisor também a dos seus técnicos)
+const classePM = (m) => m == null ? ['Sem nota', '#777'] : m >= 7 ? ['Cumpre', '#1b5e20'] : m >= 5 ? ['A melhorar', '#ef8f00'] : ['Não cumpre', '#c62828'];
+async function carregarPM(de, ate) {
+  if (!['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(S.perfil?.papel) || !navigator.onLine) return LS.get('pmNotas', null);
+  const r = await sb.rpc('painel_plano_melhoria', { p_de: de || null, p_ate: ate || null });
+  if (!r.error && r.data) { if (!de && !ate) LS.set('pmNotas', r.data); return r.data; }
+  return LS.get('pmNotas', null);
+}
+function linhaNotaPM() {
+  const P = LS.get('pmNotas', null); if (!P || !P.linhas?.length) return '';
+  const sem = P.linhas.reduce((m, l) => (l.semana > m ? l.semana : m), ''), L = P.linhas.filter((l) => l.semana === sem);
+  const eu = L.find((l) => l.perfil_id === S.perfil?.id), outros = L.filter((l) => l.perfil_id !== S.perfil?.id);
+  const lin = (l) => { const c = classePM(l.media); return `<div class="lin"><span class="sem-trad">${esc(l.nome)}</span><b style="color:${c[1]}">${l.media ?? '—'} · <span>${c[0]}</span></b></div>`; };
+  return `<div class="pm-nota" style="margin:6px 0">${eu ? `<div class="lin"><span>🎯 <span>A sua nota desta semana</span></span><b style="color:${classePM(eu.media)[1]}">${eu.media ?? '—'} · <span>${classePM(eu.media)[0]}</span></b></div>` : ''}
+    ${outros.length ? outros.map(lin).join('') : ''}<p class="pequeno" style="margin:0"><span>Semana de</span> ${fmtData(sem)} · <span>7 ou mais cumpre, de 5 a 7 a melhorar, abaixo de 5 não cumpre.</span> <a href="#" onclick="ecraPeriodoMD();return false"><span>Ver o detalhe</span></a></p></div>`;
+}
+function tabelaPM(P) {
+  if (!P || !P.linhas?.length) return '<p class="pequeno">Ainda sem notas: o plano de melhoria conta a partir de 07/12/2026.</p>';
+  const sems = [...new Set(P.linhas.map((l) => l.semana))].sort().reverse(), n = (v) => v == null ? '—' : String(v).replace('.', ',');
+  return sems.map((s) => `<h3 style="margin:10px 0 4px;font-size:15px"><span>Semana de</span> ${fmtData(s)}</h3><div style="overflow-x:auto"><table class="pm-tab">
+    <tr><th>Pessoa</th><th class="n">Presença</th><th class="n">Fecho do dia</th><th class="n">Campos visitados</th><th class="n">Alertas no dia</th><th class="n">Dúvidas</th><th class="n">Média</th></tr>
+    ${P.linhas.filter((l) => l.semana === s).map((l) => { const c = classePM(l.media);
+      return `<tr><td class="sem-trad">${esc(l.nome)}</td><td class="n">${n(l.n_presenca)}<div class="pequeno">${l.inicio_medio || '—'}–${l.fim_medio || '—'}</div></td>
+        <td class="n">${n(l.n_fecho)}<div class="pequeno">${l.fechou}/${l.dias}</div></td><td class="n">${n(l.n_campos)}<div class="pequeno">${l.campos}/${5 * l.dias}</div></td>
+        <td class="n">${n(l.n_alertas)}<div class="pequeno">${l.alertas_tratados}/${l.alertas}</div></td>
+        <td class="n">${l.papel === 'supervisor' ? `${n(l.n_resposta)} · ${n(l.n_sem_escalar)}<div class="pequeno">${l.duvidas || 0}</div>` : '—'}</td>
+        <td class="n"><b style="color:${c[1]}">${n(l.media)}</b><div class="pequeno" style="color:${c[1]}">${c[0]}</div></td></tr>`; }).join('')}</table></div>`).join('')
+    + `<p class="pequeno">Notas de 0 a 10. Presença: parte do horário ${esc(P.presenca || '06:00–14:30')} entre o 1.º e o último registo com GPS feito pela própria pessoa. Fecho do dia: dias fechados até às 18:00. Campos visitados: visitas de validação dos campos 2027, meta 5 por dia. Alertas: motivos, medições e registos preliminares das equipas tratados no próprio dia. Dúvidas (só supervisores): respondidas em 24 h · resolvidas sem passar à coordenação. Sem casos na semana, sem nota.</p>`;
+}
+
+// «O meu dia» por período: escolher de… até… (até 14 dias); um resumo por dia e as notas do plano de melhoria
+async function ecraPeriodoMD(de, ate) {
+  const h = hojeISO(), seg = segPI(h);
+  de = de || seg; ate = ate || h;
+  folha(`<h2>📅 <span>O meu dia por período</span></h2>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end"><div><label for="pm-de">De</label><input type="date" id="pm-de" max="${h}" value="${de}" style="width:auto"></div>
+    <div><label for="pm-ate">Até</label><input type="date" id="pm-ate" max="${h}" value="${ate}" style="width:auto"></div>
+    <button class="chip" id="pm-ver" onclick="ecraPeriodoMD($('#pm-de').value,$('#pm-ate').value)">Ver</button>
+    <button class="chip" onclick="ecraPeriodoMD('${seg}','${h}')">Esta semana</button></div>
+    <div id="pm-corpo"><p class="pequeno">A carregar…</p></div><button class="btn sec" onclick="fecharFolha()">Fechar</button>`);
+  if (de > ate) { $('#pm-corpo').innerHTML = '<div class="msg erro">A data «De» é depois de «Até».</div>'; return; }
+  const dias = []; for (let d = new Date(de + 'T12:00:00'); d.toLocaleDateString('sv-SE') <= ate && dias.length < 14; d.setDate(d.getDate() + 1)) if (d.getDay() !== 0) dias.push(d.toLocaleDateString('sv-SE'));
+  const hist = LS.get('meuDiaHist', {}) || {};
+  const pedir = navigator.onLine ? dias.filter((x) => x === h || !hist[x]?.d || (Date.now() - new Date(hist[x].em).getTime() > 3600e3)) : [];
+  await Promise.all(pedir.map(async (x) => { try { const [r, fe] = await Promise.all([sb.rpc('meu_dia', { p_data: x }), sb.rpc('meu_dia_feito', { p_data: x })]); if (!r.error) guardarDiaHist(x, { ...(r.data || {}), feito: fe && !fe.error ? fe.data : null }); } catch {} }));
+  const H = LS.get('meuDiaHist', {}) || {}, hMz = (t) => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Africa/Maputo', hour: '2-digit', minute: '2-digit', hour12: false });
+  let tot = { dias: 0, fech: 0, eq: 0, comAct: 0, semNada: 0, tarde: 0, falta: 0 };
+  const linhas = dias.map((x) => { const d = H[x]?.d; if (!d) { tot.falta++; return `<tr><td>${fmtData(x)}</td><td colspan="4" class="pequeno">Não está guardado no telefone (abra com rede).</td></tr>`; }
+    const eqs = d.equipas || [], hc = d.hora_chegada || '06:00', com = eqs.filter((e) => e.regas || temAct(e)).length, nada = eqs.filter((e) => !e.regas && !temAct(e) && !(e.motivos || []).length).length;
+    const tarde = eqs.filter((e) => e.chegada && hMz(e.chegada) > hc).length, fh = d.fechado_em ? fmtHora(d.fechado_em) : null;
+    tot.dias++; if (fh && fh <= '18:00') tot.fech++; tot.eq += eqs.length; tot.comAct += com; tot.semNada += nada; tot.tarde += tarde;
+    return `<tr><td><a href="#" onclick="fecharFolha();verDiaMD('${x}');return false">${fmtData(x)}</a></td><td class="n" style="color:${!fh ? '#c62828' : fh > '18:00' ? '#ef8f00' : 'inherit'}">${fh || '<span>não fechou</span>'}</td>
+      <td class="n">${com}/${eqs.length}</td><td class="n" style="color:${nada ? '#c62828' : 'inherit'}">${nada}</td><td class="n">${tarde}</td></tr>`; }).join('');
+  const P = await carregarPM(de, ate);
+  if (!$('#pm-corpo')) return;
+  $('#pm-corpo').innerHTML = `<div style="overflow-x:auto"><table><tr><th>Dia</th><th class="n">Fechou o dia</th><th class="n">Equipas com actividade</th><th class="n">Sem actividade nem motivo</th><th class="n">Chegaram tarde</th></tr>${linhas}
+      <tr><th>Total</th><th class="n">${tot.fech}/${tot.dias} <span>até às 18:00</span></th><th class="n">${tot.comAct}/${tot.eq}</th><th class="n">${tot.semNada}</th><th class="n">${tot.tarde}</th></tr></table></div>
+    ${tot.falta ? `<p class="pequeno">${tot.falta} <span>dias não estão guardados no telefone.</span></p>` : ''}
+    <h3 style="margin:12px 0 4px">🎯 <span>Plano de melhoria</span></h3>${tabelaPM(P)}`;
+}
