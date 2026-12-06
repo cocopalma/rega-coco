@@ -8,11 +8,11 @@ ACT = [
    ("Escreva o seu **utilizador** e o **PIN** de 6 números", "a00_entrada", [1, 2], "ok"),
    ("Toque em **Entrar**", "a00_entrada", [3], "ok"),
    ("Não precisa de **sair** no fim do dia", "a00_entrada", [], "aviso")]),
- dict(tag="Começar o dia", tit="Quem veio hoje", pts=[
+ dict(tag="Começar o dia", tit="Pessoas hoje", pts=[
    ("Ao chegar, em **Pessoas hoje**, toque em **Registar**", "a01_hoje", [0], "ok"),
-   ("Marque as pessoas da equipa que **vieram**", "a02_quem_veio", [0], "ok"),
-   ("Desça e toque em **Guardar**", "a02_quem_veio", [], "ok"),
-   ("As **faltas** aparecem logo no Hoje", "a03_hoje_depois", [0], "ok")]),
+   ("Os sazonais estão de **férias**: normalmente trabalha **só o activista** (1)", "a02_quem_veio", [0], "ok"),
+   ("Toque em **Guardar**", "a02_quem_veio", [1], "ok"),
+   ("O número fica no **Hoje**", "a03_hoje_depois", [0], "ok")]),
  dict(tag="Os seus campos", tit="Os seus campos", pts=[
    ("Em **Campos** vê só os **seus campos**", "a04_campos", [1], "ok"),
    ("**Por fazer** mostra os campos que faltam", "a04_campos", [0], "ok"),
@@ -42,15 +42,15 @@ ACT = [
    ("Horas extras só com o **técnico** ou o **supervisor**", "a14_depois_1430", [], "aviso")]),
  dict(tag="Sem trabalho", tit="Dia sem actividade", pts=[
    ("No **Hoje**, toque em **Registar dia sem actividade**", "a15_hoje_cand", [[32, 673, 328, 58]], "ok"),
-   ("Escolha o **motivo**", "a13_dia_sem", [0], "ok"),
+   ("Escolha o **motivo**: chuva, falta de material, outro…", "a13_dia_sem", [0], "ok"),
    ("Pode juntar uma **fotografia**", "a13b_dia_sem_fim", [0], "ok"),
    ("Toque em **Guardar**: o técnico confirma o motivo", "a13b_dia_sem_fim", [1], "ok")]),
  dict(tag="Campos 2027", tit="Validação dos campos 2027", pts=[
    ("Só nas **comunidades prioritárias**", "a15_hoje_cand", [0], "aviso"),
    ("No **Hoje**, toque em **Abrir a lista**", "a15_hoje_cand", [1], "ok"),
    ("Escolha o **produtor**", "a16_lista_cand", [0], "ok"),
-   ("Toque em **Registo preliminar**", "a17_ficha_cand", [0], "ok")]),
- dict(tag="Campos 2027", tit="Registo preliminar", pts=[
+   ("Toque em **Validação preliminar**", "a17_ficha_cand", [0], "ok")]),
+ dict(tag="Campos 2027", tit="Validação preliminar", pts=[
    ("A app lê a **posição**: tem de estar no campo", "a18_preliminar", [0], "ok"),
    ("Escolha a **proposta**: validado, condicional ou não validado", "a18_preliminar", [1], "ok"),
    ("Condicional? Escreva a **condição**", "a18_preliminar", [2], "ok"),
@@ -113,7 +113,7 @@ TEC = [
    ("**Não validado**: escolha o **motivo**", "t10_nao_validado", [1], "ok"),
    ("**Polígono** e **fotografias**, depois **Gravar**", "t10b_nao_validado_fim", [0, 1, 2], "ok")]),
  dict(tag="Campos 2027", tit="Aprovar o registo do activista", pts=[
-   ("Na ficha, o **registo preliminar** do activista", "t11_preliminar_por_aprovar", [0], "ok"),
+   ("Na ficha, a **validação preliminar** do activista", "t11_preliminar_por_aprovar", [0], "ok"),
    ("**Aprovar** ou **Desaprovar**", "t11_preliminar_por_aprovar", [1], "ok"),
    ("O **motivo** é obrigatório", "t12_aprovar", [0], "ok"),
    ("Toque em **Gravar**", "t12_aprovar", [1], "ok")]),

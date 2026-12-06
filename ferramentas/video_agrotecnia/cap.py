@@ -52,7 +52,7 @@ with sync_playwright() as p:
     cap(pg, "a01_hoje", m=["txt:Registar"])
     def inicio():
         pg.locator("#hoje button", has_text="Registar").first.click(); pg.wait_for_timeout(800)
-        pg.locator("#j-lista input").nth(0).check(); pg.locator("#j-lista input").nth(1).check(); cap(pg, "a02_quem_veio", m=["#j-lista label", "#folha-c button.btn"])
+        cap(pg, "a02_quem_veio", m=["#j-pessoas", "#folha-c button.btn"])   # v346: sazonais de férias, só o número
         pg.locator("#folha-c button.btn").first.click(); pg.wait_for_timeout(1500); pg.evaluate("fecharFolha(); mudar('hoje')"); pg.wait_for_timeout(1500); cap(pg, "a03_hoje_depois", m=["txt:Pessoas hoje"])
     tenta("inicio", inicio)
     pg.evaluate("mudar('lista')"); pg.wait_for_timeout(1500); cap(pg, "a04_campos", m=["#f-rap", ".it, .item"])
@@ -84,7 +84,7 @@ with sync_playwright() as p:
         pg.evaluate("window.__sincOrig = window.__sincOrig || sincronizar; window.sincronizar = async () => {}; carregarCands(true).then(() => mudar('hoje'))"); pg.wait_for_timeout(2000)
         cap(pg, "a15_hoje_cand", "#hoje-cand", m=["#hoje-cand", "txt:Abrir a lista"])
         pg.evaluate("ecraCandidatos()"); pg.wait_for_timeout(800); cap(pg, "a16_lista_cand", m=[".cand-it"])
-        pg.locator(".cand-it").first.click(); pg.wait_for_timeout(1200); cap(pg, "a17_ficha_cand", m=["txt:📝 Registo preliminar"])
+        pg.locator(".cand-it").first.click(); pg.wait_for_timeout(1200); cap(pg, "a17_ficha_cand", m=["txt:📝 Validação preliminar"])
         alvo = pg.evaluate("candsTodos().find((c) => document.querySelector('#folha h2').textContent.includes(c.nome)).id")
         POS = "(() => { const c = centroCampo(S.areas[0]); window.__POS = { lat: c[0], lon: c[1], prec: 4, t: Date.now() }; const d = 0.0004; window.__MED = { pts: [[c[1]-d, c[0]-d],[c[1]+d, c[0]-d],[c[1]+d, c[0]+d],[c[1]-d, c[0]+d]], m2: 7800, prec: 3 }; })()"
         pg.evaluate(POS)
@@ -133,7 +133,7 @@ with sync_playwright() as p:
         pg.click("#rc-mot .chip[data-v='sem_agua']") if pg.locator("#rc-mot .chip[data-v='sem_agua']").count() else pg.locator("#rc-mot .chip").first.click()
         pg.wait_for_timeout(300); cap(pg, "t10_nao_validado", m=["txt:Posição lida", "#rc-mot"]); cap(pg, "t10b_nao_validado_fim", "#rc-ok", m=["txt:Polígono do campo", "txt:Fotografias (pelo menos", "#rc-ok"])
         pg.evaluate("fecharFolha()")
-        pg.evaluate(f"fichaCandidato('{alvo}')"); pg.wait_for_timeout(1500); cap(pg, "t11_preliminar_por_aprovar", "#cd-hist", m=["txt:Registo preliminar do activista", "#cd-hist .btn"])
+        pg.evaluate(f"fichaCandidato('{alvo}')"); pg.wait_for_timeout(1500); cap(pg, "t11_preliminar_por_aprovar", "#cd-hist", m=["txt:Validação preliminar do activista", "#cd-hist .btn"])
         if pg.locator("#cd-hist .btn", has_text="✓").count():
             pg.locator("#cd-hist .btn", has_text="✓").first.click(); pg.wait_for_timeout(500); pg.fill("#ac-mot", "Confirmei no campo com o produtor"); cap(pg, "t12_aprovar", m=["#ac-mot", "#ac-ok"])
         pg.evaluate("fecharFolha()")

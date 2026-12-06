@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=346">
+<link rel="icon" href="icon-192.png?v=347">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -152,7 +152,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="tabela" id="t-val-p" style="max-height:none"></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Por supervisor (técnicos da equipa)</h3><div class="tabela" id="t-val-s" style="max-height:none"></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Por comunidade</h3><div class="tabela" id="t-val-c" style="max-height:none"></div>
-    <h3 style="font-size:14px;margin:12px 0 4px">Registos preliminares dos activistas por aprovar</h3><div class="tabela" id="t-val-a" style="max-height:none"></div>
+    <h3 style="font-size:14px;margin:12px 0 4px">Validações preliminares dos activistas por aprovar</h3><div class="tabela" id="t-val-a" style="max-height:none"></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Por semana</h3><div class="tabela" id="t-val-w" style="max-height:none"></div>
     <p class="desc" id="d-val"></p></section>
 
@@ -363,10 +363,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=346"></script>
-<script src="i18n.js?v=346"></script>
+<script src="i18n-sw.js?v=347"></script>
+<script src="i18n.js?v=347"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=346"></script>
+<script src="demo.js?v=347"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1499,7 +1499,7 @@ function desenharPM() {
       <td class="n">${n1(l.n_alertas)}<div class="desc" style="margin:0">${l.alertas_tratados}/${l.alertas}</div></td>
       <td class="n">${l.papel === 'supervisor' ? `${n1(l.n_resposta)} · ${n1(l.n_sem_escalar)}<div class="desc" style="margin:0">${l.duvidas || 0} <span>recebidas</span>${l.duvidas_abertas_48h ? ` · <b style="color:#c62828">${l.duvidas_abertas_48h} <span>há mais de 48 h</span></b>` : ''}</div>` : '—'}</td>
       <td class="n"><b style="color:${c[1]}">${n1(l.media)}</b><div class="desc" style="margin:0;color:${c[1]}">${c[0]}</div></td></tr>`; }).join('') + '</table>';
-  $('#d-pm').textContent = `Presença: parte do horário ${DPM.presenca || '06:00–14:30'} entre o 1.º e o último registo com GPS feito pela própria pessoa (acompanhamentos, inventários, validações, avaliações das áreas de expansão, registos no campo). Fecho do dia: dias fechados na app até às 18:00. Campos visitados: visitas de validação dos campos 2027 (campo e dia). Alertas: motivos por confirmar, medições da área e registos preliminares das equipas tratados no próprio dia. Dúvidas (só supervisores): primeira resposta em ${DPM.horas_resposta || 24} h e resolvidas sem passar à coordenação. Sem casos na semana, sem nota. Média = média das notas que existem.`;
+  $('#d-pm').textContent = `Presença: parte do horário ${DPM.presenca || '06:00–14:30'} entre o 1.º e o último registo com GPS feito pela própria pessoa (acompanhamentos, inventários, validações, avaliações das áreas de expansão, registos no campo). Fecho do dia: dias fechados na app até às 18:00. Campos visitados: visitas de validação dos campos 2027 (campo e dia). Alertas: motivos por confirmar, medições da área e validações preliminares das equipas tratados no próprio dia. Dúvidas (só supervisores): primeira resposta em ${DPM.horas_resposta || 24} h e resolvidas sem passar à coordenação. Sem casos na semana, sem nota. Média = média das notas que existem.`;
 }
 
 const AGRO_SEC = ['s-pm', 's-val', 's-plt', 's-act', 's-sob', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva'];

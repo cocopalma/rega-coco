@@ -1386,3 +1386,7 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 - Com a rega desligada (`regaOn()` false): «Dia sem actividade» sem os motivos tuk-tuk, avaria do tuk-tuk, camião e sem água (`DSR_SO_REGA`, `motivosDsr()`); os outros com nomes sem rega (`NOMES_DSR_AGRO`: «Choveu», «Falta de material (escreva qual)», «O activista não veio trabalhar», «Trabalhou, mas não registou na app»), também na lista dos motivos registados (`nomeMotivoDsr`, `motivoDsrTxt`). Os códigos não mudaram (sem mudança no servidor).
 - Início do dia sem a lista dos sazonais: «Os sazonais estão de férias: normalmente trabalha só o activista.» e «Quantas pessoas trabalham hoje (incluindo o activista)?» com 1 escrito; sem «Faltou» nem «1/6 · 5 faltas» (`faltaramHoje`, `textoEquipa`). A lista `equipa_membros` fica no servidor; volta com a rega ligada.
 - Teste: `testes/teste_v346.py` (LING=en / sw). `teste_actividade.py` já falhava no passo 9 (hora limite 15:30 → 14:30).
+
+## «Validação preliminar» em vez de «registo preliminar» (v347, 06/12/2026, Valdo: «validacao preliminar e nao registo preliminar»)
+- Todos os textos da app, do painel e da simulação (e as traduções: «Preliminary validation», «Uthibitishaji wa awali») dizem «validação preliminar». Os nomes no código e no servidor não mudaram.
+- «Dia sem actividade» com a rega desligada: exemplos sem tuk-tuk nem fonte de água («Ex.: faltaram as enxadas», «activista doente», «Fotografia (opcional)»).

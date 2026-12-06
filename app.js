@@ -2579,7 +2579,7 @@ async function enviarEvid() {
 // A lista de produtores interessados carregada no NAVUNA passa para a app (cada linha = um campo candidato). O técnico marca:
 // validado (medido no NAVUNA; o polígono vem do NAVUNA), condicional (sujo, o produtor promete limpar até 31/01/2027; diz qual é a
 // condição; fotografia) ou não validado (polígono, fotografia carimbada e motivo da lista). Nas comunidades prioritárias o activista
-// faz o registo preliminar (polígono, fotografia e proposta) e o técnico aprova ou desaprova, sempre com motivo.
+// faz a validação preliminar (polígono, fotografia e proposta) e o técnico aprova ou desaprova, sempre com motivo.
 // Primeira fase (Valdo, 06/12): só as comunidades prioritárias e os produtores prioritários. Meta: 5 campos por dia (técnico e activista).
 const CAND_EST = { por_visitar: ['Por visitar', '#9e9e9e', '🔎'], validado: ['Validado', '#2e7d32', '✓'], condicional: ['Condicional', '#ef8f00', '⏳'], nao_validado: ['Não validado', '#c62828', '✗'] };
 const MOT_CAND = [['sem_agua', 'Não tem água próxima'], ['sujo', 'Está sujo e o produtor não se compromete a limpar'], ['corte_arvores', 'Corte de árvores com DAP acima de 12 cm, depois do engajamento'], ['queimada', 'Queimadas para limpar o campo, depois do engajamento'], ['outro', 'Outro motivo']];
@@ -2636,8 +2636,8 @@ function cartaoCandidatos() {
     <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0 6px">${['validado', 'condicional', 'nao_validado', 'por_visitar'].map(bar).join('')}</div>
     <div class="chips">${['por_visitar', 'validado', 'condicional', 'nao_validado'].map((k) => `<button class="chip" onclick="ecraCandidatos('${k}')">${CAND_EST[k][2]} <span>${CAND_EST[k][0]}</span>: <b>${n(k)}</b></button>`).join('')}</div>
     ${vh != null ? `<div class="lin"><span>Visitados hoje</span><b style="color:${vh >= CAND_META ? '#1b5e20' : '#c62828'}">${vh} <span>de</span> ${CAND_META}</b></div>` : ''}
-    ${pr != null ? `<div class="lin"><span>Registos preliminares hoje</span><b>${pr}</b></div>` : ''}
-    ${pa > 0 ? `<div class="lin"><span>Registos preliminares por aprovar</span><b style="color:#c62828">${pa}</b></div>` : ''}
+    ${pr != null ? `<div class="lin"><span>Validações preliminares hoje</span><b>${pr}</b></div>` : ''}
+    ${pa > 0 ? `<div class="lin"><span>Validações preliminares por aprovar</span><b style="color:#c62828">${pa}</b></div>` : ''}
     ${velhos ? `<div class="lin"><span>Por visitar há mais de 7 dias</span><b style="color:#c62828">${velhos}</b></div>` : ''}
     <button class="btn" onclick="ecraCandidatos()">Abrir a lista</button></div>`;
 }
@@ -2695,7 +2695,7 @@ function fichaCandidato(id, msg = '') {
     ${!c.fase1 ? '<div class="msg info">Comunidade não prioritária: nesta fase não se valida.</div>' : ''}
     ${pend.length ? `<div class="msg info">📱 ${pend.length} <span>registo(s) no telefone, por enviar.</span></div>` : ''}
     ${registaCand() && c.fase1 ? (act
-      ? '<h3 style="font-size:15px;margin:10px 0 4px">Registo preliminar</h3><p class="pequeno" style="margin:0 0 6px">Meça o campo, tire a fotografia e proponha a situação. O técnico aprova ou desaprova.</p><button class="btn" onclick="ecraRegCand(\'' + esc(id) + '\')">📝 Registo preliminar</button>'
+      ? '<h3 style="font-size:15px;margin:10px 0 4px">Validação preliminar</h3><p class="pequeno" style="margin:0 0 6px">Meça o campo, tire a fotografia e proponha a situação. O técnico aprova ou desaprova.</p><button class="btn" onclick="ecraRegCand(\'' + esc(id) + '\')">📝 Validação preliminar</button>'
       : `<h3 style="font-size:15px;margin:10px 0 4px">Registar a visita</h3><div class="fi-par" style="display:flex;flex-direction:column;gap:6px">
           <button class="btn" style="background:#2e7d32" onclick="ecraRegCand('${esc(id)}','validado')">✓ Validado (medido no NAVUNA)</button>
           <button class="btn" style="background:#ef8f00" onclick="ecraRegCand('${esc(id)}','condicional')">⏳ Condicional</button>
@@ -2715,7 +2715,7 @@ async function histCandidato(id) {
     const x = CAND_EST[r.estado] || CAND_EST.por_visitar, fora = r.dist_m > CAND_FORA_M;
     const F = (r.fotos || []).filter((c) => fotoVisivel(c));
     return `<div class="cartao" style="border-left:4px solid ${x[1]}">
-      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Registo preliminar do activista</span>' : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
+      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Validação preliminar do activista</span>' : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
       <div class="lin"><span>${r.tipo === 'preliminar' ? 'Proposta' : 'Situação'}</span><b>${x[2]} <span>${x[0]}</span></b></div>
       ${r.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, r.motivo)}</b></div>` : ''}${r.motivo_texto ? `<p class="pequeno sem-trad" style="margin:0">${esc(r.motivo_texto)}</p>` : ''}
       ${r.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(r.condicao)}</b></div>` : ''}
@@ -2731,7 +2731,7 @@ async function histCandidato(id) {
   }).join('');
 }
 function ecraAprovarCand(rid, cid, aprovar) {
-  folha(`<h2>${aprovar ? '✓ Aprovar o registo preliminar' : '✗ Desaprovar o registo preliminar'}</h2>
+  folha(`<h2>${aprovar ? '✓ Aprovar a validação preliminar' : '✗ Desaprovar a validação preliminar'}</h2>
     <label>Motivo (obrigatório)<textarea id="ac-mot" rows="3" placeholder="${aprovar ? 'Ex.: confirmei no campo' : 'Ex.: o polígono não corresponde ao campo'}"></textarea></label>
     <div id="ac-msg"></div><button class="btn" id="ac-ok">Gravar</button><button class="btn sec" onclick="fichaCandidato('${esc(cid)}')">Cancelar</button>`);
   $('#ac-ok').onclick = () => {
@@ -2740,7 +2740,7 @@ function ecraAprovarCand(rid, cid, aprovar) {
     actSync(); sincronizar(true); fichaCandidato(cid, `<div class="msg ok">${aprovar ? 'Aprovado' : 'Desaprovado'}${navigator.onLine ? '' : ' (no telefone; é enviado quando houver rede)'}.</div>`);
   };
 }
-// formulário da visita (técnico) ou do registo preliminar (activista); rascunho rascCand para voltar depois de medir
+// formulário da visita (técnico) ou da validação preliminar (activista); rascunho rascCand para voltar depois de medir
 function ecraRegCand(cid, estado, r) {
   const c = candsTodos().find((x) => x.id === cid); if (!c || !registaCand()) return;
   const act = S.perfil?.papel === 'activista';
@@ -2748,7 +2748,7 @@ function ecraRegCand(cid, estado, r) {
   const est = r.estado || estado || '', pol = r.med;
   const precisaPol = act || est === 'nao_validado', precisaFoto = act || est === 'nao_validado' || est === 'condicional';
   const ref = c.data_engajamento || c.data_lista;
-  folha(`<h2>${act ? '📝 Registo preliminar' : est === 'validado' ? '✓ Validado' : est === 'condicional' ? '⏳ Condicional' : '✗ Não validado'}</h2>${r.camara ? AVISO_CAMARA : ''}
+  folha(`<h2>${act ? '📝 Validação preliminar' : est === 'validado' ? '✓ Validado' : est === 'condicional' ? '⏳ Condicional' : '✗ Não validado'}</h2>${r.camara ? AVISO_CAMARA : ''}
     <p class="pequeno sem-trad">${esc(c.nome)} · ${esc(c.comunidade)}</p>
     <div id="rc-pos"></div>
     ${act ? `<label>Proposta (obrigatório)</label>${escolha('rc-est', [['validado', '✓ Validado'], ['condicional', '⏳ Condicional'], ['nao_validado', '✗ Não validado']])}` : ''}
@@ -2841,7 +2841,7 @@ async function gravarRegCand(cid) {
   const f = filaCand(); f.push(x); LS.set('filaCand', f);
   LS.del('rascCand'); LS.del('rascMedir'); S.candFotos = []; S.candMeta = []; for (let i = 0; i < MAX_FOTOS_CAND; i++) FOTOS.apagar('candr-' + i).catch(() => {});
   actSync(); sincronizar(true);
-  fichaCandidato(cid, `<div class="msg ok">${act ? 'Registo preliminar gravado: fica à espera do técnico.' : 'Visita registada.'}${dist > CAND_FORA_M ? ` <span>A posição ficou fora do polígono, a</span> ${distTxt(dist)}.` : ''}${navigator.onLine ? '' : ' <span>(no telefone; é enviado quando houver rede)</span>'}</div>`);
+  fichaCandidato(cid, `<div class="msg ok">${act ? 'Validação preliminar gravada: fica à espera do técnico.' : 'Visita registada.'}${dist > CAND_FORA_M ? ` <span>A posição ficou fora do polígono, a</span> ${distTxt(dist)}.` : ''}${navigator.onLine ? '' : ' <span>(no telefone; é enviado quando houver rede)</span>'}</div>`);
 }
 async function enviarCand() {
   for (const x of filaCand()) {
@@ -2871,12 +2871,12 @@ async function enviarCand() {
   return null;
 }
 // ---------- v341 (06/12/2026, Valdo: «Podes colocar isto na app, para podermos acompanhar o trabalho do Alafo?»): acompanhamento
-// individual de um activista até uma data, com as metas do email ao Raul (presença e horário em campo, registos preliminares por
+// individual de um activista até uma data, com as metas do email ao Raul (presença e horário em campo, validações preliminares por
 // dia, qualidade = % aprovados pelo técnico, grupos de trabalho só para informação operacional), fotografia das metas assinadas,
 // indicadores calculados pelo servidor e ponto de situação semanal do supervisor (às sextas), que chega ao gestor como mensagem.
 // Escrever precisa de rede. Vêem: o activista, o técnico e o supervisor da equipa, gestor, director e M&E.
 const AV_PI = [['cumpriu', '✓ Cumpriu'], ['parte', '◐ Em parte'], ['nao', '✗ Não cumpriu']];
-const METAS_PI = [['presenca', 'Presença e horário em campo'], ['prelim', 'Registos preliminares por dia'], ['qualidade', 'Qualidade (aprovados pelo técnico)'], ['grupos', 'Grupos de trabalho só para informação operacional']];
+const METAS_PI = [['presenca', 'Presença e horário em campo'], ['prelim', 'Validações preliminares por dia'], ['qualidade', 'Qualidade (aprovados pelo técnico)'], ['grupos', 'Grupos de trabalho só para informação operacional']];
 const vePI = () => ['tecnico', 'supervisor', 'gestor', 'director', 'me', 'activista'].includes(S.perfil?.papel);
 const planosInd = () => S.pInd || LS.get('pInd', []) || [];
 const hmPI = (ts) => (ts ? localISO(new Date(ts).getTime()).slice(11, 16) : null);
@@ -2908,7 +2908,7 @@ function resumoMetasPI(m) {
   if (!m) return '';
   return `<ol style="margin:4px 0 0;padding-left:20px;font-size:14px">
     <li><span>Presença em campo</span>: <span>das</span> <b>${esc(m.presenca_inicio)}</b> <span>às</span> <b>${esc(m.presenca_fim)}</b>, <span>todos os dias de trabalho</span></li>
-    <li><span>Registos preliminares (validação 2027)</span>: <b>${+m.prelim_dia}</b> <span>por dia</span></li>
+    <li><span>Validações preliminares (validação 2027)</span>: <b>${+m.prelim_dia}</b> <span>por dia</span></li>
     <li><span>Qualidade: registos aprovados pelo técnico</span>: ${m.aprov_pct != null && m.aprov_pct !== '' ? `<span>pelo menos</span> <b>${+m.aprov_pct}%</b>` : '<span>por definir</span>'}</li>
     <li><span>Grupos de trabalho</span>: <span class="sem-trad">${esc(m.grupos || 'Só para informação operacional')}</span></li>
     ${m.outras ? `<li><span>Outras</span>: <span class="sem-trad">${esc(m.outras)}</span></li>` : ''}</ol>`;
@@ -2958,7 +2958,7 @@ async function ecraPI(id, msg = '') {
             <td class="n">${mt != null ? `<b style="color:${corPI(w.prelim >= mt)}">${w.prelim}</b> / ${mt}` : w.prelim}</td>
             <td class="n">${ap != null ? `<b style="color:${m?.aprov_pct != null && m.aprov_pct !== '' ? corPI(ap >= +m.aprov_pct) : 'inherit'}">${ap}%</b>` : '—'}${w.por_aprovar ? ` <span class="pequeno">(${w.por_aprovar} <span>por aprovar</span>)</span>` : ''}</td>
             <td>${pts[w.semana] ? '✓' : w.semana < sHoje ? '<span style="color:#c62828">Falta</span>' : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="pequeno">O acompanhamento ainda não começou.</p>'}
-      <p class="pequeno" style="margin:4px 0 0">${info('Dias com registo: dias com pelo menos um registo de trabalho com GPS (início ou fim de uma actividade, plantio, registo de candidato 2027). Presença completa: o 1.º registo foi até à hora do início e o último depois da hora do fim. Dias sem registo com motivo registado aparecem à parte. Preliminares: registos preliminares dos campos candidatos 2027; a meta da semana é a meta por dia vezes os dias de trabalho.')}</p>
+      <p class="pequeno" style="margin:4px 0 0">${info('Dias com registo: dias com pelo menos um registo de trabalho com GPS (início ou fim de uma actividade, plantio, registo de candidato 2027). Presença completa: o 1.º registo foi até à hora do início e o último depois da hora do fim. Dias sem registo com motivo registado aparecem à parte. Preliminares: validações preliminares dos campos candidatos 2027; a meta da semana é a meta por dia vezes os dias de trabalho.')}</p>
       <details class="fi-mais"><summary>Ver os dias</summary><div style="overflow-x:auto"><table class="tab" id="pi-dias"><thead><tr><th>Dia</th><th>1.º registo</th><th>Último registo</th><th class="n">Preliminares</th><th class="n">Aprovados</th><th class="n">Desaprovados</th><th>Observação</th></tr></thead><tbody>
         ${(P.dias || []).slice().reverse().map((x) => { const y = diaPI(x, m);
           return `<tr><td>${fmtData(x.data)}</td><td style="color:${m && y.h1 ? corPI(y.cheg) : 'inherit'}">${y.h1 || '—'}</td><td style="color:${m && y.h2 ? corPI(y.saiu) : 'inherit'}">${y.h2 || '—'}</td>
@@ -2987,7 +2987,7 @@ function ecraMetasPI(id) {
     <p class="pequeno"><span>Até</span> ${fmtData(P.ate)}. <span>O activista assina as metas; depois tire a fotografia da folha assinada.</span></p>
     <label>1. Presença em campo: hora do início<input id="pm-ini" type="time" value="${esc(m.presenca_inicio || '06:00')}"></label>
     <label>Hora do fim<input id="pm-fim" type="time" value="${esc(m.presenca_fim || '14:30')}"></label>
-    <label>2. Registos preliminares por dia (validação 2027)<input id="pm-pd" type="number" min="0" max="50" inputmode="numeric" value="${esc(String(m.prelim_dia ?? 5))}"></label>
+    <label>2. Validações preliminares por dia (validação 2027)<input id="pm-pd" type="number" min="0" max="50" inputmode="numeric" value="${esc(String(m.prelim_dia ?? 5))}"></label>
     <label>3. Qualidade: % mínima de registos aprovados pelo técnico<input id="pm-ap" type="number" min="0" max="100" inputmode="numeric" placeholder="Ex.: 80" value="${esc(m.aprov_pct != null ? String(m.aprov_pct) : '')}"></label>
     <label>4. Grupos de trabalho<input id="pm-gr" value="${esc(m.grupos || 'Só para informação operacional')}"></label>
     <label>Outras metas (opcional)<textarea id="pm-out" rows="2">${esc(m.outras || '')}</textarea></label>
@@ -2996,7 +2996,7 @@ function ecraMetasPI(id) {
     const v = (s) => $(s).value.trim(), erro = (t) => ($('#pm-msg').innerHTML = `<div class="msg erro">${t}</div>`);
     if (!/^\d{2}:\d{2}$/.test(v('#pm-ini')) || !/^\d{2}:\d{2}$/.test(v('#pm-fim'))) return erro('Escreva a hora do início e do fim.');
     if (v('#pm-fim') <= v('#pm-ini')) return erro('A hora do fim tem de ser depois da hora do início.');
-    const pd = v('#pm-pd'); if (pd === '' || +pd < 0 || +pd > 50) return erro('Registos preliminares por dia: de 0 a 50.');
+    const pd = v('#pm-pd'); if (pd === '' || +pd < 0 || +pd > 50) return erro('Validações preliminares por dia: de 0 a 50.');
     const ap = v('#pm-ap'); if (ap !== '' && (+ap < 0 || +ap > 100)) return erro('Percentagem aprovada: de 0 a 100.');
     if (!navigator.onLine) return erro('Precisa de rede para gravar as metas.');
     $('#pm-ok').disabled = true;
@@ -8736,10 +8736,10 @@ function ecraDiaSemRega(pre) {
     <div id="dsr-mot">${motivosDsr().map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="dsr-m" value="${k}" style="width:auto"> <span>${t}</span></label>`).join('')}</div>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dsr-todo" checked style="width:auto"> <span>Não houve actividade o dia todo</span></label>
     <p class="pequeno">Tire o visto se o trabalho parou a meio do dia.</p>
-    <label><span id="dsr-obs-l">Observação (opcional)</span><textarea id="dsr-obs" rows="2" placeholder="Ex.: esperámos pelo tuk-tuk até às 10:00"></textarea></label>
+    <label><span id="dsr-obs-l">Observação (opcional)</span><textarea id="dsr-obs" rows="2" placeholder="${regaOn() ? 'Ex.: esperámos pelo tuk-tuk até às 10:00' : 'Ex.: faltaram as enxadas'}"></textarea></label>
     <label>Repetir até (opcional)<input id="dsr-ate" type="date"></label>
-    <p class="pequeno">Se o mesmo motivo vale para os próximos dias (por exemplo, activista fora da rega), escolha até que dia. Fica registado para cada dia até essa data.</p>
-    ${campoFoto('dsr-foto', 'Fotografia (opcional): a fonte sem água, a equipa à espera…')}<p class="pequeno" id="dsr-foto-ok"></p>
+    <p class="pequeno">Se o mesmo motivo vale para os próximos dias (por exemplo, ${regaOn() ? 'activista fora da rega' : 'activista doente'}), escolha até que dia. Fica registado para cada dia até essa data.</p>
+    ${campoFoto('dsr-foto', regaOn() ? 'Fotografia (opcional): a fonte sem água, a equipa à espera…' : 'Fotografia (opcional)')}<p class="pequeno" id="dsr-foto-ok"></p>
     <button class="btn" onclick="gravarDiaSemRega()">Guardar</button><button class="btn sec" onclick="fecharFolha()">Cancelar</button>`);
   S.dsrFoto = null; if (pre && $('#dsr-act') && $('#dsr-act').tagName === 'SELECT') $('#dsr-act').value = pre;
   const telAviso = () => { const a = $('#dsr-act').value, h = $('#dsr-dia').value === hojeISO() && a ? linhaTelEq(a) : ''; $('#dsr-tel').innerHTML = h ? `<div class="msg info">${h}</div>` : ''; };   // v315
@@ -10747,7 +10747,7 @@ function tabelaPM(P) {
         <td class="n">${n(l.n_alertas)}<div class="pequeno">${l.alertas_tratados}/${l.alertas}</div></td>
         <td class="n">${l.papel === 'supervisor' ? `${n(l.n_resposta)} · ${n(l.n_sem_escalar)}<div class="pequeno">${l.duvidas || 0}</div>` : '—'}</td>
         <td class="n"><b style="color:${c[1]}">${n(l.media)}</b><div class="pequeno" style="color:${c[1]}">${c[0]}</div></td></tr>`; }).join('')}</table></div>`).join('')
-    + `<p class="pequeno">Notas de 0 a 10. Presença: parte do horário ${esc(P.presenca || '06:00–14:30')} entre o 1.º e o último registo com GPS feito pela própria pessoa. Fecho do dia: dias fechados até às 18:00. Campos visitados: visitas de validação dos campos 2027, meta 5 por dia. Alertas: motivos, medições e registos preliminares das equipas tratados no próprio dia. Dúvidas (só supervisores): respondidas em 24 h · resolvidas sem passar à coordenação. Sem casos na semana, sem nota.</p>`;
+    + `<p class="pequeno">Notas de 0 a 10. Presença: parte do horário ${esc(P.presenca || '06:00–14:30')} entre o 1.º e o último registo com GPS feito pela própria pessoa. Fecho do dia: dias fechados até às 18:00. Campos visitados: visitas de validação dos campos 2027, meta 5 por dia. Alertas: motivos, medições e validações preliminares das equipas tratados no próprio dia. Dúvidas (só supervisores): respondidas em 24 h · resolvidas sem passar à coordenação. Sem casos na semana, sem nota.</p>`;
 }
 
 // «O meu dia» por período: escolher de… até… (até 14 dias); um resumo por dia e as notas do plano de melhoria

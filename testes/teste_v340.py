@@ -54,7 +54,7 @@ with sync_playwright() as p:
     demo(pg, "activista"); pg.evaluate("fecharFolha()"); pg.wait_for_timeout(1500); pg.evaluate(POS); pg.evaluate("carregarCands(true)"); pg.wait_for_timeout(800)
     alvo3 = pg.evaluate("candsTodos().find((c) => !c.estado).id")
     pg.evaluate(f"fichaCandidato('{alvo3}')"); pg.wait_for_timeout(500)
-    passo("11 activista vê «Registo preliminar»", pg.locator("#folha .btn", has_text="📝").count() == 1)
+    passo("11 activista vê «Validação preliminar»", pg.locator("#folha .btn", has_text="📝").count() == 1)
     pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo3}', pos: window.__POS, med: window.__MED }}); ecraRegCand('{alvo3}', '', rascLer('rascCand'))"); pg.wait_for_timeout(500)
     pg.evaluate(FOTO); pg.click("#rc-ok"); pg.wait_for_timeout(400)
     ok2 = len(pg.evaluate("LS.get('filaCand', [])")) == 0

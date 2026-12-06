@@ -219,7 +219,7 @@
     if (papel === 'oficial_me') { const s = areasDoOficial(); return DB.areas.filter((a) => s.has(a.id)); }
     return DB.areas;
   }
-  // v341: o plano individual de exemplo e os seus dias (1.º e último registo com GPS e registos preliminares do Activista Exemplo)
+  // v341: o plano individual de exemplo e os seus dias (1.º e último registo com GPS e validações preliminares do Activista Exemplo)
   const piPlano = () => { if (!['tecnico', 'supervisor', 'gestor', 'director', 'me', 'activista'].includes(papel)) return null;
     if (!DB.pi) { DB.pi = { id: uid(), activista_id: A1, de: dia(9), ate: dia(-12), prazo_metas: dia(-2), motivo: 'Plano de melhoria (exemplo): metas definidas pelo supervisor, ponto de situação às sextas.', metas: null, pontos: [] }; guardarDB(); }
     return DB.pi; };
@@ -651,7 +651,7 @@
     gravar_candidato_registo: (a) => { const p = a.p; DB.candReg ||= []; if (DB.candReg.some((r) => r.id === p.id)) return { ja: true };
       const tipo = papel === 'activista' ? 'preliminar' : 'tecnico';
       DB.candReg.push({ ...p, tipo, papel, quem: NOMES[papel], aprovacao: tipo === 'preliminar' ? 'por_aprovar' : null, dist_m: p.dist_m ?? 0, removido: false }); return { ok: true, tipo }; },
-    aprovar_candidato_registo: (a) => { const r = (DB.candReg || []).find((x) => x.id === a.p_id); if (!r) throw new Error('Registo preliminar não encontrado');
+    aprovar_candidato_registo: (a) => { const r = (DB.candReg || []).find((x) => x.id === a.p_id); if (!r) throw new Error('Validação preliminar não encontrado');
       Object.assign(r, { aprovacao: a.p_aprovar ? 'aprovado' : 'desaprovado', aprovado_por: NOMES[papel], aprovado_em: a.p_em || new Date().toISOString(), aprovacao_motivo: a.p_motivo }); return { ok: true }; },
     remover_candidato_registo: () => null, painel_candidatos: () => null,
     // v341: acompanhamento individual (simulação: Activista Exemplo, metas por definir; pode o supervisor e o gestor)
