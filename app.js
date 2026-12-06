@@ -2628,13 +2628,15 @@ function cartaoCandidatos() {
   const L = candsTodos().filter((c) => c.fase1); if (!L.length) return '';
   const M = L, n = (k) => M.filter((c) => estCand(c).estado === k).length;
   const pa = aprovaCand() ? M.reduce((s, c) => s + Math.max(0, porAprovarCand(c)), 0) : 0;
-  const vh = registaCand() ? visitadosHoje() : null, velhos = M.filter((c) => diasSemVisita(c) > 7).length;
+  const vh = registaCand() && S.perfil?.papel !== 'activista' ? visitadosHoje() : null,   // v344: a meta de 5 campos por dia é dos técnicos e supervisores
+    pr = S.perfil?.papel === 'activista' ? visitadosHoje() : null, velhos = M.filter((c) => diasSemVisita(c) > 7).length;
   const bar = (k) => `<div style="flex:${Math.max(n(k), 0.0001)};background:${CAND_EST[k][1]}" title="${CAND_EST[k][0]}"></div>`;
   return `<div class="cartao" id="hoje-cand"><h2>🗂 Validação dos campos 2027</h2>
     <p class="pequeno" style="margin:0 0 6px">${M.length} <span>${S.perfil?.papel === 'activista' ? 'campos da sua comunidade' : 'campos das comunidades e dos produtores prioritários'}</span></p>
     <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0 6px">${['validado', 'condicional', 'nao_validado', 'por_visitar'].map(bar).join('')}</div>
     <div class="chips">${['por_visitar', 'validado', 'condicional', 'nao_validado'].map((k) => `<button class="chip" onclick="ecraCandidatos('${k}')">${CAND_EST[k][2]} <span>${CAND_EST[k][0]}</span>: <b>${n(k)}</b></button>`).join('')}</div>
     ${vh != null ? `<div class="lin"><span>Visitados hoje</span><b style="color:${vh >= CAND_META ? '#1b5e20' : '#c62828'}">${vh} <span>de</span> ${CAND_META}</b></div>` : ''}
+    ${pr != null ? `<div class="lin"><span>Registos preliminares hoje</span><b>${pr}</b></div>` : ''}
     ${pa > 0 ? `<div class="lin"><span>Registos preliminares por aprovar</span><b style="color:#c62828">${pa}</b></div>` : ''}
     ${velhos ? `<div class="lin"><span>Por visitar há mais de 7 dias</span><b style="color:#c62828">${velhos}</b></div>` : ''}
     <button class="btn" onclick="ecraCandidatos()">Abrir a lista</button></div>`;
@@ -7480,6 +7482,7 @@ async function desenharHoje(o) {
   }
   // v212 (H1–H4): técnico e supervisor — «O meu dia» como lista de tarefas no topo e o resto em «Mais»
   if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoMaisHoje(html);
+  else if (souActivista()) html = html + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + cartaoDiaSemRega() + cartaoEquipas();   // v344: o activista começa pelo dia de hoje (pessoas, cava-roda)
   else html = cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
   S.hojeRega = { d: h, html };                           // para voltar a "Rega hoje" sem esperar
   if (veRecontagens() && !MEU_DIA() && vistaActual() !== 'rega') return;   // mudou para as recontagens enquanto carregava
@@ -9531,7 +9534,7 @@ function linhaActHoje() {
   const ids = new Set(), U = L.filter((x) => !ids.has(x.id) && ids.add(x.id));
   const cav = U.reduce((n, x) => n + (+x.cavaroda || 0), 0), mul = U.reduce((n, x) => n + (+x.mulching || 0), 0);
   return `<div class="lin"><span>Cava-roda e mulching hoje</span><b>${num(new Set(U.map((x) => x.area_id)).size)} <span>campos</span> · ${num(cav)} / ${num(mul)}</b></div>
-    <p class="pequeno" style="margin:2px 0 6px">${actCurso() ? '🌱 <span>Tem a cava-roda e o mulching de um campo em curso.</span> ' : ''}<span>Abra um campo da sua lista e toque em «🌱 Cava-roda e mulching». Números: plantas com cava-roda / com mulching.</span></p>`;
+    <p class="pequeno" style="margin:2px 0 6px">${actCurso() ? '🌱 <span>Tem a cava-roda e o mulching de um campo em curso.</span> ' : ''}<span>Abra um campo da sua lista e toque em «🌱 ${regaOn() ? 'Cava-roda e mulching (sem rega)' : 'Manutenção (cava-roda e mulching)'}». Números: plantas com cava-roda / com mulching.</span></p>`;   // v344: o mesmo nome do botão da ficha
 }
 // v299 (30/11/2026, Valdo: «Avança»): o que a própria pessoa fez no dia: inventários de plantas mórbidas e acompanhamentos
 // (servidor: meu_dia_feito; mais os que ainda estão no telefone por enviar). Informação: não conta nas «listas por tratar».
