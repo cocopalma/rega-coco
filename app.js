@@ -43,14 +43,47 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const num = (n) => (n ?? 0).toLocaleString(LOC);
 
 // ---------- guardar no telefone ----------
+// v351 (07/12/2026, Valdo viu «O espaço da app neste aparelho está cheio» no Safari do Mac): o Safari dá ~5 MB por site e conta
+// 2 bytes por letra; com 1 900 campos, recontagens, planos e estado da ronda passava. As listas grandes (GRANDES) vão para a
+// base de dados do navegador (IndexedDB, sem esse limite), com uma cópia em memória para a app as ler logo (LS.get continua
+// síncrono). LS.pronto() carrega-as ao abrir e muda para lá o que ainda estava no localStorage. Sem IndexedDB (ou na
+// simulação) fica tudo no localStorage, como antes.
+const GRANDES = new Set(['areas', 'estado', 'recont', 'planos', 'pontosCom', 'cands', 'candsLoc', 'expansao', 'expPontos', 'actTot',
+  'meuDiaHist', 'membros', 'outras', 'activistas', 'nPlantas', 'nMorb', 'emExp', 'conclusoes', 'crConc', 'queimadas', 'sugGest', 'mon']);
 const LS = {
-  get(k, d = null) { try { const v = localStorage.getItem('rega.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  mem: null, db: null,
+  usaIdb(k) { return LS.mem && GRANDES.has(k); },
+  async pronto() {
+    try { if (sessionStorage.getItem('rega.demo')) return; } catch {}
+    try {
+      if (!window.indexedDB) return;
+      const db = await new Promise((ok, falha) => { const r = indexedDB.open('rega-coco-dados', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); setTimeout(() => falha(new Error('idb')), 4000); });
+      const mem = {};
+      await new Promise((ok, falha) => { const t = db.transaction('kv', 'readonly'), st = t.objectStore('kv'), q = st.openCursor();
+        q.onsuccess = () => { const c = q.result; if (c) { if (typeof c.value === 'string') mem[c.key] = c.value; c.continue(); } };
+        t.oncomplete = ok; t.onerror = () => falha(t.error); });
+      LS.db = db; LS.mem = mem;
+      for (const k of GRANDES) {   // o que ainda estava no localStorage passa para a base de dados e sai do localStorage
+        let v = null; try { v = localStorage.getItem('rega.' + k); } catch {}
+        if (v == null) continue;
+        if (!(k in mem)) { mem[k] = v; LS.idbPut(k, v); }
+        try { localStorage.removeItem('rega.' + k); } catch {}
+      }
+    } catch { LS.mem = null; LS.db = null; }
+  },
+  idbPut(k, t) { try { const tr = LS.db.transaction('kv', 'readwrite'); if (t == null) tr.objectStore('kv').delete(k); else tr.objectStore('kv').put(t, k); } catch {} },
+  get(k, d = null) {
+    if (LS.usaIdb(k)) { const v = LS.mem[k]; try { return v ? JSON.parse(v) : d; } catch { return d; } }
+    try { const v = localStorage.getItem('rega.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   // espaço cheio (v168): apaga as cópias do painel e o que sobrou de apresentações, tenta de novo e só então avisa (no máximo 1 vez por minuto)
-  set(k, v) { const t = JSON.stringify(v); if (typeof S !== 'undefined' && S) S._crC = null; try { localStorage.setItem('rega.' + k, t); return true; } catch {}
+  set(k, v) { const t = JSON.stringify(v); if (typeof S !== 'undefined' && S) S._crC = null;
+    if (LS.usaIdb(k)) { LS.mem[k] = t; LS.idbPut(k, t); return true; }
+    try { localStorage.setItem('rega.' + k, t); return true; } catch {}
     try { window.regaLibertar?.(); localStorage.setItem('rega.' + k, t); return true; } catch {}
     if (Date.now() - (LS.avisoEm || 0) > 60e3) { LS.avisoEm = Date.now(); alert('O espaço da app neste aparelho está cheio e não foi possível guardar no aparelho. Não feche a app até ter rede e toque em 💡 para avisar o gestor.'); }
     return false; },
-  del(k) { try { localStorage.removeItem('rega.' + k); } catch {} },
+  del(k) { if (LS.usaIdb(k)) { delete LS.mem[k]; LS.idbPut(k, null); } try { localStorage.removeItem('rega.' + k); } catch {} },
 };
 let S = { perfil: null, areas: [], activistas: [], estado: {}, meus: [], filtro: 'meus', pos: null, user: null };
 
@@ -10899,6 +10932,7 @@ function sessaoGuardada() {
   catch { return null; }
 }
 document.addEventListener('DOMContentLoaded', async () => {
+  await LS.pronto();   // v351: listas grandes na base de dados do navegador (antes de qualquer leitura)
   document.querySelectorAll('#login [data-m]').forEach((b) => { b.onclick = () => modoEntrada(b.dataset.m); });
   ['input', 'focus', 'blur'].forEach((ev) => $('#l-pin').addEventListener(ev, pinCaixas));
   $('#l-mostrar').onclick = () => { const i = $('#l-senha'); i.type = i.type === 'password' ? 'text' : 'password'; $('#l-mostrar').textContent = i.type === 'password' ? 'Mostrar' : 'Esconder'; };
