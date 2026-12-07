@@ -1,0 +1,83 @@
+# v349 (07/12/2026, Valdo): campo sujo onde não se pode andar à volta: só o ponto do GPS, fotografia e telefone do produtor;
+# prazo do condicional 15/01/2027; alerta quando um produtor passa de 280 plantas (soma dos campos). Simulação. LING=en / sw.
+import os, sys
+sys.argv = ["teste_v178.py"]
+SRC = open("/home/claude/rega-test/teste_v178.py").read()
+exec(SRC.split("with sync_playwright() as p:")[0].replace('"8858"', '"8917"').replace("localhost:8858", "localhost:8917"))
+LG = os.environ.get("LING", "pt"); res = {}
+def passo(k, v, extra=""): res[k] = bool(v); print(k, "OK" if v else "FALHOU", extra)
+POS = "(() => { const c = centroCampo(S.areas[0]); window.__POS = { lat: c[0], lon: c[1], prec: 4, t: Date.now() }; window.sincronizar = async () => {}; })()"
+FOTO = "(async () => { const c = document.createElement('canvas'); c.width = c.height = 20; const b = await new Promise((r) => c.toBlob(r, 'image/jpeg')); S.candFotos = [b]; S.candMeta = [null]; })()"
+fila = lambda pg: pg.evaluate("LS.get('filaCand', [])")
+def crit(pg, a, l, q, c):
+    for k, v in (("agua", a), ("limpo", l), ("queimada", q), ("corte", c)): pg.click(f"#rc-k-{k} .chip[data-v='{v}']"); pg.wait_for_timeout(80)
+with sync_playwright() as p:
+    b = p.chromium.launch(); PAPEL["v"] = "gestor"
+    ctx, pg = contexto(b); pg.clock.install(time="2026-12-07T09:00:00+02:00")
+    entrar(pg, "tecnico", "segredo12"); pg.wait_for_selector("#app", state="visible"); pg.wait_for_timeout(2500); pg.evaluate(f"fecharFolha(); escolherLingua('{LG}')"); pg.wait_for_timeout(800)
+    PEDIDOS["contar"] = True; PEDIDOS["n"] = 0
+    demo(pg, "tecnico"); pg.evaluate("fecharFolha()"); pg.wait_for_timeout(1500)
+    pg.evaluate(POS); pg.evaluate("carregarCands(true)"); pg.wait_for_timeout(1500)
+    alvo = pg.evaluate("candsTodos()[0].id")
+    pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo}', estado: 'condicional', pos: window.__POS }}); ecraRegCand('{alvo}', 'condicional', rascLer('rascCand'))"); pg.wait_for_timeout(500)
+    passo("1 prazo 15/01/2027 no condicional", "15/01/2027" in pg.text_content("#rc-cond"), pg.text_content("#rc-cond")[-120:])
+    pg.evaluate(FOTO); pg.fill("#rc-cnd", "Limpar até Janeiro"); crit(pg, "sim", "parte", "nao", "nao")
+    passo("2 «só o ponto» escondido com o campo só em parte limpo", not pg.is_visible("#rc-so"))
+    pg.click("#rc-k-limpo .chip[data-v='nao']"); pg.wait_for_timeout(150)
+    passo("3 campo sujo mostra «só o ponto»", pg.is_visible("#rc-so") and not pg.is_visible("#rc-tel"))
+    pg.click("#rc-ok"); pg.wait_for_timeout(400)
+    m = pg.text_content("#rc-msg")
+    passo("4 sem polígono e sem marcar: não grava e explica", len(fila(pg)) == 0 and ("ponto" in m or "point" in m or "nukta" in m), m[:150])
+    pg.check("#rc-so-c"); pg.wait_for_timeout(150)
+    passo("5 marcar mostra o telefone", pg.is_visible("#rc-tel"))
+    pg.click("#rc-ok"); pg.wait_for_timeout(400)
+    passo("6 sem telefone não grava", len(fila(pg)) == 0, pg.text_content("#rc-msg")[:90])
+    pg.fill("#rc-tel", "84 123 4567")
+    # o rascunho guarda (simula voltar ao ecrã)
+    pg.evaluate(f"ecraRegCand('{alvo}', 'condicional', rascLer('rascCand'))"); pg.wait_for_timeout(400); pg.evaluate(FOTO); pg.wait_for_timeout(200)
+    passo("7 marca e telefone voltam do rascunho", pg.is_checked("#rc-so-c") and pg.input_value("#rc-tel") == "84 123 4567")
+    pg.screenshot(path=f"/home/claude/rega-test/v349_so_ponto_{LG}.png", full_page=True)
+    pg.click("#rc-ok"); pg.wait_for_timeout(800); f = fila(pg)
+    passo("8 gravado só com o ponto", len(f) == 1 and f[0].get("so_ponto") is True and f[0]["telefone_produtor"] == "841234567" and f[0]["poligono"] is None and f[0]["lat"], str(f[:1])[:220])
+    pg.evaluate("enviarCand()"); pg.wait_for_timeout(1200); pg.evaluate(f"fichaCandidato('{alvo}')"); pg.wait_for_timeout(1500)
+    h = pg.text_content("#cd-hist")
+    passo("9 histórico mostra «só o ponto» e o telefone", ("Só o ponto" in h or "Point only" in h or "Nukta tu" in h) and "841234567" in h, h[:220])
+    pg.screenshot(path=f"/home/claude/rega-test/v349_hist_{LG}.png", full_page=True)
+    # alerta das 280 plantas
+    a27 = pg.evaluate("(() => { const a = S.areas.find((x) => campoPlantio(x)); return a ? a.id : null; })()")
+    if a27:
+        pg.evaluate(f"(() => {{ const o = LS.get('pltTot', {{}}) || {{}}; o['{a27}'] = {{ mudas: 250, plantio: 200 }}; LS.set('pltTot', o); ecraMudas('{a27}'); }})()"); pg.wait_for_timeout(500)
+        v0 = pg.is_visible("#alerta-280"); pg.fill("#mu-n", "40"); pg.wait_for_timeout(200); v1 = pg.is_visible("#alerta-280")
+        passo("10 alerta aparece quando passa das 280 (250 + 40)", not v0 and v1, pg.text_content("#mu-280")[:160])
+        pg.screenshot(path=f"/home/claude/rega-test/v349_280_{LG}.png", full_page=True)
+        pg.evaluate(f"(() => {{ const a = S.areas.find((x) => x.id === '{a27}'); const o = LS.get('pltTot', {{}}); o['{a27}'] = {{ mudas: 150 }}; const b = S.areas.find((x) => x.id !== a.id && campoPlantio(x)); if (b) {{ b.__pr = b.pr; b.pr = a.pr; o[b.id] = {{ plantio: 160 }}; }} LS.set('pltTot', o); return !!b; }})()")
+        t = pg.evaluate(f"plantasProdutor(S.areas.find((x) => x.id === '{a27}').pr).total")
+        passo("11 soma dos campos do mesmo produtor", t == 310, f"total={t}")
+    # produtor que não está na lista (ainda não está no NAVUNA)
+    pg.evaluate("ecraCandidatos()"); pg.wait_for_timeout(600)
+    passo("14 botão do produtor novo na lista", pg.is_visible("#cd-novo"))
+    pg.click("#cd-novo"); pg.wait_for_timeout(600)
+    pg.fill("#nc-nome", "Produtor"); pg.click("#nc-ok"); pg.wait_for_timeout(200)
+    passo("15 nome incompleto não grava", pg.text_content("#nc-msg").strip() != "")
+    nome0 = pg.evaluate("candsTodos()[0].nome")
+    pg.fill("#nc-nome", nome0); pg.select_option("#nc-com", "Exemplo Norte"); pg.wait_for_timeout(200)
+    par = pg.text_content("#nc-par"); pg.click("#nc-ok"); pg.wait_for_timeout(200)
+    passo("16 nome igual na mesma comunidade: avisa e não grava", par.strip() != "" and pg.text_content("#nc-msg").strip() != "", pg.text_content("#nc-msg")[:100])
+    pg.fill("#nc-nome", "Amade  Salimo Buanali"); pg.click("#nc-ok"); pg.wait_for_timeout(800)
+    nv = pg.evaluate("candsTodos().find((c) => c.nome === 'Amade Salimo Buanali')")
+    passo("17 produtor novo gravado e ficha aberta", nv and nv["id"].startswith("APP-") and pg.is_visible("text=Registar a visita") or pg.is_visible("text=Record the visit") or pg.is_visible("text=Rekodi ziara"), str(nv)[:150])
+    nid = nv["id"]
+    pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{nid}', estado: 'nao_validado', pos: window.__POS }}); ecraRegCand('{nid}', 'nao_validado', rascLer('rascCand'))"); pg.wait_for_timeout(500)
+    pg.evaluate(FOTO); pg.click("#rc-mot .chip[data-v='sujo']"); crit(pg, "sim", "nao", "nao", "nao"); pg.check("#rc-so-c"); pg.fill("#rc-tel", "860000000"); pg.click("#rc-ok"); pg.wait_for_timeout(800)
+    f = fila(pg); ops = [x["op"] for x in f]
+    passo("18 fila: primeiro o produtor, depois a visita", ops.count("novo") == 1 and ops.index("novo") < max(i for i, x in enumerate(f) if x.get("candidato_id") == nid), str(ops))
+    pg.evaluate("enviarCand()"); pg.wait_for_timeout(1500); pg.evaluate("carregarCands(true)"); pg.wait_for_timeout(1000)
+    srv = pg.evaluate(f"(S.cands || []).find((c) => c.id === '{nid}')")
+    passo("19 enviado: o produtor e a visita chegam ao servidor", srv and len(fila(pg)) == 0 and pg.evaluate("(LS.get('candsLoc', []) || []).length") == 0, str(srv)[:120])
+    pg.evaluate(f"fichaCandidato('{nid}')"); pg.wait_for_timeout(1500)
+    pg.screenshot(path=f"/home/claude/rega-test/v349_novo_{LG}.png", full_page=True)
+    passo("20 ficha diz que foi introduzido na app", pg.is_visible("text=Introduzido na app por") or pg.is_visible("text=Added in the app by") or pg.is_visible("text=Ameingizwa kwenye app na"))
+    passo("12 nada saiu para o servidor", PEDIDOS["n"] == 0, f"pedidos={PEDIDOS['n']}")
+    passo("13 sem erros na página", not erros, "; ".join(erros[:3]))
+    b.close()
+print("RESULTADO", "OK" if all(res.values()) else "FALHOU", sum(res.values()), "/", len(res))

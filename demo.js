@@ -647,6 +647,9 @@
           condicional_vencido: false, area_id: null, por_aprovar: mine.filter((r) => r.aprovacao === 'por_aprovar').length,
           ultimo: mine[0] ? { id: mine[0].id, tipo: mine[0].tipo, estado: mine[0].estado, feito_em: mine[0].feito_em, quem: mine[0].quem, aprovacao: mine[0].aprovacao, dist_m: mine[0].dist_m, meu: mine[0].papel === papel } : null }; });
     },
+    candidatos_comunidades_nomes: () => ['Exemplo Norte', 'Exemplo Sul'],
+    criar_candidato: (a) => { if (!DB.cand) RPC.candidatos_lista(); if (DB.cand.some((c) => c.id === a.p_id)) return { ja: true, id: a.p_id };
+      DB.cand.push({ id: a.p_id, nome: a.p_nome, comunidade: a.p_comunidade, data_registo: dia(0), prioritario: true, na_app: true, criado_por_nome: NOMES[papel], criado_em: new Date().toISOString() }); return { ok: true, id: a.p_id }; },
     candidato_registos: (a) => (DB.candReg || []).filter((r) => r.candidato_id === a.p_cand && !r.removido).map((r) => ({ ...r, meu: r.papel === papel })).reverse(),
     gravar_candidato_registo: (a) => { const p = a.p; DB.candReg ||= []; if (DB.candReg.some((r) => r.id === p.id)) return { ja: true };
       const tipo = papel === 'activista' ? 'preliminar' : 'tecnico';

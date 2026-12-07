@@ -14,6 +14,11 @@ Corre todos os dias (tarefa agendada «Agrotecnia — novos produtores do NAVUNA
 - Novos = referências que ainda não estão em `public.candidatos` (activas ou não).
 - Comunidade = mercado, tirando «Palma » do início; Bagala Miando → Bagala, Quionga Lipoca → Quionga, Muaha → Muah, Olumbe Duminga → Olumbe.
 - Muangaza não entra (área descartada, Valdo 06/12/2026).
+- Produtores introduzidos à mão na app (v349, Valdo 07/12/2026: «Quando o NAVUNA as tiver, o nome tem de ser igual»): antes de gravar, procurar cada novo em
+  `select id, nome, comunidade from public.candidatos where criado_por is not null and navuna_ref is null;`
+  com a mesma comunidade e o mesmo nome (`privado.nome_norm(nome) = privado.nome_norm(<nome do NAVUNA>)`). Se houver: não criar outro candidato;
+  `update public.candidatos set navuna_ref = <ref>, data_registo = <data>, fonte = fonte || ' · no NAVUNA ' || <ref> where id = <id APP->;`
+  (as visitas ficam no candidato APP-). Nome parecido mas não igual (2 palavras em comum): não juntar, dizer ao Valdo na mensagem.
 
 ## 3. Prioritário e data de engajamento (Mac, Desktop Commander)
 - Prioritário = o produtor está no Excel dos 79 prioritários `~/Downloads/20261206_reunioes_2027_758_novos_79_prioridades_700_nao_identificados_2026_.xlsx` (colunas «Comunidade» e «Nome do Produtor»): mesma comunidade e mesmo nome (iguais, ou com pelo menos 2 palavras em comum e um contido no outro, sem acentos; regra `mesmo()` de `06_validacao_2027/candidatos_20261206b.py`).

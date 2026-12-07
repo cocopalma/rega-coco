@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=348">
+<link rel="icon" href="icon-192.png?v=349">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -146,7 +146,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   <div class="abas-p" id="abas-p" role="group"><button type="button" data-a="agro">🌱 Agrotecnia</button><button type="button" data-a="rega">💧 Rega (histórico)</button></div>
   <div id="g-agro"><section class="grelha kpis" id="kpis-agro"></section>
   <section class="card sec" id="s-val" hidden><h2>🗂 Validação dos campos 2027</h2>
-    <p class="desc">Campos candidatos ao plantio de 2027 (produtores interessados carregados no NAVUNA e produtores prioritários). Nesta fase só se validam as comunidades prioritárias e os produtores prioritários. Validado = medido no NAVUNA; condicional = sujo, o produtor promete limpar até 31/01/2027; não validado = polígono, fotografia e motivo. Meta: 5 campos por dia, de segunda a sábado.</p>
+    <p class="desc">Campos candidatos ao plantio de 2027 (produtores interessados carregados no NAVUNA e produtores prioritários). Nesta fase só se validam as comunidades prioritárias e os produtores prioritários. Validado = medido no NAVUNA; condicional = sujo, o produtor promete limpar até 15/01/2027; não validado = polígono, fotografia e motivo. Meta: 5 campos por dia, de segunda a sábado.</p>
     <div class="grelha kpis" id="k-val"></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Campos visitados por pessoa (meta: 5 por dia)</h3><div id="g-val"></div>
     <div class="tabela" id="t-val-p" style="max-height:none"></div>
@@ -304,6 +304,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <details><summary>Ver as tabelas por dia e por equipa</summary>
     <h3 style="font-size:14px;margin:12px 0 4px">Por dia</h3><div class="tabela" id="t-plt-dia" style="max-height:none"></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Por equipa</h3><p class="desc" id="d-plt-eq">Por pessoa por dia = quantidade ÷ pessoas que trabalharam (soma de cada registo).</p><div class="tabela" id="t-plt-eq" style="max-height:none"></div></details></div>
+    <div id="d-plt-280"></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Por campo (estado de hoje, todo o histórico)</h3><div class="tabela" id="t-plt-campo"></div>
     <p style="margin:8px 0"><button class="foto-btn" id="b-plt-csv" type="button">⬇ Descarregar os registos (Excel, .csv)</button></p></section>
 
@@ -363,10 +364,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=348"></script>
-<script src="i18n.js?v=348"></script>
+<script src="i18n-sw.js?v=349"></script>
+<script src="i18n.js?v=349"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=348"></script>
+<script src="demo.js?v=349"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1271,7 +1272,7 @@ function desenharValidacao() {
   const PA = V.por_aprovar || [], hMed = PA.length ? [...PA.map((x) => +x.horas)].sort((a, b) => a - b)[Math.floor(PA.length / 2)] : null;
   $('#k-val').innerHTML = kpi('Campos da lista com decisão', pc(Li.decididos || 0, Li.fase1 || 0), `${num(Li.decididos || 0)} <span>de</span> ${num(Li.fase1 || 0)} <span>campos a validar nesta fase</span>`) +
     kpi('Validados', num(Li.validado || 0), `${num(Li.condicional || 0)} <span>condicionais</span> · ${num(Li.nao_validado || 0)} <span>não validados</span>`) +
-    kpi('Condicionais por confirmar', num(Li.condicional_vencido || 0), '<span>depois de</span> ' + fmtData(V.prazo_condicional || '2027-01-31')) +
+    kpi('Condicionais por confirmar', num(Li.condicional_vencido || 0), '<span>depois de</span> ' + fmtData(V.prazo_condicional || '2027-01-15')) +
     kpi('Por visitar há mais de 7 dias', num(Li.por_visitar_7d || 0), '<span>campos sem nenhum registo</span>') +
     kpi('Preliminares por aprovar', num(PA.length), hMed != null ? `<span>à espera há</span> ${num(hMed)} h <span>(mediana)</span>` : '<span>nenhum</span>');
   const P = (V.pessoas || []).map((p) => ({ ...p, meta, pct: meta ? 100 * p.visitados / meta : 0 }));
@@ -1367,7 +1368,19 @@ function desenharPlantio() {
   else tabela('#t-plt-campo', [['Comunidade'], ['Produtor'], ['Campo'], ['Equipa'], ...ETAPAS_P.map(([, r]) => [r, 1]), ['Mudas que chegaram', 1], ['Último registo']],
     C.map((x) => [esc(x.comunidade || '') + (x.zona ? ' › ' + esc(x.zona) : ''), lk(x, x.produtor || ''), lk(x, (x.pr || '') + '-' + (x.area_n ?? '')), `<span class="sem-trad">${esc(x.equipa || '')}</span>`,
       ...ETAPAS_P.map(([k]) => num(x[k] || 0)), num(x.mudas || 0), x.ultima ? fmtData(x.ultima) : '—']));
+  desenharPlt280(C);
   desenharPltGrp(X); desenharPltSeq(X);
+}
+// v349 (07/12/2026, Valdo): produtores que passam de 280 plantas, somando os campos (em cada campo a maior entre as mudas chegadas e as plantadas)
+const PLT_LIMITE_PROD = 280;
+function desenharPlt280(C) {
+  const d = $('#d-plt-280'); if (!d) return;
+  const P = new Map();
+  for (const x of C || []) { if (!x.pr) continue; const o = P.get(x.pr) || { pr: x.pr, produtor: x.produtor, comunidade: x.comunidade, campos: [], total: 0 }; const q = Math.max(+x.mudas || 0, +x.plantio || 0); if (q > 0) o.campos.push(`${x.pr}-${x.area_n ?? '—'}: ${num(q)}`); o.total += q; P.set(x.pr, o); }
+  const L = [...P.values()].filter((o) => o.total > PLT_LIMITE_PROD).sort((a, b) => b.total - a.total);
+  if (!L.length) { d.innerHTML = ''; return; }
+  d.innerHTML = '<h3 style="font-size:14px;margin:12px 0 4px;color:#c62828">⚠️ <span>Produtores acima de</span> ' + PLT_LIMITE_PROD + ' <span>plantas</span> (' + L.length + ')</h3><div class="tabela" id="t-plt-280"></div><p class="pequeno"><span>Soma dos campos do produtor: em cada campo conta a maior entre as mudas que chegaram e as plantadas.</span></p>';
+  tabela('#t-plt-280', [['Produtor'], ['Comunidade'], ['Plantas', 1], ['Campos']], L.map((o) => [`<span class="sem-trad">${esc(o.produtor || '')} · ${esc(o.pr)}</span>`, esc(o.comunidade || ''), `<b style="color:#c62828">${num(o.total)}</b>`, `<span class="sem-trad">${esc(o.campos.join(' · '))}</span>`]));
 }
 // v333 (04/12/2026, Valdo: «Aprovo o desenho. O relatório deve permitir visualizar os dados por comunidade e por equipa, também»):
 // o que se fez no período em Totais / Por comunidade / Por equipa, uma etapa de cada vez (como a manutenção), e a sequência das etapas por

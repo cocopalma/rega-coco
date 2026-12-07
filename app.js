@@ -933,7 +933,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -2577,7 +2577,7 @@ async function enviarEvid() {
 }
 // ---------- v340 (06/12/2026, Valdo): validação dos campos candidatos ao plantio de 2027 ----------
 // A lista de produtores interessados carregada no NAVUNA passa para a app (cada linha = um campo candidato). O técnico marca:
-// validado (medido no NAVUNA; o polígono vem do NAVUNA), condicional (sujo, o produtor promete limpar até 31/01/2027; diz qual é a
+// validado (medido no NAVUNA; o polígono vem do NAVUNA), condicional (sujo, o produtor promete limpar até 15/01/2027; diz qual é a
 // condição; fotografia) ou não validado (polígono, fotografia carimbada e motivo da lista). Nas comunidades prioritárias o activista
 // faz a validação preliminar (polígono, fotografia e proposta) e o técnico aprova ou desaprova, sempre com motivo.
 // Primeira fase (Valdo, 06/12): só as comunidades prioritárias e os produtores prioritários. Meta: 5 campos por dia (técnico e activista).
@@ -2595,19 +2595,25 @@ function linhaCritCand(k) {
   return L.length ? `<div class="lin"><span>Critérios</span><b style="text-align:right">${L.join(' · ')}</b></div>` : '';
 }
 const MOT_CAND = [['sem_agua', 'Não tem água próxima'], ['sujo', 'Está sujo e o produtor não se compromete a limpar'], ['corte_arvores', 'Corte de árvores com DAP acima de 12 cm, depois do engajamento'], ['queimada', 'Queimadas para limpar o campo, depois do engajamento'], ['outro', 'Outro motivo']];
-const MAX_FOTOS_CAND = 4, CAND_META = 5, CAND_PRAZO = '2027-01-31', CAND_FORA_M = 50;
+const MAX_FOTOS_CAND = 4, CAND_META = 5, CAND_PRAZO = '2027-01-15', CAND_FORA_M = 50;   // v349: prazo 15/01/2027 (Valdo, 07/12)
+// v349 (07/12/2026, Valdo, reunião de coordenação): campo sujo onde não se pode andar à volta: fica só o ponto (GPS), a fotografia e o telefone do produtor
+const soPontoPode = (e, K) => ['condicional', 'nao_validado'].includes(e) && K?.limpo === 'nao';
+const telOk = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 9 && d.length <= 12; };
 const veCands = () => ['tecnico', 'supervisor', 'gestor', 'director', 'me', 'activista'].includes(S.perfil?.papel);
 const registaCand = () => ['tecnico', 'supervisor', 'gestor', 'activista'].includes(S.perfil?.papel) && !S.perfil?.so_teste;
 const aprovaCand = () => ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel) && !S.perfil?.so_teste;
 const normC = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-const candsTodos = () => S.cands || LS.get('cands', []) || [];
+// v349: os produtores introduzidos no telefone (ainda por enviar) entram logo na lista
+const candsTodos = () => { const L = S.cands || LS.get('cands', []) || [], N = (LS.get('candsLoc', []) || []).filter((x) => !L.some((y) => y.id === x.id)); return N.length ? [...N, ...L] : L; };
+const codCand = (c) => c.navuna_ref || (c.id.startsWith('PRIO-') || c.id.startsWith('APP-') ? 'sem código NAVUNA' : c.id);
+const criaCand = () => ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel) && !S.perfil?.so_teste;
 const filaCand = () => LS.get('filaCand', []) || [];
 async function carregarCands(forcar) {
   if (!veCands() || !navigator.onLine) return;
   if (!forcar && S.cands && Date.now() - (S._candEm || 0) < 120000) return;
   S._candEm = Date.now();
   const r = await sb.rpc('candidatos_lista');
-  if (!r.error && Array.isArray(r.data)) { S.cands = r.data; LS.set('cands', r.data); }
+  if (!r.error && Array.isArray(r.data)) { S.cands = r.data; LS.set('cands', r.data); const N = LS.get('candsLoc', []) || []; if (N.length) LS.set('candsLoc', N.filter((x) => !r.data.some((y) => y.id === x.id))); }
 }
 // estado com o que ainda está no telefone (o registo do técnico conta logo; o preliminar do activista fica «por aprovar»)
 function estCand(c) {
@@ -2661,6 +2667,7 @@ function ecraCandidatos(est, com) {
     <div class="chips" id="cd-est">${[['', 'Todos'], ['por_visitar', 'Por visitar'], ['validado', 'Validado'], ['condicional', 'Condicional'], ['nao_validado', 'Não validado'], ...(aprovaCand() ? [['aprovar', 'Por aprovar']] : [])].map(([v, t]) => `<button class="chip" data-v="${v}">${t}</button>`).join('')}</div>
     <div style="display:flex;gap:6px;margin:6px 0"><select id="cd-com" style="flex:1"><option value="">Todas as comunidades</option>${coms.map((c) => `<option class="sem-trad">${esc(c)}</option>`).join('')}</select>
       <input id="cd-txt" type="search" placeholder="Produtor ou PR" style="flex:1"></div>
+    ${criaCand() ? '<button class="chip" id="cd-novo" onclick="ecraNovoCand()" style="margin:4px 0">➕ <span>Produtor que não está na lista</span></button>' : ''}
     <div id="cd-lista"></div><button class="btn sec" onclick="fecharFolha();actHoje()">Fechar</button>`);
   const F = S.candF;
   document.querySelectorAll('#cd-est .chip').forEach((b) => { b.classList.toggle('on', b.dataset.v === F.est); b.onclick = () => { F.est = b.dataset.v; document.querySelectorAll('#cd-est .chip').forEach((y) => y.classList.toggle('on', y === b)); listaCandidatos(); }; });
@@ -2679,8 +2686,8 @@ function listaCandidatos() {
   d.innerHTML = `<p class="pequeno" style="margin:6px 0">${L.length} <span>campos</span></p>` + L.slice(0, 300).map((c) => {
     const dv = diasSemVisita(c), pa = porAprovarCand(c);
     return `<div class="item cand-it" data-id="${esc(c.id)}"><div style="flex:1"><div class="it-cab"><span class="nome sem-trad">${c.prioritario ? '⭐ ' : ''}${esc(c.nome)}</span>${tagEstCand(c)}</div>
-      <div class="sub"><span class="sem-trad">${esc(c.id.startsWith('PRIO-') ? 'sem código NAVUNA' : c.id)} · ${esc(c.comunidade)}</span></div>
-      <div class="it-tags">${!c.fase1 ? '<span class="tag">Comunidade não prioritária</span>' : ''}${dv > 7 ? `<span class="tag" style="color:#c62828">Por visitar há ${dv} dias</span>` : ''}${pa > 0 ? '<span class="tag" style="color:#c62828">Preliminar por aprovar</span>' : ''}${prelimPend(c) ? '<span class="tag">📱 Preliminar no telefone</span>' : ''}${estCand(c).local ? '<span class="tag">📱 No telefone</span>' : ''}${c.area_id ? '<span class="tag">📐 Polígono do NAVUNA</span>' : ''}</div></div></div>`;
+      <div class="sub"><span class="sem-trad">${esc(codCand(c))} · ${esc(c.comunidade)}</span></div>
+      <div class="it-tags">${c.na_app ? '<span class="tag">✍️ Introduzido na app</span>' : ''}${!c.fase1 ? '<span class="tag">Comunidade não prioritária</span>' : ''}${dv > 7 ? `<span class="tag" style="color:#c62828">Por visitar há ${dv} dias</span>` : ''}${pa > 0 ? '<span class="tag" style="color:#c62828">Preliminar por aprovar</span>' : ''}${prelimPend(c) ? '<span class="tag">📱 Preliminar no telefone</span>' : ''}${estCand(c).local ? '<span class="tag">📱 No telefone</span>' : ''}${c.area_id ? '<span class="tag">📐 Polígono do NAVUNA</span>' : ''}</div></div></div>`;
   }).join('') + (L.length > 300 ? '<p class="pequeno">Use os filtros para ver os outros.</p>' : '');
   d.querySelectorAll('.cand-it').forEach((x) => (x.onclick = () => fichaCandidato(x.dataset.id)));
 }
@@ -2694,7 +2701,8 @@ function fichaCandidato(id, msg = '') {
   const e = estCand(c), x = CAND_EST[e.estado] || CAND_EST.por_visitar, act = S.perfil?.papel === 'activista';
   const pend = filaCand().filter((y) => y.op === 'reg' && y.candidato_id === id);
   folha(`${msg}<h2 class="sem-trad">${c.prioritario ? '⭐ ' : ''}${esc(c.nome)}</h2>
-    <p class="pequeno sem-trad" style="margin:0 0 6px">${esc(c.id.startsWith('PRIO-') ? 'Sem código no NAVUNA' : c.id)} · ${esc(c.comunidade)}</p>
+    <p class="pequeno sem-trad" style="margin:0 0 6px">${esc(codCand(c) === 'sem código NAVUNA' ? 'Sem código no NAVUNA' : codCand(c))} · ${esc(c.comunidade)}</p>
+    ${c.na_app ? `<div class="msg info">✍️ <span>Introduzido na app por</span> <span class="sem-trad">${esc(c.criado_por_nome || '—')}</span>${c.criado_em ? ' · ' + fmtData(c.criado_em) : ''}${c.local ? ' · 📱 <span>por enviar</span>' : ''}. ${c.navuna_ref ? '<span>Já está no NAVUNA.</span>' : '<span>Ainda não está no NAVUNA: quando for introduzido lá, o nome tem de ser igual a este.</span>'}</div>` : ''}
     <div class="cartao" style="border-left:5px solid ${x[1]}"><div class="lin"><span>Situação</span><b>${x[2]} <span>${x[0]}</span></b></div>
       ${e.vencido ? `<p class="pequeno" style="margin:2px 0;color:#c62828">O prazo de limpeza (${fmtData(CAND_PRAZO)}) passou sem nova visita: conta como não validado.</p>` : ''}
       ${e.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, e.motivo)}</b></div>` : ''}
@@ -2733,6 +2741,7 @@ async function histCandidato(id) {
       ${r.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(r.condicao)}</b></div>` : ''}
       ${linhaCritCand(r.criterios)}
       ${r.area_m2 ? `<div class="lin"><span>Área medida</span><b>${textoArea(r.area_m2)}</b></div>` : ''}
+      ${r.so_ponto ? `<div class="lin"><span>Medição</span><b>📍 <span>Só o ponto (campo sujo, não dá para andar à volta)</span></b></div>${r.telefone_produtor ? `<div class="lin"><span>Telefone do produtor</span><b class="sem-trad"><a class="chip" href="tel:+${String(r.telefone_produtor).length === 9 ? '258' : ''}${esc(r.telefone_produtor)}" style="text-decoration:none">📞 ${esc(r.telefone_produtor)}</a></b></div>` : ''}` : ''}
       ${r.dist_m != null ? `<div class="lin"><span>GPS</span><b style="color:${fora ? '#c62828' : '#1b5e20'}">${fora ? `<span>fora do campo, a</span> ${distTxt(Math.round(r.dist_m))}` : '<span>no campo</span>'}</b></div>` : ''}
       ${r.observacao ? `<p class="pequeno sem-trad" style="margin:2px 0">${esc(r.observacao)}</p>` : ''}
       ${F.length ? `<div class="chips">${F.map((c, i) => `<button class="chip" onclick="verFoto('rega-fotos','${esc(c)}','📷 ${i + 1}')">📷 ${i + 1}</button>`).join('')}</div>` : ''}
@@ -2775,17 +2784,23 @@ function ecraRegCand(cid, estado, r) {
       ${CRIT_CAND.map(([k, t, o]) => `<label>${t}</label>${escolha('rc-k-' + k, o)}`).join('')}</div>
     <div class="cartao" style="margin-top:8px"><h3 style="font-size:14px;margin:0 0 4px">📐 Polígono do campo${precisaPol ? ' (obrigatório)' : ' (opcional)'}</h3>
       <div class="lin"><span>Área</span><b>${pol ? textoArea(pol.m2) + ' ✓' : '<span>Por medir</span>'}</b></div>
-      <button class="chip" id="rc-medir" onclick="medirCand('${esc(cid)}')">📐 ${pol ? '<span>Medir de novo</span>' : '<span>Medir andando pela borda</span>'}</button></div>
+      <button class="chip" id="rc-medir" onclick="medirCand('${esc(cid)}')">📐 ${pol ? '<span>Medir de novo</span>' : '<span>Medir andando pela borda</span>'}</button>
+      <div id="rc-so" hidden style="margin-top:8px"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="rc-so-c" style="width:22px;height:22px"> <span>Não dá para andar à volta (campo sujo): fica só o ponto do GPS</span></label>
+        <div id="rc-so-d" hidden><p class="pequeno" style="margin:2px 0">Fica a posição onde está agora, a fotografia e o telefone do produtor, para lhe ligarem a confirmar a limpeza.</p>
+        <label>Telefone do produtor (obrigatório)<input id="rc-tel" type="tel" inputmode="tel" placeholder="Ex.: 84 123 4567"></label></div></div></div>
     ${campoFoto('rc-f', `Fotografias${precisaFoto ? ' (pelo menos 1, até ' + MAX_FOTOS_CAND + ')' : ' (opcional, até ' + MAX_FOTOS_CAND + ')'}`)}<div id="rc-fotos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
     <label>Observação (opcional)<textarea id="rc-obs" rows="2"></textarea></label>
     <div id="rc-msg"></div><button class="btn" id="rc-ok">Gravar</button><button class="btn sec" onclick="LS.del('rascCand');LS.del('rascMedir');fichaCandidato('${esc(cid)}')">Cancelar</button>`);
-  const vis = () => { const e = act ? vEsc('rc-est') : est; $('#rc-cond').hidden = e !== 'condicional'; $('#rc-nv').hidden = e !== 'nao_validado'; $('#rc-crit').hidden = !['condicional', 'nao_validado'].includes(e); const m = vEsc('rc-mot'); $('#rc-ref').hidden = !['corte_arvores', 'queimada'].includes(m); };
+  const vis = () => { const e = act ? vEsc('rc-est') : est; $('#rc-cond').hidden = e !== 'condicional'; $('#rc-nv').hidden = e !== 'nao_validado'; $('#rc-crit').hidden = !['condicional', 'nao_validado'].includes(e); const m = vEsc('rc-mot'); $('#rc-ref').hidden = !['corte_arvores', 'queimada'].includes(m);
+    const pode = soPontoPode(e, { limpo: vEsc('rc-k-limpo') }); $('#rc-so').hidden = !pode; if (!pode) $('#rc-so-c').checked = false; $('#rc-so-d').hidden = !$('#rc-so-c').checked; };
   const marca = (id, v) => document.querySelectorAll(`#${id} .chip`).forEach((b) => b.classList.toggle('on', !!v && b.dataset.v === v));
   for (const id of ['rc-est', 'rc-mot', ...CRIT_CAND.map(([k]) => 'rc-k-' + k)]) document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { marca(id, b.dataset.v); vis(); guardarRascCand(cid); }));
   if (act) marca('rc-est', r.propEst || ''); marca('rc-mot', r.motivo || ''); CRIT_CAND.forEach(([k]) => marca('rc-k-' + k, r.crit?.[k] || ''));
   if (r.condicao) $('#rc-cnd').value = r.condicao; if (r.mtx) $('#rc-mtx').value = r.mtx; if (r.obs) $('#rc-obs').value = r.obs;
+  $('#rc-so-c').checked = !!r.so; if (r.tel) $('#rc-tel').value = r.tel;
   vis();
-  ['rc-cnd', 'rc-mtx', 'rc-obs'].forEach((i) => $('#' + i).addEventListener('input', () => guardarRascCand(cid)));
+  $('#rc-so-c').onchange = () => { vis(); guardarRascCand(cid); };
+  ['rc-cnd', 'rc-mtx', 'rc-obs', 'rc-tel'].forEach((i) => $('#' + i).addEventListener('input', () => guardarRascCand(cid)));
   const mostrarFotos = () => {
     const d = $('#rc-fotos'); if (!d) return; const F = S.candFotos || [];
     d.innerHTML = F.map((f, i) => `<span style="position:relative;display:inline-block"><img src="${URL.createObjectURL(f)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px"><button class="chip rc-x" data-i="${i}" style="position:absolute;top:-6px;right:-6px;padding:0 6px;min-height:0">✕</button></span>`).join('');
@@ -2805,7 +2820,7 @@ function ecraRegCand(cid, estado, r) {
 }
 function guardarRascCand(cid) {
   if (!$('#rc-obs')) return;
-  rascGuardar('rascCand', { perfil: S.perfil?.id, cid, propEst: vEsc('rc-est'), motivo: vEsc('rc-mot'), crit: Object.fromEntries(CRIT_CAND.map(([k]) => [k, vEsc('rc-k-' + k) || null])), condicao: $('#rc-cnd').value, mtx: $('#rc-mtx').value, obs: $('#rc-obs').value, nfotos: (S.candFotos || []).length });
+  rascGuardar('rascCand', { perfil: S.perfil?.id, cid, propEst: vEsc('rc-est'), motivo: vEsc('rc-mot'), crit: Object.fromEntries(CRIT_CAND.map(([k]) => [k, vEsc('rc-k-' + k) || null])), condicao: $('#rc-cnd').value, mtx: $('#rc-mtx').value, obs: $('#rc-obs').value, so: !!$('#rc-so-c')?.checked && !$('#rc-so')?.hidden, tel: $('#rc-tel')?.value || '', nfotos: (S.candFotos || []).length });
 }
 async function gravarFotosRascCand() { const F = S.candFotos || []; for (let i = 0; i < MAX_FOTOS_CAND; i++) { try { if (F[i]) await FOTOS.guardar('candr-' + i, F[i]); else await FOTOS.apagar('candr-' + i); } catch {} } }
 function mostrarPosCand(cid, p) {
@@ -2848,16 +2863,19 @@ async function gravarRegCand(cid) {
       corte_arvores: ['corte', 'nao', 'Escolheu o motivo «Corte de árvores», mas respondeu que não cortaram árvores com DAP acima de 12 cm.'], sujo: ['limpo', 'sim', 'Escolheu o motivo «Está sujo», mas respondeu que o campo está limpo.'] }[r.motivo];
     if (contra && K[contra[0]] === contra[1]) return msg(contra[2]);
   }
-  if ((act || comCrit) && !med) return msg('Falta o polígono: toque em «Medir andando pela borda».');
+  const so = !!r.so && soPontoPode(est, K);
+  if (so && !telOk(r.tel)) return msg('Escreva o telefone do produtor (9 a 12 algarismos).');
+  if ((act || comCrit) && !med && !so) return msg('Falta o polígono: toque em «Medir andando pela borda». Se o campo está sujo e não dá para andar à volta, marque «fica só o ponto do GPS».');
   if ((act || est !== 'validado') && nf < 1) return msg('Falta a fotografia.');
   let pos = r.pos && Date.now() - r.pos.t < 10 * 60000 ? r.pos : null;
   if (!pos) { $('#rc-msg').innerHTML = '<div class="msg info">A ler o GPS para marcar onde está…</div>'; pos = await lerPosCand(cid); if (!$('#rc-msg')) return; $('#rc-msg').innerHTML = ''; }
   if (!pos) return msg('Sem posição do GPS: o registo precisa da posição onde está. Vá para céu aberto e toque em «Ler de novo a posição».');
-  const dist = med ? Math.round(distPoligono(pos.lat, pos.lon, med.pts)) : null;
+  const dist = med && !so ? Math.round(distPoligono(pos.lat, pos.lon, med.pts)) : null;
   const x = { op: 'reg', id: crypto.randomUUID(), candidato_id: cid, tipo: act ? 'preliminar' : 'tecnico', estado: est, motivo: est === 'nao_validado' ? r.motivo : null,
     motivo_texto: est === 'nao_validado' ? (r.mtx || '').trim() || null : null, condicao: est === 'condicional' ? r.condicao.trim() : null,
     ...(comCrit ? { criterios: Object.fromEntries(CRIT_CAND.map(([k]) => [k, K[k]])) } : {}),
-    poligono: med?.pts || null, area_m2: med?.m2 ?? null, precisao_medicao: med?.prec || null, lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
+    ...(so ? { so_ponto: true, telefone_produtor: String(r.tel).replace(/\D/g, '') } : {}),
+    poligono: so ? null : med?.pts || null, area_m2: so ? null : med?.m2 ?? null, precisao_medicao: so ? null : med?.prec || null, lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
     fotos_origem: Object.fromEntries((S.candMeta || []).map((m, i) => [i, m]).filter(([, m]) => m)), observacao: (r.obs || '').trim() || null,
     feito_em: new Date().toISOString(), nfotos: nf };
   for (let i = 0; i < nf; i++) { try { await FOTOS.guardar(`cand-${x.id}-${i}`, S.candFotos[i]); } catch { S.fotosMem = { ...(S.fotosMem || {}), [`cand-${x.id}-${i}`]: S.candFotos[i] }; } }
@@ -2866,8 +2884,49 @@ async function gravarRegCand(cid) {
   actSync(); sincronizar(true);
   fichaCandidato(cid, `<div class="msg ok">${act ? 'Validação preliminar gravada: fica à espera do técnico.' : 'Visita registada.'}${dist > CAND_FORA_M ? ` <span>A posição ficou fora do polígono, a</span> ${distTxt(dist)}.` : ''}${navigator.onLine ? '' : ' <span>(no telefone; é enviado quando houver rede)</span>'}</div>`);
 }
+// v349 (07/12/2026, Valdo): produtor da lista de validados que ainda não está no NAVUNA (o NAVUNA não faz invalidações nem condicionais)
+async function ecraNovoCand() {
+  if (!criaCand()) return;
+  let coms = LS.get('candComs', null);
+  if (navigator.onLine) { try { const r = await sb.rpc('candidatos_comunidades_nomes'); if (!r.error && Array.isArray(r.data) && r.data.length) { coms = r.data; LS.set('candComs', coms); } } catch {} }
+  if (!coms || !coms.length) coms = [...new Set(candsTodos().map((c) => c.comunidade))].sort();
+  folha(`<h2>➕ <span>Produtor que não está na lista</span></h2>
+    <div class="msg info"><span>Para os produtores da lista de validados que ainda não estão no NAVUNA. Depois de gravar, registe a visita (condicional ou não validado) como nos outros.</span></div>
+    <label>Nome completo do produtor (obrigatório)<input id="nc-nome" autocomplete="off" placeholder="Ex.: Ali Assane Muemede"></label>
+    <p class="pequeno" style="margin:2px 0 6px">⚠️ <span>Escreva o nome exactamente como vai ficar no NAVUNA. Quando o NAVUNA tiver este produtor, o nome tem de ser igual.</span></p>
+    <label>Comunidade (obrigatório)<select id="nc-com"><option value="">— Escolha a comunidade —</option>${coms.map((c) => `<option class="sem-trad">${esc(c)}</option>`).join('')}</select></label>
+    <div id="nc-par"></div><div id="nc-msg"></div>
+    <button class="btn" id="nc-ok">Gravar</button><button class="btn sec" onclick="ecraCandidatos()">Cancelar</button>`);
+  const pal = (t) => normC(t).split(/\s+/).filter((p) => p.length > 2);
+  const parecidos = () => {
+    const n = $('#nc-nome').value.trim(), com = $('#nc-com').value, P = pal(n); if (P.length < 2) return [];
+    return candsTodos().filter((c) => (!com || c.comunidade === com) && (normC(c.nome) === normC(n) || pal(c.nome).filter((p) => P.includes(p)).length >= 2)).slice(0, 6);
+  };
+  const ver = () => { const L = parecidos(); $('#nc-par').innerHTML = L.length ? `<div class="msg info"><span>Já há na lista produtores com nome parecido. Se for o mesmo, abra-o em vez de criar outro:</span>${L.map((c) => `<div><button class="chip sem-trad" onclick="fichaCandidato('${esc(c.id)}')">${esc(c.nome)} · ${esc(codCand(c))} · ${esc(c.comunidade)}</button></div>`).join('')}</div>` : ''; };
+  $('#nc-nome').addEventListener('input', ver); $('#nc-com').onchange = ver;
+  $('#nc-ok').onclick = () => {
+    const nome = $('#nc-nome').value.trim().replace(/\s+/g, ' '), com = $('#nc-com').value, erro = (t) => { $('#nc-msg').innerHTML = `<div class="msg erro">${t}</div>`; };
+    if (nome.length < 5 || nome.split(' ').length < 2) return erro('Escreva o nome completo do produtor.');
+    if (!com) return erro('Escolha a comunidade.');
+    const igual = candsTodos().find((c) => c.comunidade === com && normC(c.nome) === normC(nome));
+    if (igual) return erro(`Este produtor já está na lista: ${esc(igual.nome)} (${esc(codCand(igual))}).`);
+    const id = 'APP-' + crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
+    const c = { id, nome, comunidade: com, prioritario: true, fase1: true, na_app: true, local: true, criado_por_nome: S.perfil?.nome, criado_em: new Date().toISOString(), data_registo: hojeISO() };
+    LS.set('candsLoc', [...(LS.get('candsLoc', []) || []), c]);
+    const f = filaCand(); f.push({ op: 'novo', id, nome, comunidade: com, em: c.criado_em }); LS.set('filaCand', f);
+    actSync(); sincronizar(true);
+    fichaCandidato(id, `<div class="msg ok"><span>Produtor gravado.</span>${navigator.onLine ? '' : ' <span>(no telefone; é enviado quando houver rede)</span>'} <span>Registe agora a visita.</span></div>`);
+  };
+}
 async function enviarCand() {
   for (const x of filaCand()) {
+    if (x.op === 'novo') {
+      const r = await sb.rpc('criar_candidato', { p_id: x.id, p_nome: x.nome, p_comunidade: x.comunidade });
+      if (r.error && erroPassageiro(r.error)) return r.error.message;
+      if (r.error) { marcarRecusa('filaCand', x, r.error, 'candidatos'); continue; }
+      LS.set('filaCand', filaCand().filter((y) => y !== x && !(y.op === 'novo' && y.id === x.id))); S._candEnv = true; continue;
+    }
+    if (filaCand().some((y) => y.op === 'novo' && y.id === x.candidato_id)) continue;   // o produtor ainda não foi enviado
     if (x.op === 'aprovar') {
       if (filaCand().some((y) => y.op === 'reg' && y.id === x.reg_id)) continue;   // o registo ainda não foi enviado
       const r = await sb.rpc('aprovar_candidato_registo', { p_id: x.reg_id, p_aprovar: x.aprovar, p_motivo: x.motivo, p_em: x.em });
@@ -8308,6 +8367,22 @@ function ecraFimPlt(msg = '', r = null) {
   rascGuardar('rascPlt', { perfil: S.perfil?.id, tipo: 'saida', camara: false });
   ligarFoto('pf-fim', 'rascPlt', (foto, meta) => { S.pltFoto = foto; S.pltFotoMeta = meta; const img = $('#pf-prev'); if (foto) { img.src = URL.createObjectURL(foto); img.style.display = ''; } else img.style.display = 'none'; });
 }
+// v349 (07/12/2026, Valdo): basta um produtor receber mais de 280 plantas, mesmo somando os campos dele, para aparecer um alerta (não bloqueia)
+const PLT_LIMITE_PROD = 280;
+// plantas do produtor (mesmo PR) em todos os campos do telefone: em cada campo a maior entre as mudas chegadas e as plantadas
+function plantasProdutor(pr, teste = false, mais = {}) {
+  if (!pr) return { total: 0, campos: [] };
+  const C = S.areas.filter((a) => a.pr === pr && (teste || campoPlantio(a))).map((a) => {
+    const t = totaisPlt(a.id, teste), m = (t.mudas || 0) + (mais.id === a.id ? mais.mudas || 0 : 0), p = (t.plantio || 0) + (mais.id === a.id ? mais.plantio || 0 : 0);
+    return { id: a.id, n: a.area_n, q: Math.max(m, p) };
+  });
+  return { total: C.reduce((x, c) => x + c.q, 0), campos: C.filter((c) => c.q > 0) };
+}
+function alertaProd280(a, teste = false, mais = {}) {
+  if (!a?.pr) return '';
+  const P = plantasProdutor(a.pr, teste, mais); if (P.total <= PLT_LIMITE_PROD) return '';
+  return `<div class="msg erro" id="alerta-280">⚠️ <span>Este produtor fica com</span> <b>${num(P.total)}</b> <span>plantas</span>${P.campos.length > 1 ? ` (<span>soma de</span> ${P.campos.length} <span>campos</span>: <span class="sem-trad">${P.campos.map((c) => `${esc(a.pr)}-${c.n ?? '—'}: ${num(c.q)}`).join(' · ')}</span>)` : ''}, <span>mais do que o limite de</span> ${PLT_LIMITE_PROD} <span>plantas por produtor.</span> <span>Confirme com o técnico ou o supervisor (pode guardar na mesma).</span></div>`;
+}
 // avisos (não bloqueiam): mais do que a etapa anterior; plantio acima das mudas que chegaram; insumos da preparação
 function avisoPlt() {
   const x = pltCurso(), e = $('#pf-aviso'); if (!x || !e) return;
@@ -8315,7 +8390,8 @@ function avisoPlt() {
   const av = [];
   if (i > 0) { const [ka, na, qa] = ETAPAS_PLT[i - 1]; if (t[et] + q > t[ka]) av.push(`<span>Com estas, ficam</span> ${num(t[et] + q)} <span>neste campo, mais do que as</span> ${num(t[ka])} <span>${qa.toLowerCase()}</span> <span>na etapa anterior</span> (<span>${na}</span>).`); }
   if ((x.etapa === 'plantio' || x.etapa === ET_PP) && t.plantio + q > t.mudas) av.push(`<span>Ficam</span> ${num(t.plantio + q)} <span>mudas plantadas, mais do que as</span> ${num(t.mudas)} <span>mudas registadas como chegadas ao campo.</span>`);
-  e.innerHTML = (av.length ? `<div class="msg info" id="pf-av">⚠️ ${av.join('<br>')} <span>Confirme os números (pode guardar na mesma).</span></div>` : '')
+  const a280 = x.etapa === 'plantio' || x.etapa === ET_PP ? alertaProd280(S.areas.find((y) => y.id === x.area_id), !!x.teste, { id: x.area_id, plantio: q }) : '';
+  e.innerHTML = a280 + (av.length ? `<div class="msg info" id="pf-av">⚠️ ${av.join('<br>')} <span>Confirme os números (pode guardar na mesma).</span></div>` : '')
     + ((x.etapa === 'preparacao' || x.etapa === ET_PP) && q > 0 ? `<div class="msg info" id="pf-ins">🧪 <span>Insumos para</span> ${num(q)} <span>covas</span>: ${textoInsumos(insumosPlt(q))}<div class="pequeno"><span>Doses por cova do orçamento 2026-27 (folha Insumos).</span></div></div>` : '');
 }
 async function marcarFimPlt() {
@@ -8345,7 +8421,7 @@ function ecraMudas(id, msg = '', r = null, teste = null) {
   const tuks = S.tuks || [];
   S.mudasFoto = null;
   folha(`${msg}${r?.camara ? AVISO_CAMARA : ''}<h2>🚚 <span>Chegaram mudas ao campo</span>${teste ? ' <span>(teste)</span>' : ''}</h2><p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || '')}-${a.area_n ?? '—'}</span> · ${esc(a.comunidade || '')}</p>${teste ? AVISO_PLT_TESTE : ''}
-    <label>Quantas mudas chegaram?<input id="mu-n" type="number" inputmode="numeric" min="1" max="20000" value="${rs.n ?? ''}"></label>
+    <label>Quantas mudas chegaram?<input id="mu-n" type="number" inputmode="numeric" min="1" max="20000" value="${rs.n ?? ''}"></label><div id="mu-280"></div>
     <label>Transporte (obrigatório)</label><div class="chips" id="mu-tr">${TRANSP_PLT.map(([k, t]) => `<button class="chip${rs.tr === k ? ' on' : ''}" data-k="${k}">${t}</button>`).join('')}</div>
     <div id="mu-tuk" style="display:${rs.tr === 'tuktuk' ? '' : 'none'}"><label>Que tuk-tuk? (o código escrito no tuk-tuk)<select id="mu-cod"><option value="">— Escolha o tuk-tuk —</option>${tuks.map((c) => `<option${rs.cod === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}<option value="__outro">Não sei o código / outro</option></select></label>
       <input id="mu-out" placeholder="Escreva o código ou como é o tuk-tuk" style="display:none" value="${esc(rs.out || '')}"></div>
@@ -8360,6 +8436,8 @@ function ecraMudas(id, msg = '', r = null, teste = null) {
   document.querySelectorAll('#mu-tr .chip').forEach((b) => b.onclick = () => { document.querySelectorAll('#mu-tr .chip').forEach((c) => c.classList.toggle('on', c === b)); $('#mu-tuk').style.display = b.dataset.k === 'tuktuk' ? '' : 'none'; guardar(); });
   $('#mu-cod').onchange = () => { verOut(); guardar(); }; verOut();
   ['#mu-n', '#mu-out', '#mu-obs', '#mu-tec'].forEach((s) => $(s)?.addEventListener('input', guardar));
+  const ver280 = () => { const d = $('#mu-280'); if (d) d.innerHTML = alertaProd280(a, !!teste, { id, mudas: parseInt($('#mu-n').value, 10) || 0 }); };
+  $('#mu-n').addEventListener('input', ver280); ver280();
   rascGuardar('rascMudas', { perfil: S.perfil?.id, area: id, camara: false });
   ligarFoto('mu-foto', 'rascMudas', (foto, meta) => { S.mudasFoto = foto; S.mudasFotoMeta = meta; const img = $('#mu-prev'); if (foto) { img.src = URL.createObjectURL(foto); img.style.display = ''; } else img.style.display = 'none'; });
   $('#mu-ok').onclick = async () => {
@@ -8430,7 +8508,7 @@ async function plantioDoCampo(id) {
   if (soTeste && !R.length && !M.length) { el.innerHTML = ''; return; }
   const tt = (c) => c.teste ? ' · 🧪 <span>teste</span>' : '';
   const foto = (c, t) => c[`foto_${t}`] ? `<button class="chip" onclick="verFoto('rega-fotos', '${esc(c['foto_' + t])}', '${esc(FOTOS_PLT[t])}')">📷 <span>${{ entrada: 'Início', durante: 'Durante', saida: 'Fim' }[t]}</span></button>` : '';
-  el.innerHTML = `<div class="cartao" style="margin-top:10px" id="plt-res"><h3 style="font-size:14px;margin:0 0 4px">🌳 <span>Plantio deste campo</span>${soTeste ? ' <span>(teste)</span>' : ''}</h3>${linhasPlt(id, soTeste)}
+  el.innerHTML = `<div class="cartao" style="margin-top:10px" id="plt-res"><h3 style="font-size:14px;margin:0 0 4px">🌳 <span>Plantio deste campo</span>${soTeste ? ' <span>(teste)</span>' : ''}</h3>${alertaProd280(aa, soTeste)}${linhasPlt(id, soTeste)}
     ${R.map((c) => `<div style="padding:4px 0;border-top:1px solid var(--linha,#e5e5e5)"><div><b>${nomeEtapa(c.etapa)}</b> · ${fmtData(c.data)} ${fmtHora(c.entrada_em)}–${fmtHora(c.saida_em)} · <b>${num(c.quantidade)}</b> <span>${qtdEtapa(c.etapa).toLowerCase()}</span>${tt(c)}${c.local ? ' · <span class="pequeno">por enviar</span>' : ''}</div>
       <div class="pequeno">${c.pessoas ? `${num(c.pessoas)} <span>pessoas</span> · ` : ''}<span class="sem-trad">${esc(c.equipa || c.quem || '')}</span>${c.motivo_tecnico ? ` · 🤝 <span class="sem-trad">${esc(c.motivo_tecnico)}</span>` : ''}${c.observacao ? ` · <span class="sem-trad">${esc(c.observacao)}</span>` : ''}</div>
       ${c.etapa === 'preparacao' || c.etapa === ET_PP ? `<div class="pequeno">🧪 ${textoInsumos(c.insumos && c.insumos.calcario_kg != null ? c.insumos : insumosPlt(c.quantidade || 0))}</div>` : ''}
