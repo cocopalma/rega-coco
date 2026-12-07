@@ -43,8 +43,8 @@ with sync_playwright() as p:
     # validado: sem critérios
     alvo3 = pg.evaluate("candsTodos()[2].id")
     pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo3}', estado: 'validado', pos: window.__POS }}); ecraRegCand('{alvo3}', 'validado', rascLer('rascCand'))"); pg.wait_for_timeout(500)
-    vis = pg.is_visible("#rc-crit"); pg.click("#rc-ok"); pg.wait_for_timeout(800); f = fila(pg)
-    passo("8 validado sem critérios nem polígono", not vis and len(f) == 3 and "criterios" not in f[2])
+    vis = pg.is_visible("#rc-crit"); crit(pg, "sim", "sim", "nao", "nao"); pg.click("#rc-ok"); pg.wait_for_timeout(800); f = fila(pg)
+    passo("8 validado sem polígono, com critérios (v353)", vis and len(f) == 3 and f[2].get("criterios", {}).get("agua") == "sim")
     pg.evaluate("enviarCand()"); pg.wait_for_timeout(1200); pg.evaluate(f"fichaCandidato('{alvo2}')"); pg.wait_for_timeout(1500)
     h = pg.text_content("#cd-hist")
     passo("9 histórico mostra os critérios", ("DAP" in h or "DBH" in h or "sm 12" in h), h[:200])

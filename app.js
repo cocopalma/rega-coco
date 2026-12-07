@@ -2825,7 +2825,7 @@ function ecraRegCand(cid, estado, r) {
     <div id="rc-nv" ${est === 'nao_validado' ? '' : 'hidden'}><label>Motivo (obrigatório)</label>${escolha('rc-mot', MOT_CAND)}
       <div id="rc-ref" class="msg info" hidden><span>Referência do engajamento (protocolos de limpeza e ambiental):</span> <b>${ref ? refCand(c) : '[sem data]'}</b>.</div>
       <textarea id="rc-mtx" rows="2" placeholder="Explique (obrigatório em «Outro motivo»)"></textarea></div>
-    <div id="rc-crit" class="cartao" style="margin-top:8px" ${est === 'condicional' || est === 'nao_validado' ? '' : 'hidden'}><h3 style="font-size:14px;margin:0 0 4px">📋 Critérios (obrigatório)</h3>
+    <div id="rc-crit" class="cartao" style="margin-top:8px" ${est && !act ? '' : 'hidden'}><h3 style="font-size:14px;margin:0 0 4px">📋 Critérios (obrigatório)</h3>
       ${CRIT_CAND.map(([k, t, o]) => `<label>${t}</label>${escolha('rc-k-' + k, o)}`).join('')}</div>
     <div class="cartao" style="margin-top:8px"><h3 style="font-size:14px;margin:0 0 4px">📐 Polígono do campo${precisaPol ? ' (obrigatório)' : ' (opcional)'}</h3>
       <div class="lin"><span>Área</span><b>${pol ? textoArea(pol.m2) + ' ✓' : '<span>Por medir</span>'}</b></div>
@@ -2836,7 +2836,7 @@ function ecraRegCand(cid, estado, r) {
     ${campoFoto('rc-f', `Fotografias${precisaFoto ? ' (pelo menos 1, até ' + MAX_FOTOS_CAND + ')' : ' (opcional, até ' + MAX_FOTOS_CAND + ')'}`)}<div id="rc-fotos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
     <label>Observação (opcional)<textarea id="rc-obs" rows="2"></textarea></label>
     <div id="rc-msg"></div><button class="btn" id="rc-ok">Gravar</button><button class="btn sec" onclick="LS.del('rascCand');LS.del('rascMedir');fichaCandidato('${esc(cid)}')">Cancelar</button>`);
-  const vis = () => { const e = act ? vEsc('rc-est') : est; $('#rc-cond').hidden = e !== 'condicional'; $('#rc-nv').hidden = e !== 'nao_validado'; $('#rc-crit').hidden = !['condicional', 'nao_validado'].includes(e); const m = vEsc('rc-mot'); $('#rc-ref').hidden = !['corte_arvores', 'queimada'].includes(m);
+  const vis = () => { const e = act ? vEsc('rc-est') : est; $('#rc-cond').hidden = e !== 'condicional'; $('#rc-nv').hidden = e !== 'nao_validado'; $('#rc-crit').hidden = !e; const m = vEsc('rc-mot'); $('#rc-ref').hidden = !['corte_arvores', 'queimada'].includes(m);
     const pode = soPontoPode(e, { limpo: vEsc('rc-k-limpo') }); $('#rc-so').hidden = !pode; if (!pode) $('#rc-so-c').checked = false; $('#rc-so-d').hidden = !$('#rc-so-c').checked; };
   const marca = (id, v) => document.querySelectorAll(`#${id} .chip`).forEach((b) => b.classList.toggle('on', !!v && b.dataset.v === v));
   for (const id of ['rc-est', 'rc-mot', ...CRIT_CAND.map(([k]) => 'rc-k-' + k)]) document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { marca(id, b.dataset.v); vis(); guardarRascCand(cid); }));
@@ -2902,7 +2902,12 @@ async function gravarRegCand(cid) {
   if (est === 'nao_validado' && !r.motivo) return msg('Escolha o motivo.');
   if (est === 'nao_validado' && r.motivo === 'outro' && (r.mtx || '').trim().length < 3) return msg('Escreva o motivo.');
   const comCrit = est === 'condicional' || est === 'nao_validado', K = r.crit || {};
-  if (comCrit && CRIT_CAND.some(([k]) => !K[k])) return msg('Responda aos quatro critérios: água, limpeza, queimada e corte de árvores.');
+  // v353 (07/12/2026, Valdo): os quatro critérios também no «Validado»
+  if (CRIT_CAND.some(([k]) => !K[k])) return msg('Responda aos quatro critérios: água, limpeza, queimada e corte de árvores.');
+  if (est === 'validado') {
+    const mau = CRIT_CAND.some(([k]) => K[k] === CRIT_MAU[k] || (k === 'limpo' && K[k] === 'parte'));
+    if (mau && !confirm('Os critérios mostram problemas (a vermelho na ficha depois de gravar). Um campo validado deve cumprir os critérios. Gravar mesmo assim como validado?')) return;
+  }
   if (est === 'nao_validado') {
     const contra = { sem_agua: ['agua', 'sim', 'Escolheu «Não tem água próxima», mas respondeu que há fonte de água.'], queimada: ['queimada', 'nao', 'Escolheu o motivo «Queimadas», mas respondeu que não houve queimada.'],
       corte_arvores: ['corte', 'nao', 'Escolheu o motivo «Corte de árvores», mas respondeu que não cortaram árvores com DAP acima de 12 cm.'], sujo: ['limpo', 'sim', 'Escolheu o motivo «Está sujo», mas respondeu que o campo está limpo.'] }[r.motivo];
@@ -2918,7 +2923,7 @@ async function gravarRegCand(cid) {
   const dist = med && !so ? Math.round(distPoligono(pos.lat, pos.lon, med.pts)) : null;
   const x = { op: 'reg', id: crypto.randomUUID(), candidato_id: cid, tipo: act ? 'preliminar' : 'tecnico', estado: est, motivo: est === 'nao_validado' ? r.motivo : null,
     motivo_texto: est === 'nao_validado' ? (r.mtx || '').trim() || null : null, condicao: est === 'condicional' ? r.condicao.trim() : null,
-    ...(comCrit ? { criterios: Object.fromEntries(CRIT_CAND.map(([k]) => [k, K[k]])) } : {}),
+    criterios: Object.fromEntries(CRIT_CAND.map(([k]) => [k, K[k]])),
     ...(so ? { so_ponto: true, telefone_produtor: String(r.tel).replace(/\D/g, '') } : {}),
     poligono: so ? null : med?.pts || null, area_m2: so ? null : med?.m2 ?? null, precisao_medicao: so ? null : med?.prec || null, lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
     fotos_origem: Object.fromEntries((S.candMeta || []).map((m, i) => [i, m]).filter(([, m]) => m)), observacao: (r.obs || '').trim() || null,

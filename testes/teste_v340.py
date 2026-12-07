@@ -61,7 +61,9 @@ with sync_playwright() as p:
     pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo3}', pos: window.__POS, med: window.__MED }}); ecraRegCand('{alvo3}', '', rascLer('rascCand'))"); pg.wait_for_timeout(500)
     pg.evaluate(FOTO); pg.click("#rc-ok"); pg.wait_for_timeout(400)
     ok2 = len(pg.evaluate("LS.get('filaCand', [])")) == 0
-    pg.click("#rc-est .chip[data-v='validado']"); pg.click("#rc-ok"); pg.wait_for_timeout(800)
+    pg.click("#rc-est .chip[data-v='validado']"); pg.wait_for_timeout(150)
+    for k, v in (("agua", "sim"), ("limpo", "sim"), ("queimada", "nao"), ("corte", "nao")): pg.click(f"#rc-k-{k} .chip[data-v='{v}']")   # v353: critérios também no validado
+    pg.click("#rc-ok"); pg.wait_for_timeout(800)
     f = pg.evaluate("LS.get('filaCand', [])")
     passo("12 preliminar só com a proposta escolhida", ok2 and len(f) == 1 and f[0]["tipo"] == "preliminar" and f[0]["estado"] == "validado")
     pg.evaluate("enviarCand()"); pg.wait_for_timeout(1000)
