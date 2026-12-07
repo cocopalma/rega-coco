@@ -2687,15 +2687,18 @@ function cartaoCandidatos() {
   const L = candsTodos().filter((c) => c.fase1); if (!L.length) return '';
   const M = L, n = (k) => M.filter((c) => estCand(c).estado === k).length;
   const pa = aprovaCand() ? M.reduce((s, c) => s + Math.max(0, porAprovarCand(c)), 0) : 0;
-  const vh = registaCand() && S.perfil?.papel !== 'activista' ? visitadosHoje() : null,   // v344: a meta de 5 campos por dia é dos técnicos e supervisores
+  const tecSup = ['tecnico', 'supervisor'].includes(S.perfil?.papel);
+  const vh = registaCand() && tecSup ? visitadosHoje() : null,   // v344/v357: a meta de 5 campos por dia é dos técnicos e supervisores; os outros vêem o total de todos
+    vt = !tecSup && S.perfil?.papel !== 'activista' ? M.filter((c) => c.ultimo && c.ultimo.tipo !== 'navuna' && String(c.ultimo.feito_em || '').slice(0, 10) === hojeISO()).length : null,
     pr = S.perfil?.papel === 'activista' ? visitadosHoje() : null, velhos = M.filter((c) => diasSemVisita(c) > 7).length,
     nLigCand = M.filter((c) => c.origem === 'ligacao' && estCand(c).estado === 'por_visitar').length;   // v350
   const bar = (k) => `<div style="flex:${Math.max(n(k), 0.0001)};background:${CAND_EST[k][1]}" title="${CAND_EST[k][0]}"></div>`;
   return `<div class="cartao" id="hoje-cand"><h2>🗂 Validação dos campos 2027</h2>
     <p class="pequeno" style="margin:0 0 6px">${M.length} <span>${S.perfil?.papel === 'activista' ? 'campos da sua comunidade' : 'campos das comunidades e dos produtores prioritários'}</span></p>
     <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0 6px">${['validado', 'condicional', 'nao_validado', 'por_visitar'].map(bar).join('')}</div>
-    <div class="chips">${['por_visitar', 'validado', 'condicional', 'nao_validado'].map((k) => `<button class="chip" onclick="ecraCandidatos('${k}')">${CAND_EST[k][2]} <span>${CAND_EST[k][0]}</span>: <b>${n(k)}</b></button>`).join('')}</div>
-    ${vh != null ? `<div class="lin"><span>Visitados hoje</span><b style="color:${vh >= CAND_META ? '#1b5e20' : '#c62828'}">${vh} <span>de</span> ${CAND_META}</b></div>` : ''}
+    <div class="chips cd-est4">${['por_visitar', 'validado', 'condicional', 'nao_validado'].map((k) => `<button class="chip" onclick="ecraCandidatos('${k}')"><span class="ce-t">${CAND_EST[k][2]} <span>${CAND_EST[k][0]}</span></span><b>${n(k)}</b></button>`).join('')}</div>
+    ${vh != null ? `<div class="lin"><span>Visitados hoje por si (meta: ${CAND_META})</span><b style="color:${vh >= CAND_META ? '#1b5e20' : '#c62828'}">${vh}</b></div>` : ''}
+    ${vt != null ? `<div class="lin"><span>Campos visitados hoje (todas as pessoas)</span><b>${vt}</b></div>` : ''}
     ${pr != null ? `<div class="lin"><span>Validações preliminares hoje</span><b>${pr}</b></div>` : ''}
     ${pa > 0 ? `<div class="lin"><span>Validações preliminares por aprovar</span><b style="color:#c62828">${pa}</b></div>` : ''}
     ${velhos ? `<div class="lin"><span>Por visitar há mais de 7 dias</span><b style="color:#c62828">${velhos}</b></div>` : ''}
