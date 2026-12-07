@@ -48,7 +48,7 @@ const num = (n) => (n ?? 0).toLocaleString(LOC);
 // base de dados do navegador (IndexedDB, sem esse limite), com uma cópia em memória para a app as ler logo (LS.get continua
 // síncrono). LS.pronto() carrega-as ao abrir e muda para lá o que ainda estava no localStorage. Sem IndexedDB (ou na
 // simulação) fica tudo no localStorage, como antes.
-const GRANDES = new Set(['areas', 'estado', 'recont', 'planos', 'pontosCom', 'cands', 'candsLoc', 'expansao', 'expPontos', 'actTot',
+const GRANDES = new Set(['areas', 'lig', 'estado', 'recont', 'planos', 'pontosCom', 'cands', 'candsLoc', 'expansao', 'expPontos', 'actTot',
   'meuDiaHist', 'membros', 'outras', 'activistas', 'nPlantas', 'nMorb', 'emExp', 'conclusoes', 'crConc', 'queimadas', 'sugGest', 'mon']);
 const LS = {
   mem: null, db: null,
@@ -549,7 +549,7 @@ function marcarRecusa(fila, item, e, tabela, igual = (x) => x.id === item.id) {
 function avisoRecusado(e, txt, tipo) { problemaApp('envio_descartado', String(e?.message || ''), { codigo: e?.code || null }); aviso(txt, tipo); }
 // v302 (01/12/2026, Valdo: «Trata disto»): todas as filas guardam o que o servidor recusa (antes, queimadas, acompanhamentos,
 // inventários, sugestões, manutenção, coqueiros, medições, recontagens e monitorias deitavam-no fora)
-const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp', 'filaEvid', 'filaCand', 'filaLig'];
+const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp', 'filaEvid', 'filaCand', 'filaLig', 'filaLigC'];
 // v302: fotografia recusada pelo armazenamento (4xx: formato, tamanho, permissão) = recusa como as outras; sem rede ou servidor ocupado pára o envio
 function fotoRecusada(e) { const st = +(e?.status || e?.statusCode || 0), m = String(e?.message || ''); return st >= 400 && st < 500 && ![401, 408, 429].includes(st) && !/JWT|fetch|network|abort|timeout/i.test(m); }
 const erroFoto = (e) => ({ code: 'FOTO' + (e?.status || e?.statusCode || ''), message: 'Fotografia: ' + String(e?.message || '') });
@@ -692,6 +692,7 @@ async function sincronizarAgora(silencioso) {
   if (!erro && LS.get('filaEvid', []).length) erro = await enviarEvid();   // v329
   if (!erro && filaCand().length) erro = await enviarCand();   // v340
   if (!erro && filaLig().length) erro = await enviarLig();   // v350
+  if (!erro && filaLigC().length) erro = await enviarLigC();   // v352
   if (!erro) erro = await enviarSugestoes();
   if (!erro && filaMan().length) erro = await enviarManut();
   if (!erro && filaCoq().length) erro = await enviarCoq();
@@ -2744,7 +2745,7 @@ function fichaCandidato(id, msg = '') {
     <p class="pequeno sem-trad" style="margin:0 0 6px">${esc(codCand(c) === 'sem código NAVUNA' ? 'Sem código no NAVUNA' : codCand(c))} · ${esc(c.comunidade)}</p>
     ${c.na_app ? `<div class="msg info">✍️ <span>Introduzido na app por</span> <span class="sem-trad">${esc(c.criado_por_nome || '—')}</span>${c.criado_em ? ' · ' + fmtData(c.criado_em) : ''}${c.local ? ' · 📱 <span>por enviar</span>' : ''}. ${c.navuna_ref ? '<span>Já está no NAVUNA.</span>' : '<span>Ainda não está no NAVUNA: quando for introduzido lá, o nome tem de ser igual a este.</span>'}${(c.parecidos || []).length ? `<br>⚠️ <span>Confirmado que é outra pessoa, diferente de:</span> <span class="sem-trad">${(c.parecidos || []).map((p) => { const y = candsTodos().find((z) => z.id === p); return esc(y ? y.nome + ' (' + y.comunidade + ')' : p); }).join(', ')}</span>` : ''}${c.foto_bi ? ` <button class="chip" onclick="verFoto('rega-fotos','${esc(c.foto_bi)}','📷 BI')">📷 <span>BI do produtor</span></button>` : c.tem_bi ? ' · 📷 <span>BI no telefone, por enviar</span>' : ''}</div>` : ''}
     <div class="cartao" style="border-left:5px solid ${x[1]}"><div class="lin"><span>Situação</span><b>${x[2]} <span>${x[0]}</span></b></div>
-      ${e.vencido ? `<p class="pequeno" style="margin:2px 0;color:#c62828">O prazo de limpeza (${fmtData(CAND_PRAZO)}) passou sem nova visita: conta como não validado.</p>` : ''}
+      ${e.vencido ? `<p class="pequeno" style="margin:2px 0;color:#c62828"><span>O prazo de limpeza</span> (${fmtData(CAND_PRAZO)}) <span>passou: o técnico tem de visitar e decidir (validado ou não validado).</span></p>` : ''}
       ${e.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, e.motivo)}</b></div>` : ''}
       ${c.prioritario ? '<div class="lin"><span>Produtor prioritário</span><b>⭐ <span>Sim</span></b></div>' : ''}
       <div class="lin"><span>Comunidade prioritária</span><b>${c.com_prioritaria ? 'Sim' : 'Não'}</b></div>
@@ -3033,7 +3034,13 @@ const LIG_INT = [['sim', 'Sim'], ['nao', 'Não'], ['nao_sabe', 'Ainda não sabe'
 const LIG_QUER = [['sim', 'Sim'], ['nao', 'Não'], ['pensar', 'Vai pensar']];
 const LIG_PORQUE = [['terreno', 'Sem terreno'], ['tempo', 'Sem tempo'], ['agua', 'Sem água'], ['outro', 'Outro']];
 const LIG_TERRENO = [['limpo', 'Sim, já limpo'], ['por_limpar', 'Sim, por limpar'], ['nao', 'Não tem']];
-const LIG_AGUA = [['sim', 'Sim'], ['nao', 'Não'], ['nao_sabe', 'Não sabe']];
+const LIG_AGUA = [['campo', 'No campo'], ['perto', 'A poucos metros'], ['longe', 'Longe'], ['nao', 'Não há água']];   // v352
+const LIG_AGUA_ANT = [['sim', 'Sim'], ['nao', 'Não'], ['nao_sabe', 'Não sabe']];                                            // v350 (ligações antigas)
+const txtAguaLig = (v) => (LIG_AGUA.some((x) => x[0] === v) ? txtOp(LIG_AGUA, v) : txtOp(LIG_AGUA_ANT, v));
+const LIG_SIMNAO = [['sim', 'Sim'], ['nao', 'Não']];
+const prioLig = (r) => ['campo', 'perto', 'sim'].includes(r?.agua);   // v352 (Valdo): prioritário só com a água no campo ou a poucos metros
+const LIG_VIS = [['telefone_novo', 'Deu um número novo'], ['numero_certo', 'O número está certo'], ['sem_telefone', 'O produtor não tem telefone'], ['nao_encontrado', 'Não encontrei o produtor']];
+const telOkLig = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 9 && d.length <= 12; };
 const atendeuLig = (c) => ['produtor', 'familia'].includes(c);
 // próximo dia de trabalho (sábado → segunda), como no servidor (privado.dia_verif)
 const diaTrabSeguinte = (d) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + (x.getDay() === 6 ? 2 : 1)); return x.toLocaleDateString('sv-SE'); };
@@ -3056,13 +3063,21 @@ const ligDados = () => S.lig || LS.get('lig', null) || { limpeza: [], interesse:
 // estado de cada produtor com as ligações que ainda estão no telefone
 function ligEst(lista, x) {
   let n = +x.n || 0, at = +x.atendidas || 0, ult = x.ultima || null, prox = x.proxima || null, cand = x.candidato || null;
+  // v352: tentativas sem resposta seguidas; 3 (ou número errado) → vai para o activista visitar e actualizar o contacto
+  let nsr = +x.n_sr || 0, err = !!x.visita_errado, desde = x.visita_desde || null, semtel = !!x.sem_telefone, telNovo = !!x.tel_por_confirmar;
+  const T = +ligDados().tentativas || 3;
   for (const y of filaLig().filter((z) => z.lista === lista && z.alvo === x.alvo).sort((a, b) => (a.feita_em < b.feita_em ? -1 : 1))) {
     n++; if (atendeuLig(y.contacto)) at++;
     ult = { ...y, quem: S.perfil?.nome, local: true }; prox = proxLig(y);
     if (lista === 'interesse' && atendeuLig(y.contacto) && y.respostas?.quer === 'sim') cand = cand || 'local';
+    if (y.telefone_novo) telNovo = true;
+    if (atendeuLig(y.contacto) || y.telefone_novo) { nsr = 0; err = false; desde = null; semtel = false; }
+    else if (y.contacto === 'numero_errado') { err = true; desde = desde || y.feita_em; }
+    else { nsr++; if (nsr === T) desde = desde || y.feita_em; }
   }
-  const h = hojeISO(), sit = n === 0 || (prox && prox <= h) ? 'hoje' : prox ? 'depois' : 'feita';
-  return { n, at, ult, prox, cand, sit };
+  const visita = !semtel && (err || nsr >= T);
+  const h = hojeISO(), sit = semtel ? 'semtel' : visita ? 'visita' : n === 0 || (prox && prox <= h) ? 'hoje' : prox ? 'depois' : 'feita';
+  return { n, at, ult, prox, cand, sit, nsr, err, desde, telNovo, T };
 }
 function resultadoLig(lista, u) {
   if (!u) return '';
@@ -3101,12 +3116,14 @@ function listaLigHtml() {
       <div class="sub"><span class="sem-trad">${esc(l === 'interesse' ? x.pr : codCand({ id: x.alvo, navuna_ref: null }))} · ${esc(x.comunidade)}</span>
         ${l === 'limpeza' ? ` · ${x.so_ponto && x.estado !== 'condicional' ? '📍 <span>Só o ponto (campo sujo)</span>' : '⏳ <span>Condicional</span>'}` : ` · <span>Sobrevivência</span> ${Math.round((+x.taxa || 0) * 100)} %`}</div>
       <div class="sub">${e.n ? `${fmtData(e.ult?.feita_em)} ${fmtHora(e.ult?.feita_em)}: ${resultadoLig(l, e.ult)}${e.ult?.local ? ' · 📱 <span>por enviar</span>' : ''}` : '<span>Ainda não ligou</span>'}</div>
-      <div class="it-tags">${e.prox && e.sit === 'depois' ? `<span class="tag">📅 <span>Ligar outra vez a</span> ${fmtData(e.prox)}</span>` : ''}${e.prox && e.sit === 'hoje' && e.n ? '<span class="tag" style="color:#c62828">📅 <span>Ligar outra vez hoje</span></span>' : ''}${!x.tem_telefone ? '<span class="tag" style="color:#c62828">Sem telefone</span>' : ''}${e.cand ? '<span class="tag" style="color:#1b5e20">🗂 <span>Nos campos candidatos 2027</span></span>' : ''}</div></div></div>`;
-  const g = (k) => L.filter((y) => y.e.sit === k), H = g('hoje'), Dp = g('depois'), F = g('feita');
+      <div class="it-tags">${e.prox && e.sit === 'depois' ? `<span class="tag">📅 <span>Ligar outra vez a</span> ${fmtData(e.prox)}</span>` : ''}${e.prox && e.sit === 'hoje' && e.n ? '<span class="tag" style="color:#c62828">📅 <span>Ligar outra vez hoje</span></span>' : ''}${!x.tem_telefone ? '<span class="tag" style="color:#c62828">Sem telefone</span>' : ''}${e.telNovo ? '<span class="tag" style="color:#1565c0">📞 <span>Número novo, por confirmar no campo</span></span>' : ''}${e.sit === 'visita' ? `<span class="tag" style="color:#8a4b00">🏠 <span>${e.err ? 'Número errado' : 'Sem resposta'}</span>: <span>com o activista para visitar</span></span>` : ''}${e.cand ? '<span class="tag" style="color:#1b5e20">🗂 <span>Nos campos candidatos 2027</span></span>' : ''}</div></div></div>`;
+  const g = (k) => L.filter((y) => y.e.sit === k), H = g('hoje'), Dp = g('depois'), F = g('feita'), Vi = g('visita'), St = g('semtel');
   const mais = (arr) => arr.slice(0, 150).map(item).join('') + (arr.length > 150 ? '<p class="pequeno">Use a procura para ver os outros.</p>' : '');
   return `<h3 style="font-size:15px;margin:8px 0 4px"><span>Para ligar hoje</span> (${H.length})</h3>${H.length ? mais(H) : '<p class="pequeno">Nenhum.</p>'}
     ${Dp.length ? `<details><summary><b><span>Ligar mais tarde</span> (${Dp.length})</b></summary>${mais(Dp.sort((a, b) => (a.e.prox < b.e.prox ? -1 : 1)))}</details>` : ''}
-    ${F.length ? `<details><summary><b><span>Ligação feita</span> (${F.length})</b></summary>${mais(F)}</details>` : ''}`;
+    ${F.length ? `<details><summary><b><span>Ligação feita</span> (${F.length})</b></summary>${mais(F)}</details>` : ''}
+    ${Vi.length ? `<details><summary><b>🏠 <span>Com o activista para visitar e actualizar o contacto</span> (${Vi.length})</b></summary><p class="pequeno">${ligDados().tentativas || 3} <span>tentativas sem resposta, ou número errado. Volta à lista quando o activista ou o técnico actualizar o contacto.</span></p>${mais(Vi)}</details>` : ''}
+    ${St.length ? `<details><summary><b><span>Sem contacto: o produtor não tem telefone</span> (${St.length})</b></summary>${mais(St)}</details>` : ''}`;
 }
 // ecrã da ligação: guião aprovado pelo Valdo (07/12/2026: «Está perfeito.»)
 function ecraLigacao(lista, alvo) {
@@ -3122,13 +3139,17 @@ function ecraLigacao(lista, alvo) {
        <div class="lin"><span>Lista do M&E</span><b>${x.fase === 1 ? '≥ 85 %' : '75–85 %'}</b></div>`;
   folha(`<h2>📞 <span class="sem-trad">${esc(x.nome)}</span></h2>
     <p class="pequeno sem-trad" style="margin:0 0 6px">${esc(lista === 'interesse' ? x.pr : x.alvo)} · ${esc(x.comunidade)}</p>
-    <div class="cartao">${ctx}<div class="lin"><span>Ligações</span><b>${e.n}${e.n ? ` · <span>última</span> ${fmtData(e.ult?.feita_em)}: ${resultadoLig(lista, e.ult)}` : ''}</b></div></div>
-    ${x.telefone ? `<a class="btn" href="tel:${telLink(x.telefone)}" style="display:block;text-align:center;text-decoration:none">📞 <span>Ligar</span> <span class="sem-trad">${esc(x.telefone)}</span></a>`
+    <div class="cartao">${ctx}<div class="lin"><span>Ligações</span><b>${e.n}${e.n ? ` · <span>última</span> ${fmtData(e.ult?.feita_em)}: ${resultadoLig(lista, e.ult)}` : ''}</b></div>
+      ${e.nsr ? `<div class="lin"><span>Tentativas sem resposta seguidas</span><b>${e.nsr} <span>de</span> ${e.T}</b></div>` : ''}</div>
+    ${e.sit === 'visita' ? `<div class="msg info">🏠 ${e.err ? '<span>Número errado</span>' : `${e.T} <span>tentativas sem resposta</span>`}: <span>o produtor foi para o activista visitar e actualizar o contacto</span>${e.desde ? ` (${fmtData(e.desde)})` : ''}.${x.ult_visita?.resultado === 'nao_encontrado' ? `<br><span>Última visita</span>: <span>não encontrou o produtor</span> · <span class="sem-trad">${esc(x.ult_visita.nota || '')}</span>` : ''}</div>` : ''}
+    ${e.sit === 'semtel' ? '<div class="msg info"><span>O activista visitou: o produtor não tem telefone.</span></div>' : ''}
+    ${x.telefone ? `<a class="btn" href="tel:${telLink(x.telefone)}" style="display:block;text-align:center;text-decoration:none${e.telNovo ? ';background:#1565c0' : ''}">📞 <span>Ligar</span> <span class="sem-trad">${esc(x.telefone)}</span></a>${e.telNovo ? '<p class="pequeno" style="color:#1565c0;margin:2px 0 6px">Número novo, por confirmar no campo pelo técnico ou pelo activista.</p>' : ''}`
       : !x.tem_telefone ? '<div class="msg erro">Sem telefone na lista.</div>' : ''}
     ${registaLig() ? `<h3 style="font-size:15px;margin:10px 0 4px">Abertura</h3>
     <p class="guiao">«<span>Bom dia, fala a</span> <span class="sem-trad">${esc(eu)}</span>, <span>da JFS, projecto do coco. Falo com</span> <span class="sem-trad">${esc(x.nome)}</span>?»</p>
     ${escolha('lg-cont', LIG_CONT)}
     <div id="lg-q"></div>
+    <label id="lg-tel-l" style="display:none"><span>Número novo (se lhe deram outro número do produtor)</span><input id="lg-tel" type="tel" inputmode="tel" placeholder="Opcional"></label>
     <label><span>Observações</span><textarea id="lg-obs" rows="2"></textarea></label>
     <div id="lg-msg"></div><button class="btn" id="lg-ok">Gravar a ligação</button>` : ''}
     <button class="btn sec" onclick="fecharFolha();actHoje()">Fechar</button>`);
@@ -3139,10 +3160,12 @@ function ecraLigacao(lista, alvo) {
 function perguntasLig() {
   const G = S.lg, x = (ligDados()[G.lista] || []).find((y) => y.alvo === G.alvo) || {}, r = G.r, d = $('#lg-q'); if (!d) return;
   const q = (t) => `<p class="guiao" style="margin:10px 0 4px">«${/</.test(t) ? t : `<span>${t}</span>`}»</p>`, data = (id, v, min) => `<input type="date" id="${id}" value="${esc(v || '')}" min="${min || hojeISO()}" style="width:100%">`;
+  { const tl = $('#lg-tel-l'); if (tl) tl.style.display = G.cont ? '' : 'none'; }
   if (!G.cont) { d.innerHTML = ''; return; }
   if (!atendeuLig(G.cont)) {
-    d.innerHTML = G.cont === 'numero_errado' ? '<div class="msg info">O número fica marcado como errado. A app não volta a pedir para ligar a este produtor.</div>'
-      : `<label><span>Ligar outra vez a</span>${data('lg-prox', G.prox || diaTrabSeguinte(hojeISO()))}</label>`;
+    const e = ligEst(G.lista, x), nTent = e.nsr + 1;   // v352: tentativa desta ligação
+    d.innerHTML = G.cont === 'numero_errado' ? '<div class="msg info">O número fica marcado como errado. O produtor vai para o activista visitar e actualizar o contacto. Se lhe deram outro número, escreva-o em baixo: liga-se para ele no dia seguinte.</div>'
+      : `<p class="pequeno"><span>Tentativa sem resposta</span> ${nTent} <span>de</span> ${e.T}</p>${nTent >= e.T ? `<div class="msg info"><span>É a</span> ${e.T}.ª <span>tentativa sem resposta: o produtor vai para o activista visitar e actualizar o contacto.</span></div>` : ''}<label><span>Ligar outra vez a</span>${data('lg-prox', G.prox || diaTrabSeguinte(hojeISO()))}</label>`;
     const p = $('#lg-prox'); if (p) p.onchange = () => (G.prox = p.value);
     return;
   }
@@ -3157,12 +3180,21 @@ function perguntasLig() {
     h += q('As suas plantas de coco estão a sobreviver bem. Quer plantar mais coco em 2027?') + escolha('lg-quer', LIG_QUER);
     if (r.quer === 'nao') { h += q('Porquê?') + escolha('lg-porq', LIG_PORQUE); if (r.porque === 'outro') h += `<label><span>Escreva porquê (obrigatório)</span><input id="lg-porqt" value="${esc(r.porque_texto || '')}"></label>`; }
     if (r.quer === 'pensar') h += `<label><span>Voltar a ligar a</span>${data('lg-voltar', r.voltar)}</label>`;
-    if (r.quer === 'sim') h += q('Tem terreno novo para plantar?') + escolha('lg-ter', LIG_TERRENO) + q('Há água perto (rio, poço, furo)?') + escolha('lg-agua', LIG_AGUA) + q('Em que dia o técnico pode visitar?') + data('lg-vis', r.visita);
+    if (r.quer === 'sim') {   // v352 (Dalmar e Valdo): área, onde fica a água e se cuida da rega; prioritário só com a água no campo ou a poucos metros
+      h += q('Tem terreno novo para plantar?') + escolha('lg-ter', LIG_TERRENO)
+        + q('Que área tem para plantar (hectares)?') + `<input id="lg-area" type="number" inputmode="decimal" min="0" step="0.1" value="${esc(r.area_ha && r.area_ha !== 'nao_sabe' ? r.area_ha : '')}" style="width:100%">` + escolha('lg-area-ns', [['nao_sabe', 'Não sabe']])
+        + q('Onde fica a água (rio, poço, furo)?') + escolha('lg-agua', LIG_AGUA)
+        + q('Vai cuidar da rega das plantas?') + escolha('lg-cuida', LIG_SIMNAO)
+        + (r.agua ? `<div class="msg ${prioLig(r) ? 'ok' : 'info'}">${prioLig(r) ? 'Prioritário: a água fica no campo ou a poucos metros.' : 'Não prioritário: a água não fica no campo nem a poucos metros. Entra nos campos candidatos, mas não como prioritário.'}</div>` : '')
+        + q('Em que dia o técnico pode visitar?') + data('lg-vis', r.visita);
+    }
   }
   h += '<h3 style="font-size:15px;margin:10px 0 4px">Fecho</h3><p class="guiao">«<span>Obrigada. O técnico vai entrar em contacto.</span>»</p>';
   d.innerHTML = h;
   const ch = (id, k) => { document.querySelectorAll(`#${id} .chip`).forEach((b) => { b.classList.toggle('on', b.dataset.v === r[k]); b.onclick = () => { r[k] = b.dataset.v; perguntasLig(); }; }); };
-  ch('lg-limpou', 'limpou'); ch('lg-int', 'interesse'); ch('lg-quer', 'quer'); ch('lg-porq', 'porque'); ch('lg-ter', 'terreno'); ch('lg-agua', 'agua');
+  ch('lg-limpou', 'limpou'); ch('lg-int', 'interesse'); ch('lg-quer', 'quer'); ch('lg-porq', 'porque'); ch('lg-ter', 'terreno'); ch('lg-agua', 'agua'); ch('lg-cuida', 'cuida');
+  document.querySelectorAll('#lg-area-ns .chip').forEach((b) => { b.classList.toggle('on', r.area_ha === 'nao_sabe'); b.onclick = () => { r.area_ha = 'nao_sabe'; perguntasLig(); }; });
+  { const a = $('#lg-area'); if (a) a.oninput = () => { r.area_ha = a.value; document.querySelectorAll('#lg-area-ns .chip').forEach((b) => b.classList.remove('on')); }; }
   document.querySelectorAll('#lg-qq .chip').forEach((b) => { b.classList.toggle('on', r.dia_tecnico === 'qualquer'); b.onclick = () => { r.dia_tecnico = 'qualquer'; perguntasLig(); }; });
   const inp = (id, k) => { const e = $('#' + id); if (e) e.oninput = e.onchange = () => { r[k] = e.value; if (k === 'dia_tecnico') document.querySelectorAll('#lg-qq .chip').forEach((b) => b.classList.remove('on')); }; };
   inp('lg-ate', 'ate'); inp('lg-dia', 'dia_tecnico'); inp('lg-porque', 'porque'); inp('lg-porqt', 'porque_texto'); inp('lg-voltar', 'voltar'); inp('lg-vis', 'visita');
@@ -3188,18 +3220,23 @@ function gravarLigacao() {
       if (r.quer === 'nao' && r.porque === 'outro' && String(r.porque_texto || '').trim().length < 3) return m('Escreva porque não quer.');
       if (r.quer === 'pensar' && !r.voltar) return m('Escolha o dia para voltar a ligar.');
       if (r.quer === 'sim' && (!r.terreno || !r.agua)) return m('Responda às perguntas do terreno e da água.');
+      if (r.quer === 'sim' && !(r.area_ha === 'nao_sabe' || +r.area_ha > 0)) return m('Escreva a área em hectares (ou «Não sabe»).');
+      if (r.quer === 'sim' && !r.cuida) return m('Responda se vai cuidar da rega.');
       if (r.quer === 'sim' && !r.visita) return m('Escolha o dia em que o técnico pode visitar.');
       resp = { quer: r.quer };
       if (r.quer === 'nao') { resp.porque = r.porque; if (r.porque === 'outro') resp.porque_texto = r.porque_texto.trim(); }
       if (r.quer === 'pensar') resp.voltar = r.voltar;
-      if (r.quer === 'sim') Object.assign(resp, { terreno: r.terreno, agua: r.agua, visita: r.visita });
+      if (r.quer === 'sim') Object.assign(resp, { terreno: r.terreno, agua: r.agua, area_ha: r.area_ha === 'nao_sabe' ? 'nao_sabe' : String(+r.area_ha), cuida: r.cuida, visita: r.visita });
     }
   }
+  const tel = ($('#lg-tel')?.value || '').trim();
+  if (tel && !telOkLig(tel)) return m('O número novo deve ter 9 a 12 algarismos.');
   const y = { id: crypto.randomUUID(), lista: G.lista, alvo: G.alvo, contacto: G.cont, respostas: resp, feita_em: new Date().toISOString(),
     proxima: !atendeuLig(G.cont) && G.cont !== 'numero_errado' ? (G.prox || diaTrabSeguinte(hojeISO())) : null, observacao: $('#lg-obs').value.trim() || null };
+  if (tel) { y.telefone_novo = tel.replace(/\D/g, ''); if (!y.proxima && !atendeuLig(G.cont)) y.proxima = diaTrabSeguinte(hojeISO()); }
   const f = filaLig(); f.push(y); LS.set('filaLig', f);
   fecharFolha(); actHoje(); actSync();
-  aviso(G.lista === 'interesse' && resp.quer === 'sim' ? '✓ Ligação gravada. O produtor entra nos campos candidatos 2027 para validar.' : '✓ Ligação gravada.', 'ok');
+  aviso(G.lista === 'interesse' && resp.quer === 'sim' ? (prioLig(resp) ? '✓ Ligação gravada. O produtor entra nos campos candidatos 2027 como prioritário, para validar.' : '✓ Ligação gravada. O produtor entra nos campos candidatos 2027, mas não como prioritário (a água fica longe).') : '✓ Ligação gravada.', 'ok');
   if (navigator.onLine) sincronizar(true);
 }
 async function enviarLig() {
@@ -3223,7 +3260,95 @@ async function carregarLigLimpos() {
 // sai da lista logo que haja uma visita do técnico no telefone depois da ligação
 const ligLimpos = () => (LS.get('ligLimpos', []) || []).filter((x) => !filaCand().some((y) => y.op === 'reg' && y.tipo === 'tecnico' && y.candidato_id === x.candidato_id && y.feito_em > x.feita_em));
 const itemLimpoMD = (x) => `<div class="item" onclick="fichaCandidato('${esc(x.candidato_id)}')"><div style="flex:1"><div class="nome sem-trad">${esc(x.nome)}</div>
-  <div class="sub"><span class="sem-trad">${esc(x.comunidade)}</span> · 📞 ${fmtData(x.feita_em)} · <span>Pode estar no campo</span>: ${x.dia_tecnico === 'qualquer' ? '<span>qualquer dia</span>' : x.dia_tecnico ? fmtData(x.dia_tecnico) : '—'}</div></div></div>`;
+  <div class="sub"><span class="sem-trad">${esc(x.comunidade)}</span> · 📞 ${fmtData(x.feita_em)} · <span>Pode estar no campo</span>: ${x.dia_tecnico === 'qualquer' ? '<span>qualquer dia</span>' : x.dia_tecnico ? fmtData(x.dia_tecnico) : '—'}</div>
+  ${x.prazo ? `<div class="sub" style="${limpoAtrasado(x) ? 'color:#c62828;font-weight:600' : ''}">⏰ <span>Visitar até</span> ${fmtData(x.prazo)}${limpoAtrasado(x) ? ' · <span>prazo passou</span>' : ''}</div>` : ''}</div></div>`;
+// v352 (Valdo: 3 dias): o técnico tem 3 dias para visitar quem diz que já limpou (prazo calculado no servidor)
+const limpoAtrasado = (x) => !!x.prazo && x.prazo < hojeISO();
+// v352 (Valdo: «os técnicos são obrigados a fazer validação»): depois de 15/01 o condicional não passa sozinho a não validado;
+// o técnico tem de visitar e decidir (validado ou não validado)
+const candVencidos = () => candsTodos().filter((c) => estCand(c).estado === 'condicional' && c.condicional_vencido && !filaCand().some((y) => y.op === 'reg' && y.tipo === 'tecnico' && y.candidato_id === c.id));
+// ---------- v352 (07/12/2026, Dalmar e Valdo): contacto dos produtores no campo ----------
+// Depois de 3 tentativas sem resposta, ou de número errado, o produtor vai para o activista (ou o técnico) visitar e actualizar o contacto.
+// O número novo dado à Janisse fica «por confirmar» até o activista ou o técnico o confirmar com o produtor.
+const veLigCampo = () => ['activista', 'tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel);
+const registaLigCampo = () => veLigCampo() && !S.perfil?.so_teste;
+const filaLigC = () => LS.get('filaLigC', []) || [];
+async function carregarLigCampo(forcar) {
+  if (!veLigCampo() || !navigator.onLine) return;
+  if (!forcar && S._ligCEm && Date.now() - S._ligCEm < 120000) return;
+  S._ligCEm = Date.now();
+  const r = await sb.rpc('ligacoes_campo'); if (!r.error && r.data) LS.set('ligCampo', r.data);
+}
+// sem o que já foi tratado neste telefone (por enviar)
+function ligCampo() {
+  const D = LS.get('ligCampo', null) || { visitas: [], telefones: [] }, F = filaLigC();
+  return { visitas: (D.visitas || []).filter((v) => !F.some((y) => y.op === 'visita' && y.lista === v.lista && y.alvo === v.alvo && ['telefone_novo', 'numero_certo', 'sem_telefone'].includes(y.resultado))),
+    telefones: (D.telefones || []).filter((t) => !F.some((y) => y.op === 'conf' && y.id === t.id)) };
+}
+const itemVisitaLig = (v) => `<div class="item" style="display:block"><div class="nome"><span class="sem-trad">${esc(v.nome)}</span> · <span class="sem-trad">${esc(v.pr || '')}</span></div>
+  <div class="sub"><span class="sem-trad">${esc(v.comunidade || '')}</span> · ${v.motivo === 'numero_errado' ? '<span>Número errado</span>' : `${num(v.n_sr)} <span>tentativas sem resposta</span>`}${v.desde ? ` · ${fmtData(v.desde)}` : ''}${v.activistas && S.perfil?.papel !== 'activista' ? ` · 👤 <span class="sem-trad">${esc(v.activistas)}</span>` : ''}</div>
+  ${v.ult_visita?.resultado === 'nao_encontrado' ? `<div class="sub"><span>Última visita</span>: <span>não encontrou o produtor</span> · <span class="sem-trad">${esc(v.ult_visita.nota || '')}</span></div>` : ''}
+  ${filaLigC().some((y) => y.op === 'visita' && y.alvo === v.alvo && y.resultado === 'nao_encontrado') ? '<div class="sub">📱 <span>Visita no telefone, por enviar</span></div>' : ''}
+  ${registaLigCampo() ? `<div class="chips"><button class="chip" onclick="ecraVisitaLig('${esc(v.lista)}','${esc(v.alvo)}')">🏠 Registar a visita</button></div>` : ''}</div>`;
+const itemTelLig = (t) => `<div class="item" style="display:block"><div class="nome"><span class="sem-trad">${esc(t.nome)}</span> · <span class="sem-trad">${esc(t.pr || '')}</span></div>
+  <div class="sub"><span class="sem-trad">${esc(t.comunidade || '')}</span> · 📞 <b class="sem-trad" style="color:#1565c0">${esc(t.telefone)}</b> · <span>dado na ligação de</span> ${fmtData(t.criado_em)}${t.activistas && S.perfil?.papel !== 'activista' ? ` · 👤 <span class="sem-trad">${esc(t.activistas)}</span>` : ''}</div>
+  ${registaLigCampo() ? `<div class="chips"><button class="chip" onclick="ecraConfTelLig('${esc(t.id)}')">Confirmar com o produtor</button></div>` : ''}</div>`;
+// cartão do activista (o técnico e o supervisor vêem as mesmas listas no «O meu dia»)
+function cartaoContactosLig() {
+  if (S.perfil?.papel !== 'activista') return '';
+  const C = ligCampo(); if (!C.visitas.length && !C.telefones.length) return '';
+  return `<div class="cartao" id="hoje-ligc"><h2>📞 <span>Contacto dos produtores</span></h2>
+    ${C.visitas.length ? `<h3 style="font-size:15px;margin:6px 0 4px"><span>Visitar e actualizar o contacto</span> (${C.visitas.length})</h3><p class="pequeno">A Janisse não conseguiu falar com estes produtores. Visite-os e registe o número certo.</p>${C.visitas.map(itemVisitaLig).join('')}` : ''}
+    ${C.telefones.length ? `<h3 style="font-size:15px;margin:10px 0 4px"><span>Números novos por confirmar</span> (${C.telefones.length})</h3><p class="pequeno">Pergunte ao produtor se este número é dele.</p>${C.telefones.map(itemTelLig).join('')}` : ''}</div>`;
+}
+function ecraVisitaLig(lista, alvo) {
+  const v = (LS.get('ligCampo', null)?.visitas || []).find((y) => y.lista === lista && y.alvo === alvo) || { lista, alvo, nome: alvo };
+  S.lv = { lista, alvo, res: null };
+  folha(`<h2>🏠 <span>Visita ao produtor</span></h2>
+    <p><b class="sem-trad">${esc(v.nome)}</b> · <span class="sem-trad">${esc(v.pr || '')}</span> · <span class="sem-trad">${esc(v.comunidade || '')}</span></p>
+    <p class="pequeno"><span>${v.motivo === 'numero_errado' ? 'O número que temos está errado.' : 'A Janisse ligou várias vezes e ninguém atendeu.'}</span> <span>Fale com o produtor e registe o resultado.</span></p>
+    ${escolha('lv-res', LIG_VIS)}
+    <label id="lv-tel-l" style="display:none"><span>Número do produtor</span><input id="lv-tel" type="tel" inputmode="tel"></label>
+    <label><span id="lv-nota-t">Observação</span><textarea id="lv-nota" rows="2"></textarea></label>
+    <div id="lv-msg"></div><button class="btn" id="lv-ok">Gravar a visita</button><button class="btn sec" onclick="fecharFolha()">Cancelar</button>`);
+  document.querySelectorAll('#lv-res .chip').forEach((b) => (b.onclick = () => { S.lv.res = b.dataset.v; document.querySelectorAll('#lv-res .chip').forEach((y) => y.classList.toggle('on', y === b));
+    $('#lv-tel-l').style.display = S.lv.res === 'telefone_novo' ? '' : 'none'; $('#lv-nota-t').textContent = S.lv.res === 'nao_encontrado' ? 'O que aconteceu? (obrigatório)' : 'Observação'; }));
+  $('#lv-ok').onclick = () => {
+    const m = (t) => { $('#lv-msg').innerHTML = `<div class="msg erro">${t}</div>`; }, nota = $('#lv-nota').value.trim(), tel = $('#lv-tel').value.trim();
+    if (!S.lv.res) return m('Escolha o resultado da visita.');
+    if (S.lv.res === 'telefone_novo' && !telOkLig(tel)) return m('O número deve ter 9 a 12 algarismos.');
+    if (S.lv.res === 'nao_encontrado' && nota.length < 3) return m('Escreva o que aconteceu.');
+    const pos = S.fix && Date.now() - (S.fix.t || 0) < 120000 ? S.fix.coords : null;
+    const f = filaLigC(); f.push({ op: 'visita', id: crypto.randomUUID(), lista, alvo, resultado: S.lv.res, telefone: S.lv.res === 'telefone_novo' ? tel.replace(/\D/g, '') : null, nota: nota || null,
+      lat: pos?.latitude ?? null, lon: pos?.longitude ?? null, feito_em: new Date().toISOString() }); LS.set('filaLigC', f);
+    fecharFolha(); actHoje(); actSync(); aviso(S.lv.res === 'nao_encontrado' ? '✓ Visita gravada. O produtor continua na lista para visitar.' : '✓ Visita gravada.', 'ok');
+    if (navigator.onLine) sincronizar(true);
+  };
+}
+function ecraConfTelLig(id) {
+  const t = (LS.get('ligCampo', null)?.telefones || []).find((y) => y.id === id); if (!t) return;
+  folha(`<h2>📞 <span>Número novo do produtor</span></h2>
+    <p><b class="sem-trad">${esc(t.nome)}</b> · <span class="sem-trad">${esc(t.pr || '')}</span> · <span class="sem-trad">${esc(t.comunidade || '')}</span></p>
+    <p style="font-size:22px;text-align:center;margin:8px 0" class="sem-trad"><b style="color:#1565c0">${esc(t.telefone)}</b></p>
+    <p class="pequeno"><span>Este número foi dado na ligação de</span> ${fmtData(t.criado_em)}. <span>Pergunte ao produtor se é dele.</span></p>
+    <label><span>Observação</span><textarea id="ct-nota" rows="2"></textarea></label>
+    <button class="btn" id="ct-sim">✓ É o número do produtor</button><button class="btn sec" id="ct-nao">✗ Não é o número dele</button><button class="btn sec" onclick="fecharFolha()">Cancelar</button>`);
+  const g = (certo) => { const f = filaLigC(); f.push({ op: 'conf', id, certo, nota: $('#ct-nota').value.trim() || null, em: new Date().toISOString() }); LS.set('filaLigC', f);
+    fecharFolha(); actHoje(); actSync(); aviso('✓ Gravado.', 'ok'); if (navigator.onLine) sincronizar(true); };
+  $('#ct-sim').onclick = () => g(true); $('#ct-nao').onclick = () => g(false);
+}
+async function enviarLigC() {
+  for (const x of filaLigC()) {
+    const { _recusa, op, ...p } = x;
+    const r = op === 'conf' ? await sb.rpc('confirmar_telefone_ligacao', { p_id: p.id, p_certo: p.certo, p_nota: p.nota, p_em: p.em })
+      : await sb.rpc('gravar_visita_ligacao', { p });
+    if (r.error && erroPassageiro(r.error)) return r.error.message;
+    if (r.error) { marcarRecusa('filaLigC', x, r.error, op === 'conf' ? 'ligacoes_telefones' : 'ligacoes_visitas'); continue; }
+    LS.set('filaLigC', filaLigC().filter((y) => !(y.op === op && y.id === x.id))); S._ligCEnv = true;
+  }
+  if (S._ligCEnv) { S._ligCEnv = false; carregarLigCampo(true).catch(() => {}); }
+  return null;
+}
 // histórico das ligações na ficha do campo candidato (sem telefones)
 async function histLigCand(id) {
   const d = $('#cd-lig'); if (!d || !navigator.onLine) return;
@@ -3237,7 +3362,8 @@ async function histLigCand(id) {
       det.push(`<span>Continua interessado</span>: <b>${txtOp(LIG_INT, r.interesse)}</b>${r.porque ? ` (<span class="sem-trad">${esc(r.porque)}</span>)` : ''}`);
     } else if (atendeuLig(l.contacto)) {
       det.push(`<span>Quer plantar mais coco em 2027</span>: <b>${txtOp(LIG_QUER, r.quer)}</b>`);
-      if (r.terreno) det.push(`<span>Terreno novo</span>: ${txtOp(LIG_TERRENO, r.terreno)}`); if (r.agua) det.push(`<span>Água perto</span>: ${txtOp(LIG_AGUA, r.agua)}`);
+      if (r.terreno) det.push(`<span>Terreno novo</span>: ${txtOp(LIG_TERRENO, r.terreno)}`); if (r.agua) det.push(`<span>Água</span>: ${txtAguaLig(r.agua)}${prioLig(r) ? ' · <b>prioritário</b>' : ''}`);
+      if (r.area_ha) det.push(`<span>Área</span>: ${r.area_ha === 'nao_sabe' ? '<span>não sabe</span>' : num(+r.area_ha) + ' ha'}`); if (r.cuida) det.push(`<span>Cuida da rega</span>: ${txtOp(LIG_SIMNAO, r.cuida)}`);
       if (r.visita) det.push(`<span>Visita do técnico</span>: ${fmtData(r.visita)}`);
     }
     return `<div class="cartao"><p class="pequeno" style="margin:0"><b>${fmtData(l.feita_em)} ${fmtHora(l.feita_em)}</b> · <span class="sem-trad">${esc(l.quem || '—')}</span> · ${txtOp(LIG_CONT, l.contacto)}</p>
@@ -7275,7 +7401,7 @@ function explicaRecusa(r) {
 }
 const NOMES_FILA = { fila: 'Rega', filaJ: 'Início do dia', filaChuva: 'Chuva', filaAct: 'Cava-roda e mulching', filaPlt: 'Plantio', filaMudas: 'Chegada das mudas',
   filaQueim: 'Queimada', filaAcomp: 'Acompanhamento', filaMorb: 'Inventário de plantas mórbidas', filaSug: 'Sugestão', filaMan: 'Manutenção', filaCoq: 'Coqueiro',
-  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaEvid: 'Trabalho na área de expansão', filaCand: 'Validação dos campos 2027', filaLig: 'Ligação ao produtor', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
+  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaEvid: 'Trabalho na área de expansão', filaCand: 'Validação dos campos 2027', filaLig: 'Ligação ao produtor', filaLigC: 'Contacto do produtor', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
 function linhaRecusado({ fila, x }) {
   const r = x._recusa, a = x.area_id ? (S.areas || []).find((y) => y.id === x.area_id) : null;
   const tipo = NOMES_FILA[fila] || 'Alteração';
@@ -7797,6 +7923,7 @@ async function desenharHoje(o) {
   if (rede && ['activista', 'tecnico', 'supervisor', 'gestor'].includes(papel)) P.push(ok(carregarAvisos()));
   if (rede && !regaOn()) P.push(ok(carregarPltHoje(!auto)));   // v333: plantio de hoje
   if (rede && veCands()) P.push(ok(carregarCands(!auto)));   // v340
+  if (rede && S.perfil?.papel === 'activista') P.push(ok(carregarLigCampo(!auto)));   // v352
   if (rede && vePI()) P.push(ok(carregarPI(!auto)));   // v341
   if (rede && veDuv()) P.push(ok(carregarDuvidas(!auto)));   // v342
   if (papel === 'activista') {
@@ -7865,7 +7992,7 @@ async function desenharHoje(o) {
   }
   // v212 (H1–H4): técnico e supervisor — «O meu dia» como lista de tarefas no topo e o resto em «Mais»
   if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoMaisHoje(html);
-  else if (souActivista()) html = html + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + cartaoDiaSemRega() + cartaoEquipas();   // v344: o activista começa pelo dia de hoje (pessoas, cava-roda)
+  else if (souActivista()) html = html + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoContactosLig() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + cartaoDiaSemRega() + cartaoEquipas();   // v344: o activista começa pelo dia de hoje (pessoas, cava-roda)
   else html = cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
   S.hojeRega = { d: h, html };                           // para voltar a "Rega hoje" sem esperar
   if (veRecontagens() && !MEU_DIA() && vistaActual() !== 'rega') return;   // mudou para as recontagens enquanto carregava
@@ -9782,7 +9909,7 @@ async function carregarMeuDia() {
   if (!cn.error) LS.set('corrNome', Array.isArray(cn.data) ? cn.data : []);
   if (!ma.error) LS.set('motivosAnt', Array.isArray(ma.data) ? ma.data : []);   // v224
   if (!mx.error) LS.set('metaExpl', Array.isArray(mx.data) ? mx.data : []);   // v226
-  await carregarLigLimpos().catch(() => {});   // v350
+  await Promise.all([carregarLigLimpos(), carregarLigCampo(true)]).catch(() => {});   // v350, v352
   guardarDiasAnteriores();   // v249: sem esperar
 }
 // v197 (02/11/2026, Valdo: "Muda, mas o técnico e supervisor devem confirmar. Cria esta confirmação obrigatória"): correcção do nome
@@ -10139,8 +10266,16 @@ function cartaoMeuDia() {
       <div class="sub"><span>Técnico</span>: ${x.tecnico_em ? `✓ <span class="sem-trad">${esc(x.tecnico_nome || '')}</span>` : '<span>por confirmar</span>'} · <span>Supervisor</span>: ${x.supervisor_em ? `✓ <span class="sem-trad">${esc(x.supervisor_nome || '')}</span>` : '<span>por confirmar</span>'}</div>
       ${x.posso ? `<div class="chips"><button class="chip" onclick="ecraCorrNome('${esc(x.id)}')">✓ Confirmar ou recusar</button></div>` : ''}</div>`).join('')]);
   // v250: planos das equipas que esperam pela minha aprovação (só aparece quando há)
-  { const lg = ligLimpos(); if (lg.length) L.push(['lg', 'Produtores que dizem que já limparam o campo', lg.length, 'a',
-    lg.map(itemLimpoMD).join('') + '<p class="pequeno">Disseram por telefone que o campo já está limpo. Confirme no terreno e registe a visita na validação dos campos 2027.</p>']); }   // v350
+  { const lg = ligLimpos(), at = lg.filter(limpoAtrasado).length; if (lg.length) L.push(['lg', 'Produtores que dizem que já limparam o campo', lg.length, at ? 'v' : 'a',
+    lg.map(itemLimpoMD).join('') + '<p class="pequeno">Disseram por telefone que o campo já está limpo. Visite em 3 dias, confirme no terreno e registe a visita na validação dos campos 2027.</p>',
+    at ? `<span style="color:#c62828">${at} <span>com o prazo de 3 dias passado</span></span>` : '']); }   // v350, v352
+  { const cv = candVencidos(); if (cv.length) L.push(['cv', 'Validação obrigatória: o prazo de limpeza passou', cv.length, 'v',
+    `<p class="pequeno"><span>O prazo de limpeza</span> (${fmtData(CAND_PRAZO)}) <span>passou. Visite cada campo e decida: validado ou não validado.</span></p>` + cv.map((c) => `<div class="item" onclick="fichaCandidato('${esc(c.id)}')"><div style="flex:1"><div class="nome sem-trad">${esc(c.nome)}</div><div class="sub"><span class="sem-trad">${esc(c.comunidade)}</span> · ⏳ <span>Condicional desde</span> ${fmtData(c.estado_em)}</div></div></div>`).join('')]); }   // v352
+  { const C = ligCampo();   // v352: contacto dos produtores (visitas e números por confirmar)
+    if (C.visitas.length) L.push(['lv', 'Produtores para visitar e actualizar o contacto', C.visitas.length, 'a',
+      '<p class="pequeno">A Janisse não conseguiu falar com estes produtores (3 tentativas sem resposta, ou número errado). O activista de cada um visita; sem activista, visite e registe o número.</p>' + C.visitas.map(itemVisitaLig).join('')]);
+    if (C.telefones.length) L.push(['lt', 'Números novos de produtores por confirmar', C.telefones.length, 'b',
+      '<p class="pequeno">Números dados na ligação. Confirme com o produtor no campo.</p>' + C.telefones.map(itemTelLig).join('')]); }
   { const pm = planosPorMim(); if (pm.length) L.push(['pl', 'Planos das equipas por aprovar', pm.length, 'a',
     '<p class="pequeno">O plano propõe a ordem dos campos, dia a dia, na ronda que a equipa está a fazer. Aprove-o ou recuse-o com o motivo.</p>' + pm.map(itemPlano).join('')]); }
   // v256: apoio entre equipas sugerido pela app (só o supervisor: é ele que aprova)

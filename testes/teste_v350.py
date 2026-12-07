@@ -51,7 +51,7 @@ with sync_playwright() as p:
     passo("7 lista do interesse com 4", pg.locator("#lig-lista .item").count() == 4)
     pg.locator("#lig-lista .item").first.click(); pg.wait_for_timeout(400)
     pg.click("#lg-cont .chip[data-v='produtor']"); pg.click("#lg-quer .chip[data-v='sim']"); pg.wait_for_timeout(200)
-    pg.click("#lg-ter .chip[data-v='por_limpar']"); pg.click("#lg-agua .chip[data-v='sim']"); pg.fill("#lg-vis", "2026-12-10")
+    pg.click("#lg-ter .chip[data-v='por_limpar']"); pg.click("#lg-agua .chip[data-v='campo']"); pg.fill("#lg-area", "1"); pg.click("#lg-cuida .chip[data-v='sim']"); pg.fill("#lg-vis", "2026-12-10")   # v352: área, água no campo, cuida da rega
     pg.click("#lg-ok"); pg.wait_for_timeout(600)
     pg.locator("#lig-lista .item").nth(0).click(); pg.wait_for_timeout(400)
     pg.click("#lg-cont .chip[data-v='nao_atendeu']"); pg.wait_for_timeout(200)

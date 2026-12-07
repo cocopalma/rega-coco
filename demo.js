@@ -391,6 +391,19 @@
         ...Object.fromEntries(ets.map((e) => [e, soma(reg.filter((x) => x.area_id === id && x.etapa === e), (x) => x.quantidade)])), mudas: soma(mud.filter((x) => x.area_id === id), (x) => x.mudas), ultima: reg.filter((x) => x.area_id === id).map((x) => x.data).sort().pop() || null }; }),
       registos: regp.slice().reverse().map((x) => { const a = area(x.area_id) || {}; return { ...x, produtor: a.produtor, pr: a.pr, area_n: a.area_n, comunidade: a.comunidade }; }) };
   };
+  // v352: tentativas sem resposta seguidas desde a última ligação atendida, número novo ou visita que actualizou o contacto
+  const sitLig = (lista, alvo) => {
+    const ev = [...(DB.lig || []).filter((l) => l.lista === lista && l.alvo === alvo && !l.removida).map((l) => ({ t: l.feita_em, l })),
+      ...(DB.ligVis || []).filter((v) => v.lista === lista && v.alvo === alvo).map((v) => ({ t: v.feito_em, v }))].sort((x, y) => (x.t < y.t ? -1 : 1));
+    let nsr = 0, err = false, desde = null, semtel = false;
+    for (const e of ev) {
+      if (e.v) { if (['telefone_novo', 'numero_certo'].includes(e.v.resultado)) { nsr = 0; err = false; desde = null; semtel = false; } else if (e.v.resultado === 'sem_telefone') semtel = true; continue; }
+      const l = e.l; if (['produtor', 'familia'].includes(l.contacto) || l.telefone_novo) { nsr = 0; err = false; desde = null; semtel = false; continue; }
+      if (l.contacto === 'numero_errado') { err = true; desde = desde || l.feita_em; } else { nsr++; if (nsr === 3) desde = desde || l.feita_em; }
+    }
+    const visita = !semtel && (err || nsr >= 3), tel = [...(DB.ligTel || [])].reverse().find((t) => t.lista === lista && t.alvo === alvo && t.estado !== 'errado');
+    return { n_sr: nsr, visita, visita_errado: err, visita_desde: visita ? desde : null, sem_telefone: semtel, tel_por_confirmar: tel?.estado === 'por_confirmar' };
+  };
   const RPC = {
     estado_ronda: () => estadoRonda(), estado_ronda2: () => estadoRonda(), estado_ronda3: () => estadoRonda(), regas_outra_equipa: () => [], trilhos: () => ({ agora: new Date().toISOString(), fontes: {} }), gravar_trilho: () => null, correccoes_nome_lista: () => [], confirmar_correccao_nome: () => null,
     // v204: autorizações do supervisor para regar um campo já regado (só na simulação, guardadas na base de exemplo)
@@ -662,6 +675,7 @@
       Object.assign(r, { aprovacao: a.p_aprovar ? 'aprovado' : 'desaprovado', aprovado_por: NOMES[papel], aprovado_em: a.p_em || new Date().toISOString(), aprovacao_motivo: a.p_motivo }); return { ok: true }; },
     remover_candidato_registo: () => null, painel_candidatos: () => null,
     // v350: ligações aos produtores (simulação: 4 produtores de exemplo com boa sobrevivência; a lista da limpeza vem dos candidatos condicionais)
+    // v352: situação das tentativas (3 sem resposta, ou número errado → visita do activista) e número novo por confirmar
     ligacoes_lista: () => {
       if (!['ligacoes', 'gestor', 'director', 'me'].includes(papel)) return null;
       DB.lig ||= []; DB.ligSob ||= [['PRX100001', 'Produtor Sobrevivência Um', 'Exemplo Norte', 0.96, 1], ['PRX100002', 'Produtora Sobrevivência Dois', 'Exemplo Norte', 0.9, 1], ['PRX100003', 'Produtor Sobrevivência Três', 'Exemplo Sul', 0.82, 2], ['PRX100004', 'Produtora Sobrevivência Quatro', 'Exemplo Sul', 0.78, 2]]
@@ -671,13 +685,15 @@
       RPC.candidatos_lista(); const R = DB.candReg || [];
       const limpeza = (DB.cand || []).map((c) => { const dec = R.filter((r) => r.candidato_id === c.id && !r.removido && (r.tipo === 'tecnico' || r.aprovacao === 'aprovado')).sort((x, y) => (x.feito_em < y.feito_em ? 1 : -1))[0];
         return dec && (dec.estado === 'condicional' || (dec.so_ponto && dec.estado !== 'validado')) ? { alvo: c.id, nome: c.nome, comunidade: c.comunidade, estado: dec.estado, motivo: dec.motivo || null, condicao: dec.condicao || null, so_ponto: !!dec.so_ponto, visita_em: dec.feito_em, visita_por: dec.quem, telefone: null, tem_telefone: !!dec.telefone_produtor, ...est('limpeza', c.id) } : null; }).filter(Boolean);
-      const ord = (x) => (x.n === 0 || (x.proxima && x.proxima <= h) ? 0 : 1);
-      return { hoje: h, limpeza: limpeza.sort((a, b) => ord(a) - ord(b)), interesse: DB.ligSob.map((o) => ({ ...o, ...est('interesse', o.alvo) })).sort((a, b) => ord(a) - ord(b) || a.ordem - b.ordem) };
+      const ord = (x) => (x.visita || x.sem_telefone ? 2 : x.n === 0 || (x.proxima && x.proxima <= h) ? 0 : 1);
+      const mais = (l, x) => ({ ...x, ...sitLig(l, x.alvo) });   // v352
+      return { hoje: h, tentativas: 3, limpeza: limpeza.map((x) => mais('limpeza', x)).sort((a, b) => ord(a) - ord(b)), interesse: DB.ligSob.map((o) => mais('interesse', { ...o, ...est('interesse', o.alvo) })).sort((a, b) => ord(a) - ord(b) || a.ordem - b.ordem) };
     },
     gravar_ligacao: (a) => { const p = a.p; DB.lig ||= []; if (DB.lig.some((l) => l.id === p.id)) return { ja: true, id: p.id };
       const at = ['produtor', 'familia'].includes(p.contacto), r = p.respostas || {}; let cand = null;
       if (p.lista === 'interesse' && at && r.quer === 'sim') { RPC.candidatos_lista(); const o = (DB.ligSob || []).find((x) => x.alvo === p.alvo);
-        if (o) { cand = o.pr; if (!DB.cand.some((c) => c.id === cand)) DB.cand.push({ id: cand, nome: o.nome, comunidade: o.comunidade, data_registo: null, prioritario: true, origem: 'ligacao' }); } }
+        if (o) { cand = o.pr; if (!DB.cand.some((c) => c.id === cand)) DB.cand.push({ id: cand, nome: o.nome, comunidade: o.comunidade, data_registo: null, prioritario: ['campo', 'perto', 'sim'].includes(r.agua), origem: 'ligacao' }); } }
+      if (p.telefone_novo) { DB.ligTel ||= []; DB.ligTel.push({ id: p.id + '-tel', lista: p.lista, alvo: p.alvo, telefone: p.telefone_novo, estado: 'por_confirmar', criado_em: p.feita_em }); }   // v352
       const prox = p.proxima || (['nao_atendeu', 'sem_rede'].includes(p.contacto) ? dia(-1) : p.lista === 'limpeza' && ['parte', 'nao'].includes(r.limpou) ? r.ate : p.lista === 'interesse' && r.quer === 'pensar' ? r.voltar : null) || null;
       DB.lig.push({ ...p, respostas: at ? r : {}, proxima: prox, quem: NOMES[papel], feito_por: EU, candidato_criado: cand, removida: false }); return { ok: true, id: p.id, proxima: prox, candidato: cand }; },
     remover_ligacao: (a) => { const l = (DB.lig || []).find((x) => x.id === a.p_id); if (l) l.removida = true; return { ok: true }; },
@@ -687,6 +703,16 @@
         .map((l) => { const c = DB.cand.find((x) => x.id === l.alvo) || {}; return { candidato_id: l.alvo, nome: c.nome, comunidade: c.comunidade, feita_em: l.feita_em, limpou: 'sim', dia_tecnico: l.respostas?.dia_tecnico || null, quem: l.quem }; }); },
     ligacoes_candidato: (a) => (DB.lig || []).filter((l) => !l.removida && ((l.lista === 'limpeza' && l.alvo === a.p_cand) || (l.lista === 'interesse' && l.candidato_criado === a.p_cand))).sort((x, y) => (x.feita_em < y.feita_em ? 1 : -1)),
     painel_ligacoes: () => null,
+    // v352: contacto dos produtores no campo (simulação: o activista, o técnico e o supervisor vêem todos)
+    ligacoes_campo: () => { if (!['activista', 'tecnico', 'supervisor', 'gestor'].includes(papel)) return null;
+      const out = { visitas: [], telefones: [] };
+      for (const o of (DB.ligSob || [])) { const si = sitLig('interesse', o.alvo); if (si.visita) out.visitas.push({ lista: 'interesse', alvo: o.alvo, nome: o.nome, comunidade: o.comunidade, pr: o.pr, motivo: si.visita_errado ? 'numero_errado' : 'tentativas', n_sr: si.n_sr, desde: si.visita_desde, ult_visita: null }); }
+      for (const t of (DB.ligTel || []).filter((x) => x.estado === 'por_confirmar')) { const o = (DB.ligSob || []).find((x) => x.alvo === t.alvo) || {}; out.telefones.push({ ...t, nome: o.nome || t.alvo, comunidade: o.comunidade, pr: o.pr, quem: NOMES.ligacoes }); }
+      return out; },
+    gravar_visita_ligacao: (a) => { const p = a.p; DB.ligVis ||= []; if (DB.ligVis.some((v) => v.id === p.id)) return { ja: true }; DB.ligVis.push({ ...p });
+      if (p.resultado === 'telefone_novo') { DB.ligTel ||= []; DB.ligTel.push({ id: p.id + '-tel', lista: p.lista, alvo: p.alvo, telefone: p.telefone, estado: 'confirmado', criado_em: p.feito_em }); } return { ok: true, id: p.id }; },
+    confirmar_telefone_ligacao: (a) => { const t = (DB.ligTel || []).find((x) => x.id === a.p_id); if (t && t.estado === 'por_confirmar') t.estado = a.p_certo ? 'confirmado' : 'errado'; return { ok: true }; },
+    painel_candidatos_mudas: () => null,
     // v341: acompanhamento individual (simulação: Activista Exemplo, metas por definir; pode o supervisor e o gestor)
     planos_individuais_lista: () => { const P = piPlano(); if (!P) return []; const seg = (() => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toLocaleDateString('sv-SE'); })();
       const D = piDias(P).filter((d) => d.data >= seg);
