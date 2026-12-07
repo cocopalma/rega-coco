@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=349">
+<link rel="icon" href="icon-192.png?v=350">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -155,6 +155,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <h3 style="font-size:14px;margin:12px 0 4px">Validações preliminares dos activistas por aprovar</h3><div class="tabela" id="t-val-a" style="max-height:none"></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Por semana</h3><div class="tabela" id="t-val-w" style="max-height:none"></div>
     <p class="desc" id="d-val"></p></section>
+  <section class="card sec" id="s-lig" hidden><h2>📞 Ligações aos produtores</h2>
+    <p class="desc">Ligações da Janisse Passar (call center). Limpeza: produtores com a validação condicional ou só com o ponto (campo sujo), perguntar se já limparam; quem diz que sim aparece ao técnico para confirmar no terreno. Interesse: produtores de 2025 e 2026 com boa sobrevivência (lista do M&amp;E de 25/11); quem quer plantar entra nos campos candidatos 2027.</p>
+    <div class="grelha kpis" id="k-lig"></div>
+    <h3 style="font-size:14px;margin:12px 0 4px">Por dia</h3><div class="tabela" id="t-lig-d" style="max-height:none"></div>
+    <details><summary><b>Ver todas as ligações</b></summary><div class="tabela" id="t-lig-r"></div></details></section>
 
   <section class="card sec" id="s-mar" hidden><h2>📐 Medições da área dos campos</h2>
     <p class="desc">O activista mede a área a andar à volta do campo e o técnico ou o supervisor aprova ou recusa; o técnico e o supervisor também medem directamente. Entram as medições, aprovações e recusas feitas no período. «Por aprovar» é o estado de hoje.</p>
@@ -364,10 +369,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=349"></script>
-<script src="i18n.js?v=349"></script>
+<script src="i18n-sw.js?v=350"></script>
+<script src="i18n.js?v=350"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=349"></script>
+<script src="demo.js?v=350"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1094,7 +1099,7 @@ function desenharPlantasMarcadas() {
 // ---------- testes por pessoa (v91, 21/10/2026, Valdo: ver quem já testou e quem ainda não) ----------
 // Ao cliente o servidor devolve null e a secção fica escondida.
 let DCM = null;   // v322: cava-roda e mulching por dia, comunidade e equipa (desde 30/11)
-let DVC = null, DTP = null, DMN = null, DSR = null, DCT = null, DAC = null, DTK = null, DAP = null, DAG = null, DSO = null, DMB = null;
+let DLG = null, DVC = null, DTP = null, DMN = null, DSR = null, DCT = null, DAC = null, DTK = null, DAP = null, DAG = null, DSO = null, DMB = null;
 const MOSTRAR_MANUT = true;   // v177 escondeu a secção por engano (Valdo queria tirar a manutenção do perfil de gestão, não do painel); v178 repôs
 // medições com a vara (v106, 23/10/2026, Valdo): só gestor, director e M&E (o servidor devolve null aos outros)
 let DMD = null;
@@ -1294,6 +1299,28 @@ function desenharValidacao() {
   tabela('#t-val-w', [['Semana (segunda)'], ['Pessoa'], ['Função'], ['Campos visitados', 1], ['Meta (6 dias)', 1], ['Fora do campo', 1]],
     (V.semanas || []).map((w) => [fmtData(w.semana), `<span class="sem-trad">${esc(w.nome || '—')}</span>`, fun(w.papel), num(w.visitados), num(6 * (V.meta_dia || 5)), num(w.fora_campo)]));
   $('#d-val').innerHTML = `<span>Período:</span> ${fmtData(V.de)} – ${fmtData(V.ate)} · ${num(V.dias || 0)} <span>dias de trabalho (segunda a sábado)</span>. <span>Campo visitado = campo com um registo nesse dia (um campo conta uma vez por dia). Fora do campo = GPS a mais de 50 m do polígono do campo.</span>`;
+}
+// v350 (07/12/2026, Valdo): ligações aos produtores (call center)
+function desenharLigacoes() {
+  const el = $('#s-lig'); if (!el) return;
+  const V = DLG && typeof DLG === 'object' ? DLG : null; el.hidden = !V; if (!V) return;
+  const kpi = (rot, v, sub) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`;
+  const PD = V.por_dia || [], soma = (l, k) => PD.filter((d) => !l || d.lista === l).reduce((t, d) => t + (+d[k] || 0), 0);
+  const nomeL = (l) => (l === 'limpeza' ? '🧹 <span>Limpeza</span>' : '🌴 <span>Interesse</span>');
+  const CONT = { produtor: 'É o produtor', familia: 'Outra pessoa da família', numero_errado: 'Número errado', nao_atendeu: 'Não atendeu', sem_rede: 'Desligado ou sem rede' };
+  const R = { sim: 'Sim', parte: 'Só uma parte', nao: 'Não', nao_vai: 'Não vai limpar', nao_sabe: 'Não sabe', pensar: 'Vai pensar' };
+  $('#k-lig').innerHTML = kpi('Ligações no período', num(soma(null, 'ligacoes')), `${num(soma(null, 'atendidas'))} <span>atendidas</span> · ${num(soma(null, 'sem_resposta'))} <span>sem resposta</span>`) +
+    kpi('Limpeza', num(soma('limpeza', 'ligacoes')), `${num(soma('limpeza', 'limpos'))} <span>dizem que já limparam</span> · ${num(V.total_a || 0)} <span>produtores na lista hoje</span>`) +
+    kpi('Interesse em plantar', num(soma('interesse', 'ligacoes')), `${num(soma('interesse', 'interessados'))} <span>querem plantar em 2027</span> · ${num(V.total_b || 0)} <span>produtores na lista</span>`) +
+    kpi('Números errados', num(soma(null, 'numero_errado')), '<span>no período</span>');
+  tabela('#t-lig-d', [['Dia'], ['Lista'], ['Ligações', 1], ['Produtores', 1], ['Atendidas', 1], ['Sem resposta', 1], ['Número errado', 1], ['Já limparam', 1], ['Querem plantar', 1]],
+    [...PD].reverse().map((d) => [fmtData(d.dia), nomeL(d.lista), num(d.ligacoes), num(d.produtores), num(d.atendidas), num(d.sem_resposta), num(d.numero_errado), d.lista === 'limpeza' ? num(d.limpos) : '—', d.lista === 'interesse' ? num(d.interessados) : '—']));
+  tabela('#t-lig-r', [['Ligação'], ['Lista'], ['Produtor'], ['Comunidade'], ['Quem atendeu'], ['Resposta'], ['Ligar outra vez'], ['Quem ligou']],
+    (V.registos || []).map((x) => { const r = x.respostas || {};
+      const resp = x.lista === 'limpeza' ? (r.limpou ? `<span>Limpou</span>: ${R[r.limpou] || r.limpou} · <span>Interessado</span>: ${R[r.interesse] || r.interesse || '—'}` : '—')
+        : (r.quer ? `<span>Quer plantar</span>: ${R[r.quer] || r.quer}` : '—');
+      return [fmtData(x.feita_em), nomeL(x.lista), `<span class="sem-trad">${esc(x.nome || x.alvo)}</span>`, `<span class="sem-trad">${esc(x.comunidade || '')}</span>`,
+        CONT[x.contacto] || x.contacto, resp + (x.candidato ? ' · 🗂 <span>nos campos candidatos</span>' : ''), x.proxima ? fmtData(x.proxima) : '—', `<span class="sem-trad">${esc(x.quem || '')}</span>`]; }));
 }
 function desenharMorbidas() {
   const el = $('#s-mrb'); if (!el) return;
@@ -1515,7 +1542,7 @@ function desenharPM() {
   $('#d-pm').textContent = `Presença: parte do horário ${DPM.presenca || '06:00–14:30'} entre o 1.º e o último registo com GPS feito pela própria pessoa (acompanhamentos, inventários, validações, avaliações das áreas de expansão, registos no campo). Fecho do dia: dias fechados na app até às 18:00. Campos visitados: visitas de validação dos campos 2027 (campo e dia). Alertas: motivos por confirmar, medições da área e validações preliminares das equipas tratados no próprio dia. Dúvidas (só supervisores): primeira resposta em ${DPM.horas_resposta || 24} h e resolvidas sem passar à coordenação. Sem casos na semana, sem nota. Média = média das notas que existem.`;
 }
 
-const AGRO_SEC = ['s-pm', 's-val', 's-plt', 's-act', 's-sob', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva'];
+const AGRO_SEC = ['s-pm', 's-val', 's-lig', 's-plt', 's-act', 's-sob', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva'];
 const SEC_FORA = ['s-pl', 's-med'];   // v279 (Valdo: «Isto deve sair»): o mapa das plantas e as medições com a vara saem do painel
 let ABA = 'agro'; try { ABA = localStorage.getItem('rega.painel.aba') === 'rega' ? 'rega' : 'agro'; } catch {}
 (function montarAbas() {
@@ -1839,12 +1866,13 @@ async function buscarPeriodo(p) {
   const sox = await sb.rpc('painel_sobrevivencia', { p_de: de, p_ate: ate });
   const mbx = await sb.rpc('painel_morbidas', { p_de: de, p_ate: ate });
   const vcx = await sb.rpc('painel_candidatos', { p_de: de, p_ate: ate });   // v340
+  const lgx = await sb.rpc('painel_ligacoes', { p_de: de, p_ate: ate });   // v350
   const max = await sb.rpc('painel_medicoes_area', { p_de: de, p_ate: ate });
   const aqx = await sb.rpc('painel_agro_progresso');
   const cmx = await sb.rpc('painel_manutencao_dia', { p_de: de, p_ate: ate });   // v322; v323: o período escolhido
   const dtx = await sb.rpc('painel_dias_trabalho', { p_de: de, p_ate: ate });   // v320: com o período
   const ptx = await sb.rpc('painel_plantio', { p_de: de, p_ate: ate, p_teste: false });
-  return { DVC: vcx.error ? null : vcx.data, DCM: cmx.error ? null : cmx.data, DPT: ptx.error ? null : ptx.data, DAQ: aqx.error ? null : aqx.data, DDT: dtx.error ? null : dtx.data, DMA: max.error ? null : max.data, DMB: mbx.error ? null : mbx.data, DSO: sox.error ? null : sox.data, DAG: agx.error ? null : agx.data, DAP: apx.error ? null : apx.data, DTK: tk.error ? null : tk.data, DAC: ac.error ? null : ac.data, DPV: pv.error ? null : pv.data, DMX: mx.error ? null : mx.data, DNA: na.error ? null : na.data, DCU: cu.error ? null : cu.data, DMC: mc.error ? null : mc.data, DCT: ct.error ? null : ct.data, D: r.data, DM: mon.error || !mon.data || typeof mon.data !== 'object' || mon.data.amostrados == null ? null : mon.data, DP: pde.error ? null : pde.data, DT: tem.error ? null : tem.data, DZ: zon.error ? null : zon.data, DC: chu.error ? null : chu.data, DR, DPL, DTP: tp.error ? null : tp.data, DMN: mn.error ? null : mn.data, DMD: md.error ? null : md.data, DSR: dsr.error ? null : dsr.data, em: Date.now() };
+  return { DLG: lgx.error ? null : lgx.data, DVC: vcx.error ? null : vcx.data, DCM: cmx.error ? null : cmx.data, DPT: ptx.error ? null : ptx.data, DAQ: aqx.error ? null : aqx.data, DDT: dtx.error ? null : dtx.data, DMA: max.error ? null : max.data, DMB: mbx.error ? null : mbx.data, DSO: sox.error ? null : sox.data, DAG: agx.error ? null : agx.data, DAP: apx.error ? null : apx.data, DTK: tk.error ? null : tk.data, DAC: ac.error ? null : ac.data, DPV: pv.error ? null : pv.data, DMX: mx.error ? null : mx.data, DNA: na.error ? null : na.data, DCU: cu.error ? null : cu.data, DMC: mc.error ? null : mc.data, DCT: ct.error ? null : ct.data, D: r.data, DM: mon.error || !mon.data || typeof mon.data !== 'object' || mon.data.amostrados == null ? null : mon.data, DP: pde.error ? null : pde.data, DT: tem.error ? null : tem.data, DZ: zon.error ? null : zon.data, DC: chu.error ? null : chu.data, DR, DPL, DTP: tp.error ? null : tp.data, DMN: mn.error ? null : mn.data, DMD: md.error ? null : md.data, DSR: dsr.error ? null : dsr.data, em: Date.now() };
 }
 // uma só cópia por período (v168, 01/11/2026: o espaço do aparelho encheu): apaga as cópias desse período de outros dias e, se
 // mesmo assim não couber, as outras cópias do painel; períodos escolhidos à mão (de… até…) só fica o que se está a ver
@@ -1882,7 +1910,7 @@ function semPeriodoGuardado() {
 async function carregar(mudou = false) {
   const c = (!D || mudou) && lerCache();
   if (mudou && !c && !navigator.onLine) { semPeriodoGuardado(); return; }
-  if (c) { D = c.D; DM = c.DM; DP = c.DP; DT = c.DT; DZ = c.DZ; DC = c.DC; DR = c.DR || null; DPL = c.DPL || null; DTP = c.DTP || null; DMN = c.DMN || null; DMD = c.DMD || null; DSR = c.DSR || null; DCT = c.DCT || null; DMC = c.DMC || null; DCU = c.DCU || null; DNA = c.DNA || null; DMX = c.DMX || null; DPV = c.DPV || null; DAC = c.DAC || null; DTK = c.DTK || null; DAP = c.DAP || null; DAG = c.DAG || null; DSO = c.DSO || null; DMB = c.DMB || null; DVC = c.DVC || null; DMA = c.DMA || null; DAQ = c.DAQ || null; DDT = c.DDT || null; DCM = c.DCM || null; DPT = c.DPT || null; DPTT = null; PLT_T = false; $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas(); }
+  if (c) { D = c.D; DM = c.DM; DP = c.DP; DT = c.DT; DZ = c.DZ; DC = c.DC; DR = c.DR || null; DPL = c.DPL || null; DTP = c.DTP || null; DMN = c.DMN || null; DMD = c.DMD || null; DSR = c.DSR || null; DCT = c.DCT || null; DMC = c.DMC || null; DCU = c.DCU || null; DNA = c.DNA || null; DMX = c.DMX || null; DPV = c.DPV || null; DAC = c.DAC || null; DTK = c.DTK || null; DAP = c.DAP || null; DAG = c.DAG || null; DSO = c.DSO || null; DMB = c.DMB || null; DVC = c.DVC || null; DLG = c.DLG || null; DMA = c.DMA || null; DAQ = c.DAQ || null; DDT = c.DDT || null; DCM = c.DCM || null; DPT = c.DPT || null; DPTT = null; PLT_T = false; $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas(); }
   if (!navigator.onLine) { if (D) avisoRede(c || { antigo: null }); else semRedeSemPainel(); return; }   // sem rede: não espera pelo servidor
   document.body.style.opacity = D && !c ? '.6' : '';
   const [de, ate] = datasDe(P);
@@ -1905,6 +1933,7 @@ async function carregar(mudou = false) {
   const pSo = sb.rpc('painel_sobrevivencia', { p_de: de, p_ate: ate });
   const pMb = sb.rpc('painel_morbidas', { p_de: de, p_ate: ate });
   const pVc = sb.rpc('painel_candidatos', { p_de: de, p_ate: ate });   // v340
+  const pLg = sb.rpc('painel_ligacoes', { p_de: de, p_ate: ate });   // v350
   const pMa = sb.rpc('painel_medicoes_area', { p_de: de, p_ate: ate });
   const pAq = sb.rpc('painel_agro_progresso');
   const pCm = sb.rpc('painel_manutencao_dia', { p_de: de, p_ate: ate });   // v322; v323: o período escolhido
@@ -1926,16 +1955,16 @@ async function carregar(mudou = false) {
   const mx = await pMx; DMX = mx.error ? null : mx.data;
   const pv = await pPv; DPV = pv.error ? null : pv.data;
   const acx = await pAc; DAC = acx.error ? null : acx.data;
-  const tkx = await pTk; DTK = tkx.error ? null : tkx.data; const apy = await pAp; DAP = apy.error ? null : apy.data; const agy = await pAg; DAG = agy.error ? null : agy.data; const soy = await pSo; DSO = soy.error ? null : soy.data; const mby = await pMb; DMB = mby.error ? null : mby.data; const vcy = await pVc; DVC = vcy.error ? null : vcy.data; const may = await pMa; DMA = may.error ? null : may.data; const dty = await pDt; DDT = dty.error ? null : dty.data; const aqy = await pAq; DAQ = aqy.error ? null : aqy.data; const pty = await pPt; DPT = pty.error ? null : pty.data; DPTT = null; PLT_T = false;
+  const tkx = await pTk; DTK = tkx.error ? null : tkx.data; const apy = await pAp; DAP = apy.error ? null : apy.data; const agy = await pAg; DAG = agy.error ? null : agy.data; const soy = await pSo; DSO = soy.error ? null : soy.data; const mby = await pMb; DMB = mby.error ? null : mby.data; const vcy = await pVc; DVC = vcy.error ? null : vcy.data; const lgy = await pLg; DLG = lgy.error ? null : lgy.data; const may = await pMa; DMA = may.error ? null : may.data; const dty = await pDt; DDT = dty.error ? null : dty.data; const aqy = await pAq; DAQ = aqy.error ? null : aqy.data; const pty = await pPt; DPT = pty.error ? null : pty.data; DPTT = null; PLT_T = false;
   DP = pde.error ? null : pde.data; DT = tem.error ? null : tem.data; DZ = zon.error ? null : zon.data; DC = chu.error ? null : chu.data;
   DM = mon.error || !mon.data || typeof mon.data !== 'object' || mon.data.amostrados == null ? null : mon.data;
   document.body.style.opacity = '';
   if (error && D && !/sem acesso|JWT|sess/i.test(error.message)) { if (erroDeRede(error)) avisoRede(c || { antigo: null }); return; }   // sem rede: fica o último painel guardado
   if (error && erroDeRede(error)) { semRedeSemPainel(); return; }
   if (error) { mostrarLogin(/sem acesso/i.test(error.message) ? 'Este utilizador não tem acesso ao painel.' : error.message); return; }
-  D = data; avisoRede(null); $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas();
+  D = data; avisoRede(null); $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas();
   arrumarCache();   // fica uma cópia por período (a mais recente), para ver sem rede
-  guardarCache(P, { D, DM, DP, DT, DZ, DC, DR, DPL, DTP, DMN, DMD, DSR, DCT, DMC, DCU, DNA, DMX, DPV, DAC, DTK, DAP, DAG, DSO, DMB, DVC, DMA, DAQ, DDT, DPT, DCM, em: Date.now() });
+  guardarCache(P, { D, DM, DP, DT, DZ, DC, DR, DPL, DTP, DMN, DMD, DSR, DCT, DMC, DCU, DNA, DMX, DPV, DAC, DTK, DAP, DAG, DSO, DMB, DVC, DLG, DMA, DAQ, DDT, DPT, DCM, em: Date.now() });
   setTimeout(() => guardarOutrosPeriodos().catch(() => {}), 1500);
   sb.rpc('registar_visita_painel').then(() => {}, () => {});   // quem viu o painel (no máximo 1 registo por pessoa a cada 30 min)
 }
@@ -1951,7 +1980,7 @@ $('#l-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar()
 $('#b-act').onclick = carregar;
 $('#b-sair').onclick = async () => { try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {} await sb.auth.signOut(); location.reload(); };
 document.querySelectorAll('#v-meta button').forEach((b) => b.onclick = () => { VM = b.dataset.v; try { localStorage.setItem('rega.painel.meta', VM); } catch {} desenharMeta(); });
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); }, 150); });
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); }, 150); });
 // dentro da app (separador Painel): sem botão Sair próprio; a app pede para actualizar ao voltar ao separador
 const EMBUTIDO = new URLSearchParams(location.search).has('embutido');
 if (EMBUTIDO) { $('#b-sair').style.display = 'none'; $('#b-lingua').style.display = 'none'; window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'actualizar') carregar(); }); }

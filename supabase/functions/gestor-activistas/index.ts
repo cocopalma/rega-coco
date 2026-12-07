@@ -13,7 +13,7 @@ const cors = {
 const resp = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const RE_USER = /^[a-z0-9._-]{3,30}$/;
-const PAPEIS_OUTROS = ["tecnico", "supervisor", "director", "me", "cliente", "oficial_me"]; // oficial_me: recontagens (18/10/2026); o chefe de manutenção (v235) saiu na v239 (14/11/2026, Valdo)
+const PAPEIS_OUTROS = ["tecnico", "supervisor", "director", "me", "cliente", "oficial_me", "ligacoes"]; // ligacoes: call center (v350, 07/12/2026) // oficial_me: recontagens (18/10/2026); o chefe de manutenção (v235) saiu na v239 (14/11/2026, Valdo)
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });

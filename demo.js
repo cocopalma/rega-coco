@@ -68,8 +68,8 @@
   // ---------- 2. base de exemplo ----------
   const ID = (n) => 'd0000000-0000-4000-8000-' + String(n).padStart(12, '0');
   const A1 = ID('a1'.charCodeAt(0) * 100 + 1), A2 = ID(9702), A3 = ID(9703);
-  const U = { activista: ID(1), tecnico: ID(2), supervisor: ID(3), me: ID(4), oficial_me: ID(5), director: ID(6), cliente: ID(7), gestor: ID(8) };
-  const NOMES = { activista: 'Activista Exemplo', tecnico: 'Técnico Exemplo', supervisor: 'Supervisor Exemplo', me: 'M&E Exemplo', oficial_me: 'Oficial de M&E Exemplo', director: 'Director Exemplo', cliente: 'Cliente Exemplo', gestor: 'Gestor Exemplo' };
+  const U = { activista: ID(1), tecnico: ID(2), supervisor: ID(3), me: ID(4), oficial_me: ID(5), director: ID(6), cliente: ID(7), gestor: ID(8), ligacoes: ID(9) };
+  const NOMES = { activista: 'Activista Exemplo', tecnico: 'Técnico Exemplo', supervisor: 'Supervisor Exemplo', me: 'M&E Exemplo', oficial_me: 'Oficial de M&E Exemplo', director: 'Director Exemplo', cliente: 'Cliente Exemplo', gestor: 'Gestor Exemplo', ligacoes: 'Ligações Exemplo' };
   const papel = cfg.papel, EU = U[papel] || U.director;
   // v170 (01/11/2026, Valdo: "não pode ter exemplo… tudo o que eu fizer na simulação afete a jusante"): por defeito a apresentação
   // começa do zero — só os campos, as equipas e as pessoas de exemplo, sem regas, queimadas, recontagens, monitorias, chuva,
@@ -217,6 +217,7 @@
   function areasVisiveis() {
     if (papel === 'activista') return DB.areas.filter((a) => a.activista_id === A1);
     if (papel === 'oficial_me') { const s = areasDoOficial(); return DB.areas.filter((a) => s.has(a.id)); }
+    if (papel === 'ligacoes') return [];   // v350
     return DB.areas;
   }
   // v341: o plano individual de exemplo e os seus dias (1.º e último registo com GPS e validações preliminares do Activista Exemplo)
@@ -660,6 +661,32 @@
     aprovar_candidato_registo: (a) => { const r = (DB.candReg || []).find((x) => x.id === a.p_id); if (!r) throw new Error('Validação preliminar não encontrado');
       Object.assign(r, { aprovacao: a.p_aprovar ? 'aprovado' : 'desaprovado', aprovado_por: NOMES[papel], aprovado_em: a.p_em || new Date().toISOString(), aprovacao_motivo: a.p_motivo }); return { ok: true }; },
     remover_candidato_registo: () => null, painel_candidatos: () => null,
+    // v350: ligações aos produtores (simulação: 4 produtores de exemplo com boa sobrevivência; a lista da limpeza vem dos candidatos condicionais)
+    ligacoes_lista: () => {
+      if (!['ligacoes', 'gestor', 'director', 'me'].includes(papel)) return null;
+      DB.lig ||= []; DB.ligSob ||= [['PRX100001', 'Produtor Sobrevivência Um', 'Exemplo Norte', 0.96, 1], ['PRX100002', 'Produtora Sobrevivência Dois', 'Exemplo Norte', 0.9, 1], ['PRX100003', 'Produtor Sobrevivência Três', 'Exemplo Sul', 0.82, 2], ['PRX100004', 'Produtora Sobrevivência Quatro', 'Exemplo Sul', 0.78, 2]]
+        .map(([id, nome, com, taxa, fase], i) => ({ alvo: id, pr: 'Pr' + id.slice(2), nome, comunidade: com, taxa, fase, vivas: 120 - i * 10, ordem: i + 1, tem_telefone: true, telefone: null }));
+      const h = dia(0), est = (lista, alvo) => { const L = DB.lig.filter((l) => l.lista === lista && l.alvo === alvo && !l.removida).sort((x, y) => (x.feita_em < y.feita_em ? 1 : -1));
+        return { n: L.length, atendidas: L.filter((l) => ['produtor', 'familia'].includes(l.contacto)).length, ultima: L[0] ? { ...L[0], quem: L[0].quem } : null, proxima: L[0]?.proxima || null, candidato: L.map((l) => l.candidato_criado).find(Boolean) || null }; };
+      RPC.candidatos_lista(); const R = DB.candReg || [];
+      const limpeza = (DB.cand || []).map((c) => { const dec = R.filter((r) => r.candidato_id === c.id && !r.removido && (r.tipo === 'tecnico' || r.aprovacao === 'aprovado')).sort((x, y) => (x.feito_em < y.feito_em ? 1 : -1))[0];
+        return dec && (dec.estado === 'condicional' || (dec.so_ponto && dec.estado !== 'validado')) ? { alvo: c.id, nome: c.nome, comunidade: c.comunidade, estado: dec.estado, motivo: dec.motivo || null, condicao: dec.condicao || null, so_ponto: !!dec.so_ponto, visita_em: dec.feito_em, visita_por: dec.quem, telefone: null, tem_telefone: !!dec.telefone_produtor, ...est('limpeza', c.id) } : null; }).filter(Boolean);
+      const ord = (x) => (x.n === 0 || (x.proxima && x.proxima <= h) ? 0 : 1);
+      return { hoje: h, limpeza: limpeza.sort((a, b) => ord(a) - ord(b)), interesse: DB.ligSob.map((o) => ({ ...o, ...est('interesse', o.alvo) })).sort((a, b) => ord(a) - ord(b) || a.ordem - b.ordem) };
+    },
+    gravar_ligacao: (a) => { const p = a.p; DB.lig ||= []; if (DB.lig.some((l) => l.id === p.id)) return { ja: true, id: p.id };
+      const at = ['produtor', 'familia'].includes(p.contacto), r = p.respostas || {}; let cand = null;
+      if (p.lista === 'interesse' && at && r.quer === 'sim') { RPC.candidatos_lista(); const o = (DB.ligSob || []).find((x) => x.alvo === p.alvo);
+        if (o) { cand = o.pr; if (!DB.cand.some((c) => c.id === cand)) DB.cand.push({ id: cand, nome: o.nome, comunidade: o.comunidade, data_registo: null, prioritario: true, origem: 'ligacao' }); } }
+      const prox = p.proxima || (['nao_atendeu', 'sem_rede'].includes(p.contacto) ? dia(-1) : p.lista === 'limpeza' && ['parte', 'nao'].includes(r.limpou) ? r.ate : p.lista === 'interesse' && r.quer === 'pensar' ? r.voltar : null) || null;
+      DB.lig.push({ ...p, respostas: at ? r : {}, proxima: prox, quem: NOMES[papel], feito_por: EU, candidato_criado: cand, removida: false }); return { ok: true, id: p.id, proxima: prox, candidato: cand }; },
+    remover_ligacao: (a) => { const l = (DB.lig || []).find((x) => x.id === a.p_id); if (l) l.removida = true; return { ok: true }; },
+    ligacoes_limpos: () => { if (!['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(papel)) return []; RPC.candidatos_lista(); const ult = new Map();
+      for (const l of (DB.lig || []).filter((x) => x.lista === 'limpeza' && !x.removida && ['produtor', 'familia'].includes(x.contacto)).sort((x, y) => (x.feita_em < y.feita_em ? -1 : 1))) ult.set(l.alvo, l);
+      return [...ult.values()].filter((l) => l.respostas?.limpou === 'sim' && !(DB.candReg || []).some((r) => r.candidato_id === l.alvo && !r.removido && r.tipo === 'tecnico' && r.feito_em > l.feita_em))
+        .map((l) => { const c = DB.cand.find((x) => x.id === l.alvo) || {}; return { candidato_id: l.alvo, nome: c.nome, comunidade: c.comunidade, feita_em: l.feita_em, limpou: 'sim', dia_tecnico: l.respostas?.dia_tecnico || null, quem: l.quem }; }); },
+    ligacoes_candidato: (a) => (DB.lig || []).filter((l) => !l.removida && ((l.lista === 'limpeza' && l.alvo === a.p_cand) || (l.lista === 'interesse' && l.candidato_criado === a.p_cand))).sort((x, y) => (x.feita_em < y.feita_em ? 1 : -1)),
+    painel_ligacoes: () => null,
     // v341: acompanhamento individual (simulação: Activista Exemplo, metas por definir; pode o supervisor e o gestor)
     planos_individuais_lista: () => { const P = piPlano(); if (!P) return []; const seg = (() => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toLocaleDateString('sv-SE'); })();
       const D = piDias(P).filter((d) => d.data >= seg);

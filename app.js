@@ -265,6 +265,7 @@ const FUNCOES = {
   director: { nome: 'Director (só leitura)', desc: 'vê todos os campos, a rega do dia e o painel; não regista regas.' },
   me: { nome: 'M&E (só leitura)', desc: 'o mesmo que o director.' },
   cliente: { nome: 'Só painel (cliente / administração)', desc: 'vê o painel geral, o mapa e as fichas dos campos com as fotografias; não regista nada.' },
+  ligacoes: { nome: 'Ligações (call center)', desc: 'vê só as listas de produtores para ligar (limpeza dos campos candidatos 2027 e interesse dos produtores com boa sobrevivência) e regista cada ligação com o guião. Não vê o mapa nem os campos.' },
   oficial_me: { nome: 'Oficial de M&E (recontagens)', desc: 'vê só os campos que o M&E lhe encaminha para recontagem e regista as plantas vivas e mortas, com a fotografia no campo (com o produtor e o oficial) e a da declaração. Sem recontagens, a app fica vazia.' },
 };
 // v285 (29/11/2026, Valdo: «tudo da rega já saiu?»): com a rega desligada, as descrições das funções não falam de rega
@@ -515,7 +516,7 @@ function marcarRecusa(fila, item, e, tabela, igual = (x) => x.id === item.id) {
 function avisoRecusado(e, txt, tipo) { problemaApp('envio_descartado', String(e?.message || ''), { codigo: e?.code || null }); aviso(txt, tipo); }
 // v302 (01/12/2026, Valdo: «Trata disto»): todas as filas guardam o que o servidor recusa (antes, queimadas, acompanhamentos,
 // inventários, sugestões, manutenção, coqueiros, medições, recontagens e monitorias deitavam-no fora)
-const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp', 'filaEvid', 'filaCand'];
+const FILAS_RECUSA = ['fila', 'filaJ', 'filaAlt', 'filaChuva', 'filaAct', 'filaPlt', 'filaMudas', 'filaQueim', 'filaAcomp', 'filaMorb', 'filaSug', 'filaMan', 'filaCoq', 'filaMed', 'filaRecG', 'filaRec', 'filaMon', 'filaExp', 'filaEvid', 'filaCand', 'filaLig'];
 // v302: fotografia recusada pelo armazenamento (4xx: formato, tamanho, permissão) = recusa como as outras; sem rede ou servidor ocupado pára o envio
 function fotoRecusada(e) { const st = +(e?.status || e?.statusCode || 0), m = String(e?.message || ''); return st >= 400 && st < 500 && ![401, 408, 429].includes(st) && !/JWT|fetch|network|abort|timeout/i.test(m); }
 const erroFoto = (e) => ({ code: 'FOTO' + (e?.status || e?.statusCode || ''), message: 'Fotografia: ' + String(e?.message || '') });
@@ -657,6 +658,7 @@ async function sincronizarAgora(silencioso) {
   if (!erro && LS.get('filaExp', []).length) erro = await enviarExp();   // v311
   if (!erro && LS.get('filaEvid', []).length) erro = await enviarEvid();   // v329
   if (!erro && filaCand().length) erro = await enviarCand();   // v340
+  if (!erro && filaLig().length) erro = await enviarLig();   // v350
   if (!erro) erro = await enviarSugestoes();
   if (!erro && filaMan().length) erro = await enviarManut();
   if (!erro && filaCoq().length) erro = await enviarCoq();
@@ -675,7 +677,7 @@ async function sincronizarAgora(silencioso) {
   if ($('#pe-lista')) ecraPorEnviar();   // ecrã «Registos por enviar» aberto: actualiza
 }
 function nPorEnviar() {
-  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaExp', []).length + LS.get('filaEvid', []).length + LS.get('filaCand', []).length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
+  return filaRegistos().length + LS.get('filaJ', []).length + LS.get('filaAlt', []).length + LS.get('filaMon', []).length + LS.get('filaChuva', []).length + LS.get('filaQueim', []).length + LS.get('filaAcomp', []).length + LS.get('filaMorb', []).length + LS.get('filaExp', []).length + LS.get('filaEvid', []).length + LS.get('filaCand', []).length + filaLig().length + LS.get('filaRec', []).length + LS.get('filaRecG', []).length + LS.get('filaSug', []).length + LS.get('filaMan', []).length + LS.get('filaCoq', []).length + LS.get('filaMed', []).length + (LS.get('filaAct', []) || []).length + filaPlt().length + filaMudas().length;
 }
 // v302 (passo C, decisão do Valdo de 10/11/2026: aviso depois de 1 hora, para o técnico e o supervisor): o telefone diz ao servidor
 // quantos registos tem por enviar e quais o servidor recusou; no máximo de 30 em 30 min, ou logo que isso muda
@@ -795,7 +797,7 @@ async function carregarEstado(pronto) {
   const papel = S.perfil?.papel, tarefas = [];
   tarefas.push(carregarHorasExtras());                   // horas extras de hoje (15:30)
   carregarTrilhos().catch(() => {});                     // v193: trilhos para a navegação (só o que mudou); v249: sem esperar
-  if (!['cliente', 'oficial_me'].includes(papel)) tarefas.push(sb.rpc('planos_lista').then((q) => { if (!q.error && Array.isArray(q.data)) LS.set('planos', q.data); }));
+  if (!['cliente', 'oficial_me', 'ligacoes'].includes(papel)) tarefas.push(sb.rpc('planos_lista').then((q) => { if (!q.error && Array.isArray(q.data)) LS.set('planos', q.data); }));
   if (VER_MEMBROS.includes(papel))                       // nomes das pessoas de cada equipa (v135, lista do RH de 23/10/2026)
     tarefas.push(sb.rpc('ausentes_hoje').then((q) => { if (!q.error && Array.isArray(q.data)) LS.set('ausentes', { data: hojeISO(), ids: q.data }); }));   // v171
     tarefas.push(sb.rpc('membros_lista').then((q) => { if (!q.error && Array.isArray(q.data)) { S.membros = q.data; aplicarMembrosPendentes(); LS.set('membros', S.membros); } }));
@@ -814,9 +816,9 @@ async function carregarEstado(pronto) {
   if (papel === 'activista') carregarMetaPend().catch(() => {});
   if (papel === 'activista') Promise.all(tarefas).then(() => carregarItEstado()).catch(() => {});   // v248: dias do itinerário fechados
   if (PODE_REGAR.includes(papel)) { carregarSemMotivo().catch(() => {}); carregarDiasSemRega().catch(() => {}); tarefas.push(carregarApoios()); }
-  if (!['oficial_me'].includes(papel))                // v163: regas de outra equipa feitas antes de o campo passar para esta equipa
+  if (!['oficial_me', 'ligacoes'].includes(papel))                // v163: regas de outra equipa feitas antes de o campo passar para esta equipa
     tarefas.push(sb.rpc('regas_outra_equipa').then((q) => { if (!q.error && Array.isArray(q.data)) { S.outras = q.data; LS.set('outras', q.data); } }));
-  if (!['cliente', 'oficial_me'].includes(papel)) {       // v204: autorizações do supervisor e campos fechados sem plantas
+  if (!['cliente', 'oficial_me', 'ligacoes'].includes(papel)) {       // v204: autorizações do supervisor e campos fechados sem plantas
     tarefas.push(sb.rpc('autorizacoes_rega_lista').then((q) => { if (!q.error && Array.isArray(q.data)) { S.autoriz = q.data; LS.set('autoriz', q.data); } }));
     tarefas.push(sb.rpc('campos_fechados_sem_plantas').then((q) => { if (!q.error && Array.isArray(q.data)) { S.fechSemPl = q.data.map((x) => (typeof x === 'string' ? x : x.campos_fechados_sem_plantas || x.area_id)); LS.set('fechSemPl', S.fechSemPl); } }));
   }
@@ -933,7 +935,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs', 'lig', 'filaLig', 'ligAba', 'ligLimpos'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -2647,7 +2649,8 @@ function cartaoCandidatos() {
   const M = L, n = (k) => M.filter((c) => estCand(c).estado === k).length;
   const pa = aprovaCand() ? M.reduce((s, c) => s + Math.max(0, porAprovarCand(c)), 0) : 0;
   const vh = registaCand() && S.perfil?.papel !== 'activista' ? visitadosHoje() : null,   // v344: a meta de 5 campos por dia é dos técnicos e supervisores
-    pr = S.perfil?.papel === 'activista' ? visitadosHoje() : null, velhos = M.filter((c) => diasSemVisita(c) > 7).length;
+    pr = S.perfil?.papel === 'activista' ? visitadosHoje() : null, velhos = M.filter((c) => diasSemVisita(c) > 7).length,
+    nLigCand = M.filter((c) => c.origem === 'ligacao' && estCand(c).estado === 'por_visitar').length;   // v350
   const bar = (k) => `<div style="flex:${Math.max(n(k), 0.0001)};background:${CAND_EST[k][1]}" title="${CAND_EST[k][0]}"></div>`;
   return `<div class="cartao" id="hoje-cand"><h2>🗂 Validação dos campos 2027</h2>
     <p class="pequeno" style="margin:0 0 6px">${M.length} <span>${S.perfil?.papel === 'activista' ? 'campos da sua comunidade' : 'campos das comunidades e dos produtores prioritários'}</span></p>
@@ -2657,6 +2660,8 @@ function cartaoCandidatos() {
     ${pr != null ? `<div class="lin"><span>Validações preliminares hoje</span><b>${pr}</b></div>` : ''}
     ${pa > 0 ? `<div class="lin"><span>Validações preliminares por aprovar</span><b style="color:#c62828">${pa}</b></div>` : ''}
     ${velhos ? `<div class="lin"><span>Por visitar há mais de 7 dias</span><b style="color:#c62828">${velhos}</b></div>` : ''}
+    ${S.perfil?.papel !== 'activista' && ligLimpos().length ? `<div class="lin"><span>📞 Dizem que já limparam (confirmar no terreno)</span><b style="color:#c62828">${ligLimpos().length}</b></div>` : ''}
+    ${nLigCand ? `<div class="lin"><span>📞 Interesse confirmado por ligação, por visitar</span><b>${nLigCand}</b></div>` : ''}
     <button class="btn" onclick="ecraCandidatos()">Abrir a lista</button></div>`;
 }
 // lista com filtros (estado, comunidade, procura)
@@ -2664,7 +2669,7 @@ function ecraCandidatos(est, com) {
   S.candF = { est: est ?? S.candF?.est ?? '', com: com ?? S.candF?.com ?? '', txt: S.candF?.txt || '', fora: S.candF?.fora ?? false };
   const coms = [...new Set(candsTodos().filter((c) => c.fase1).map((c) => c.comunidade))].sort();
   folha(`<h2>🗂 Validação dos campos 2027</h2>
-    <div class="chips" id="cd-est">${[['', 'Todos'], ['por_visitar', 'Por visitar'], ['validado', 'Validado'], ['condicional', 'Condicional'], ['nao_validado', 'Não validado'], ...(aprovaCand() ? [['aprovar', 'Por aprovar']] : [])].map(([v, t]) => `<button class="chip" data-v="${v}">${t}</button>`).join('')}</div>
+    <div class="chips" id="cd-est">${[['', 'Todos'], ['por_visitar', 'Por visitar'], ['validado', 'Validado'], ['condicional', 'Condicional'], ['nao_validado', 'Não validado'], ...(aprovaCand() ? [['aprovar', 'Por aprovar']] : []), ['lig', '📞 Por ligação']].map(([v, t]) => `<button class="chip" data-v="${v}">${t}</button>`).join('')}</div>
     <div style="display:flex;gap:6px;margin:6px 0"><select id="cd-com" style="flex:1"><option value="">Todas as comunidades</option>${coms.map((c) => `<option class="sem-trad">${esc(c)}</option>`).join('')}</select>
       <input id="cd-txt" type="search" placeholder="Produtor ou PR" style="flex:1"></div>
     ${criaCand() ? '<button class="chip" id="cd-novo" onclick="ecraNovoCand()" style="margin:4px 0">➕ <span>Produtor que não está na lista</span></button>' : ''}
@@ -2680,14 +2685,16 @@ function listaCandidatos() {
   const F = S.candF, t = normC(F.txt || ''), d = $('#cd-lista'); if (!d) return;
   let L = candsTodos().filter((c) => c.fase1 && (!F.com || c.comunidade === F.com)
     && (!t || normC(c.nome).includes(t) || normC(c.id).includes(t)));
+  const limposL = new Set(ligLimpos().map((x) => x.candidato_id));
   if (F.est === 'aprovar') L = L.filter((c) => porAprovarCand(c) > 0);
+  else if (F.est === 'lig') L = L.filter((c) => c.origem === 'ligacao' || limposL.has(c.id));   // v350
   else if (F.est) L = L.filter((c) => estCand(c).estado === F.est);
   L.sort((a, b) => (b.prioritario ? 1 : 0) - (a.prioritario ? 1 : 0) || diasSemVisita(b) - diasSemVisita(a) || a.comunidade.localeCompare(b.comunidade) || a.nome.localeCompare(b.nome));
   d.innerHTML = `<p class="pequeno" style="margin:6px 0">${L.length} <span>campos</span></p>` + L.slice(0, 300).map((c) => {
     const dv = diasSemVisita(c), pa = porAprovarCand(c);
     return `<div class="item cand-it" data-id="${esc(c.id)}"><div style="flex:1"><div class="it-cab"><span class="nome sem-trad">${c.prioritario ? '⭐ ' : ''}${esc(c.nome)}</span>${tagEstCand(c)}</div>
       <div class="sub"><span class="sem-trad">${esc(codCand(c))} · ${esc(c.comunidade)}</span></div>
-      <div class="it-tags">${c.na_app ? '<span class="tag">✍️ Introduzido na app</span>' : ''}${!c.fase1 ? '<span class="tag">Comunidade não prioritária</span>' : ''}${dv > 7 ? `<span class="tag" style="color:#c62828">Por visitar há ${dv} dias</span>` : ''}${pa > 0 ? '<span class="tag" style="color:#c62828">Preliminar por aprovar</span>' : ''}${prelimPend(c) ? '<span class="tag">📱 Preliminar no telefone</span>' : ''}${estCand(c).local ? '<span class="tag">📱 No telefone</span>' : ''}${c.area_id ? '<span class="tag">📐 Polígono do NAVUNA</span>' : ''}</div></div></div>`;
+      <div class="it-tags">${c.origem === 'ligacao' ? '<span class="tag" style="color:#1b5e20">📞 Confirmado por ligação</span>' : ''}${limposL.has(c.id) ? '<span class="tag" style="color:#c62828">📞 Diz que já limpou</span>' : ''}${c.na_app ? '<span class="tag">✍️ Introduzido na app</span>' : ''}${!c.fase1 ? '<span class="tag">Comunidade não prioritária</span>' : ''}${dv > 7 ? `<span class="tag" style="color:#c62828">Por visitar há ${dv} dias</span>` : ''}${pa > 0 ? '<span class="tag" style="color:#c62828">Preliminar por aprovar</span>' : ''}${prelimPend(c) ? '<span class="tag">📱 Preliminar no telefone</span>' : ''}${estCand(c).local ? '<span class="tag">📱 No telefone</span>' : ''}${c.area_id ? '<span class="tag">📐 Polígono do NAVUNA</span>' : ''}</div></div></div>`;
   }).join('') + (L.length > 300 ? '<p class="pequeno">Use os filtros para ver os outros.</p>' : '');
   d.querySelectorAll('.cand-it').forEach((x) => (x.onclick = () => fichaCandidato(x.dataset.id)));
 }
@@ -2720,9 +2727,12 @@ function fichaCandidato(id, msg = '') {
           <button class="btn" style="background:#2e7d32" onclick="ecraRegCand('${esc(id)}','validado')">✓ Validado (medido no NAVUNA)</button>
           <button class="btn" style="background:#ef8f00" onclick="ecraRegCand('${esc(id)}','condicional')">⏳ Condicional</button>
           <button class="btn" style="background:#c62828" onclick="ecraRegCand('${esc(id)}','nao_validado')">✗ Não validado</button></div>`) : ''}
+    ${c.origem === 'ligacao' ? '<div class="msg info">📞 Interesse em plantar coco em 2027 confirmado por ligação. Valide o campo no terreno.</div>' : ''}
+    ${ligLimpos().some((y) => y.candidato_id === id) ? '<div class="msg info">📞 O produtor disse por telefone que o campo já está limpo. Confirme no terreno e registe a visita.</div>' : ''}
+    <div id="cd-lig"></div>
     <div id="cd-hist"></div>
     <button class="btn sec" onclick="ecraCandidatos()">Voltar à lista</button>`);
-  histCandidato(id);
+  histCandidato(id); histLigCand(id);
 }
 async function histCandidato(id) {
   const loc = filaCand().filter((y) => y.op === 'reg' && y.candidato_id === id).map((y) => ({ ...y, quem: S.perfil?.nome, meu: true, local: true, aprovacao: y.tipo === 'preliminar' ? 'por_aprovar' : null, fotos: [] }));
@@ -2975,6 +2985,231 @@ async function enviarCand() {
   }
   if (S._candEnv) { S._candEnv = false; carregarCands(true).catch(() => {}); }
   return null;
+}
+// ===== v350 (07/12/2026, Valdo): ligações aos produtores (Janisse Passar, «Ligações (call center)») =====
+// Lista A (limpeza): campos candidatos 2027 com validação condicional ou «só o ponto». «Já limpou» aparece ao técnico/supervisor
+// para confirmar no terreno e validar. Lista B (interesse): produtores de 2025/2026 com boa sobrevivência (lista do M&E de 25/11);
+// quem confirma o interesse entra nos campos candidatos 2027 (activistas, técnicos e supervisores validam). Guião aprovado pelo Valdo.
+const souLig = () => S.perfil?.papel === 'ligacoes';
+const veLig = () => ['ligacoes', 'gestor', 'director', 'me'].includes(S.perfil?.papel);
+const registaLig = () => ['ligacoes', 'gestor'].includes(S.perfil?.papel) && !S.perfil?.so_teste;
+const filaLig = () => LS.get('filaLig', []) || [];
+const LIG_CONT = [['produtor', 'É o produtor'], ['familia', 'Outra pessoa da família'], ['numero_errado', 'Número errado'], ['nao_atendeu', 'Não atendeu'], ['sem_rede', 'Desligado ou sem rede']];
+const LIG_LIMPOU = [['sim', 'Sim, todo'], ['parte', 'Só uma parte'], ['nao', 'Ainda não'], ['nao_vai', 'Não vai limpar']];
+const LIG_INT = [['sim', 'Sim'], ['nao', 'Não'], ['nao_sabe', 'Ainda não sabe']];
+const LIG_QUER = [['sim', 'Sim'], ['nao', 'Não'], ['pensar', 'Vai pensar']];
+const LIG_PORQUE = [['terreno', 'Sem terreno'], ['tempo', 'Sem tempo'], ['agua', 'Sem água'], ['outro', 'Outro']];
+const LIG_TERRENO = [['limpo', 'Sim, já limpo'], ['por_limpar', 'Sim, por limpar'], ['nao', 'Não tem']];
+const LIG_AGUA = [['sim', 'Sim'], ['nao', 'Não'], ['nao_sabe', 'Não sabe']];
+const atendeuLig = (c) => ['produtor', 'familia'].includes(c);
+// próximo dia de trabalho (sábado → segunda), como no servidor (privado.dia_verif)
+const diaTrabSeguinte = (d) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + (x.getDay() === 6 ? 2 : 1)); return x.toLocaleDateString('sv-SE'); };
+function proxLig(y) {
+  if (y.proxima) return y.proxima;
+  if (['nao_atendeu', 'sem_rede'].includes(y.contacto)) return diaTrabSeguinte(String(y.feita_em).slice(0, 10));
+  const r = y.respostas || {};
+  if (y.lista === 'limpeza' && ['parte', 'nao'].includes(r.limpou)) return r.ate || null;
+  if (y.lista === 'interesse' && r.quer === 'pensar') return r.voltar || null;
+  return null;
+}
+async function carregarLig(forcar) {
+  if (!veLig() || !navigator.onLine) return;
+  if (!forcar && S.lig && Date.now() - (S._ligEm || 0) < 60000) return;
+  S._ligEm = Date.now();
+  const r = await sb.rpc('ligacoes_lista');
+  if (!r.error && r.data) { S.lig = r.data; LS.set('lig', r.data); }
+}
+const ligDados = () => S.lig || LS.get('lig', null) || { limpeza: [], interesse: [] };
+// estado de cada produtor com as ligações que ainda estão no telefone
+function ligEst(lista, x) {
+  let n = +x.n || 0, at = +x.atendidas || 0, ult = x.ultima || null, prox = x.proxima || null, cand = x.candidato || null;
+  for (const y of filaLig().filter((z) => z.lista === lista && z.alvo === x.alvo).sort((a, b) => (a.feita_em < b.feita_em ? -1 : 1))) {
+    n++; if (atendeuLig(y.contacto)) at++;
+    ult = { ...y, quem: S.perfil?.nome, local: true }; prox = proxLig(y);
+    if (lista === 'interesse' && atendeuLig(y.contacto) && y.respostas?.quer === 'sim') cand = cand || 'local';
+  }
+  const h = hojeISO(), sit = n === 0 || (prox && prox <= h) ? 'hoje' : prox ? 'depois' : 'feita';
+  return { n, at, ult, prox, cand, sit };
+}
+function resultadoLig(lista, u) {
+  if (!u) return '';
+  if (!atendeuLig(u.contacto)) return `<span>${txtOp(LIG_CONT, u.contacto)}</span>`;
+  const r = u.respostas || {};
+  if (lista === 'limpeza') return `<span>Limpou</span>: <span>${txtOp(LIG_LIMPOU, r.limpou)}</span> · <span>Interessado</span>: <span>${txtOp(LIG_INT, r.interesse)}</span>`;
+  return `<span>Quer plantar</span>: <span>${txtOp(LIG_QUER, r.quer)}</span>`;
+}
+const telLink = (t) => `+${String(t).replace(/\D/g, '').length === 9 ? '258' : ''}${String(t).replace(/\D/g, '')}`;
+function cartaoLigacoes() {
+  if (!veLig()) return '';
+  const D = ligDados(), h = hojeISO();
+  const hojeN = ['limpeza', 'interesse'].reduce((s, l) => s + (D[l] || []).filter((x) => String(ligEst(l, x).ult?.feita_em || '').slice(0, 10) === h).length, 0);
+  const porLigar = (l) => (D[l] || []).filter((x) => ligEst(l, x).sit === 'hoje').length;
+  S.ligAba = S.ligAba || LS.get('ligAba', 'limpeza');
+  return `<div class="cartao" id="hoje-lig"><h2>📞 Ligações aos produtores</h2>
+    <div class="lin"><span>Produtores com ligação hoje</span><b>${num(hojeN)}</b></div>
+    ${filaLig().length ? `<p class="pequeno">📱 ${filaLig().length} <span>ligação(ões) no telefone, por enviar.</span></p>` : ''}
+    <div class="chips" id="lig-aba">
+      <button class="chip${S.ligAba === 'limpeza' ? ' on' : ''}" data-v="limpeza">🧹 <span>Limpeza dos campos</span> · <b>${num(porLigar('limpeza'))}</b></button>
+      <button class="chip${S.ligAba === 'interesse' ? ' on' : ''}" data-v="interesse">🌴 <span>Interesse em plantar</span> · <b>${num(porLigar('interesse'))}</b></button></div>
+    <p class="pequeno" style="margin:4px 0">${S.ligAba === 'limpeza' ? 'Produtores com a validação condicional ou só com o ponto (campo sujo): perguntar se já limparam. O prazo é 15/01.' : 'Produtores de 2025 e 2026 com boa sobrevivência das plantas: perguntar se querem plantar mais coco em 2027.'} <span>O número é dos que são para ligar hoje.</span></p>
+    <input id="lig-txt" type="search" placeholder="Produtor, PR ou comunidade" value="${esc(S.ligTxt || '')}" style="width:100%;margin:4px 0">
+    <div id="lig-lista">${listaLigHtml()}</div></div>`;
+}
+function ligarCartaoLig() {
+  document.querySelectorAll('#lig-aba .chip').forEach((b) => (b.onclick = () => { S.ligAba = b.dataset.v; LS.set('ligAba', S.ligAba); actHoje(); }));
+  const t = $('#lig-txt'); if (t) t.oninput = () => { S.ligTxt = t.value; $('#lig-lista').innerHTML = listaLigHtml(); };
+}
+function listaLigHtml() {
+  const l = S.ligAba || 'limpeza', t = normC(S.ligTxt || ''), D = ligDados();
+  const L = (D[l] || []).filter((x) => !t || normC(x.nome).includes(t) || normC(x.alvo).includes(t) || normC(x.comunidade).includes(t)).map((x) => ({ x, e: ligEst(l, x) }));
+  if (!L.length) return `<p class="pequeno">${(D[l] || []).length ? 'Nenhum produtor com esta procura.' : navigator.onLine ? 'A lista está vazia.' : 'Sem rede: a lista aparece quando abrir a app com rede.'}</p>`;
+  const item = ({ x, e }) => `<div class="item" onclick="ecraLigacao('${l}','${esc(x.alvo)}')"><div style="flex:1">
+      <div class="it-cab"><span class="nome sem-trad">${esc(x.nome)}</span>${e.n ? `<span class="tag">📞 ${e.n}</span>` : ''}</div>
+      <div class="sub"><span class="sem-trad">${esc(l === 'interesse' ? x.pr : codCand({ id: x.alvo, navuna_ref: null }))} · ${esc(x.comunidade)}</span>
+        ${l === 'limpeza' ? ` · ${x.so_ponto && x.estado !== 'condicional' ? '📍 <span>Só o ponto (campo sujo)</span>' : '⏳ <span>Condicional</span>'}` : ` · <span>Sobrevivência</span> ${Math.round((+x.taxa || 0) * 100)} %`}</div>
+      <div class="sub">${e.n ? `${fmtData(e.ult?.feita_em)} ${fmtHora(e.ult?.feita_em)}: ${resultadoLig(l, e.ult)}${e.ult?.local ? ' · 📱 <span>por enviar</span>' : ''}` : '<span>Ainda não ligou</span>'}</div>
+      <div class="it-tags">${e.prox && e.sit === 'depois' ? `<span class="tag">📅 <span>Ligar outra vez a</span> ${fmtData(e.prox)}</span>` : ''}${e.prox && e.sit === 'hoje' && e.n ? '<span class="tag" style="color:#c62828">📅 <span>Ligar outra vez hoje</span></span>' : ''}${!x.tem_telefone ? '<span class="tag" style="color:#c62828">Sem telefone</span>' : ''}${e.cand ? '<span class="tag" style="color:#1b5e20">🗂 <span>Nos campos candidatos 2027</span></span>' : ''}</div></div></div>`;
+  const g = (k) => L.filter((y) => y.e.sit === k), H = g('hoje'), Dp = g('depois'), F = g('feita');
+  const mais = (arr) => arr.slice(0, 150).map(item).join('') + (arr.length > 150 ? '<p class="pequeno">Use a procura para ver os outros.</p>' : '');
+  return `<h3 style="font-size:15px;margin:8px 0 4px"><span>Para ligar hoje</span> (${H.length})</h3>${H.length ? mais(H) : '<p class="pequeno">Nenhum.</p>'}
+    ${Dp.length ? `<details><summary><b><span>Ligar mais tarde</span> (${Dp.length})</b></summary>${mais(Dp.sort((a, b) => (a.e.prox < b.e.prox ? -1 : 1)))}</details>` : ''}
+    ${F.length ? `<details><summary><b><span>Ligação feita</span> (${F.length})</b></summary>${mais(F)}</details>` : ''}`;
+}
+// ecrã da ligação: guião aprovado pelo Valdo (07/12/2026: «Está perfeito.»)
+function ecraLigacao(lista, alvo) {
+  const x = (ligDados()[lista] || []).find((y) => y.alvo === alvo); if (!x) return;
+  const e = ligEst(lista, x), eu = String(S.perfil?.nome || '').split(' ')[0] || 'Janisse';
+  S.lg = { lista, alvo, cont: null, r: {} };
+  const ctx = lista === 'limpeza'
+    ? `<div class="lin"><span>Situação</span><b>${x.so_ponto && x.estado !== 'condicional' ? '📍 <span>Só o ponto (campo sujo)</span>' : '⏳ <span>Condicional</span>'}</b></div>
+       ${x.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(x.condicao)}</b></div>` : x.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, x.motivo)}</b></div>` : ''}
+       <div class="lin"><span>Visita do técnico</span><b>${fmtData(x.visita_em)} · <span class="sem-trad">${esc(x.visita_por || '—')}</span></b></div>`
+    : `<div class="lin"><span>Sobrevivência das plantas</span><b>${Math.round((+x.taxa || 0) * 100)} %</b></div>
+       ${x.vivas != null ? `<div class="lin"><span>Plantas vivas</span><b>${num(x.vivas)}</b></div>` : ''}
+       <div class="lin"><span>Lista do M&E</span><b>${x.fase === 1 ? '≥ 85 %' : '75–85 %'}</b></div>`;
+  folha(`<h2>📞 <span class="sem-trad">${esc(x.nome)}</span></h2>
+    <p class="pequeno sem-trad" style="margin:0 0 6px">${esc(lista === 'interesse' ? x.pr : x.alvo)} · ${esc(x.comunidade)}</p>
+    <div class="cartao">${ctx}<div class="lin"><span>Ligações</span><b>${e.n}${e.n ? ` · <span>última</span> ${fmtData(e.ult?.feita_em)}: ${resultadoLig(lista, e.ult)}` : ''}</b></div></div>
+    ${x.telefone ? `<a class="btn" href="tel:${telLink(x.telefone)}" style="display:block;text-align:center;text-decoration:none">📞 <span>Ligar</span> <span class="sem-trad">${esc(x.telefone)}</span></a>`
+      : !x.tem_telefone ? '<div class="msg erro">Sem telefone na lista.</div>' : ''}
+    ${registaLig() ? `<h3 style="font-size:15px;margin:10px 0 4px">Abertura</h3>
+    <p class="guiao">«<span>Bom dia, fala a</span> <span class="sem-trad">${esc(eu)}</span>, <span>da JFS, projecto do coco. Falo com</span> <span class="sem-trad">${esc(x.nome)}</span>?»</p>
+    ${escolha('lg-cont', LIG_CONT)}
+    <div id="lg-q"></div>
+    <label><span>Observações</span><textarea id="lg-obs" rows="2"></textarea></label>
+    <div id="lg-msg"></div><button class="btn" id="lg-ok">Gravar a ligação</button>` : ''}
+    <button class="btn sec" onclick="fecharFolha();actHoje()">Fechar</button>`);
+  if (!registaLig()) return;
+  document.querySelectorAll('#lg-cont .chip').forEach((b) => (b.onclick = () => { S.lg.cont = b.dataset.v; document.querySelectorAll('#lg-cont .chip').forEach((y) => y.classList.toggle('on', y === b)); perguntasLig(); }));
+  $('#lg-ok').onclick = gravarLigacao;
+}
+function perguntasLig() {
+  const G = S.lg, x = (ligDados()[G.lista] || []).find((y) => y.alvo === G.alvo) || {}, r = G.r, d = $('#lg-q'); if (!d) return;
+  const q = (t) => `<p class="guiao" style="margin:10px 0 4px">«${/</.test(t) ? t : `<span>${t}</span>`}»</p>`, data = (id, v, min) => `<input type="date" id="${id}" value="${esc(v || '')}" min="${min || hojeISO()}" style="width:100%">`;
+  if (!G.cont) { d.innerHTML = ''; return; }
+  if (!atendeuLig(G.cont)) {
+    d.innerHTML = G.cont === 'numero_errado' ? '<div class="msg info">O número fica marcado como errado. A app não volta a pedir para ligar a este produtor.</div>'
+      : `<label><span>Ligar outra vez a</span>${data('lg-prox', G.prox || diaTrabSeguinte(hojeISO()))}</label>`;
+    const p = $('#lg-prox'); if (p) p.onchange = () => (G.prox = p.value);
+    return;
+  }
+  let h = ''; { const mm = $('#lg-msg'); if (mm) mm.innerHTML = ''; }
+  if (G.lista === 'limpeza') {
+    h += q(`<span>O técnico esteve no seu campo a</span> ${fmtData(x.visita_em)} <span>e disse que era preciso limpar. Já limpou?</span>`) + escolha('lg-limpou', LIG_LIMPOU);
+    if (['parte', 'nao'].includes(r.limpou)) h += q('Até quando acaba?') + data('lg-ate', r.ate) + `<p class="pequeno"><span>O prazo é</span> ${fmtData(CAND_PRAZO)}.</p>`;
+    if (r.limpou === 'sim') h += q('Em que dia pode estar no campo para o técnico confirmar?') + data('lg-dia', r.dia_tecnico !== 'qualquer' ? r.dia_tecnico : '') + escolha('lg-qq', [['qualquer', 'Qualquer dia']]);
+    h += q('Continua interessado em plantar coco em 2027?') + escolha('lg-int', LIG_INT);
+    if (r.interesse === 'nao') h += `<label><span>Porquê? (obrigatório)</span><input id="lg-porque" value="${esc(r.porque || '')}"></label>`;
+  } else {
+    h += q('As suas plantas de coco estão a sobreviver bem. Quer plantar mais coco em 2027?') + escolha('lg-quer', LIG_QUER);
+    if (r.quer === 'nao') { h += q('Porquê?') + escolha('lg-porq', LIG_PORQUE); if (r.porque === 'outro') h += `<label><span>Escreva porquê (obrigatório)</span><input id="lg-porqt" value="${esc(r.porque_texto || '')}"></label>`; }
+    if (r.quer === 'pensar') h += `<label><span>Voltar a ligar a</span>${data('lg-voltar', r.voltar)}</label>`;
+    if (r.quer === 'sim') h += q('Tem terreno novo para plantar?') + escolha('lg-ter', LIG_TERRENO) + q('Há água perto (rio, poço, furo)?') + escolha('lg-agua', LIG_AGUA) + q('Em que dia o técnico pode visitar?') + data('lg-vis', r.visita);
+  }
+  h += '<h3 style="font-size:15px;margin:10px 0 4px">Fecho</h3><p class="guiao">«<span>Obrigada. O técnico vai entrar em contacto.</span>»</p>';
+  d.innerHTML = h;
+  const ch = (id, k) => { document.querySelectorAll(`#${id} .chip`).forEach((b) => { b.classList.toggle('on', b.dataset.v === r[k]); b.onclick = () => { r[k] = b.dataset.v; perguntasLig(); }; }); };
+  ch('lg-limpou', 'limpou'); ch('lg-int', 'interesse'); ch('lg-quer', 'quer'); ch('lg-porq', 'porque'); ch('lg-ter', 'terreno'); ch('lg-agua', 'agua');
+  document.querySelectorAll('#lg-qq .chip').forEach((b) => { b.classList.toggle('on', r.dia_tecnico === 'qualquer'); b.onclick = () => { r.dia_tecnico = 'qualquer'; perguntasLig(); }; });
+  const inp = (id, k) => { const e = $('#' + id); if (e) e.oninput = e.onchange = () => { r[k] = e.value; if (k === 'dia_tecnico') document.querySelectorAll('#lg-qq .chip').forEach((b) => b.classList.remove('on')); }; };
+  inp('lg-ate', 'ate'); inp('lg-dia', 'dia_tecnico'); inp('lg-porque', 'porque'); inp('lg-porqt', 'porque_texto'); inp('lg-voltar', 'voltar'); inp('lg-vis', 'visita');
+}
+function gravarLigacao() {
+  const G = S.lg, r = G.r, m = (t) => { $('#lg-msg').innerHTML = `<div class="msg erro">${t}</div>`; return false; };
+  if (!G.cont) return m('Escolha quem atendeu.');
+  let resp = {};
+  if (atendeuLig(G.cont)) {
+    if (G.lista === 'limpeza') {
+      if (!r.limpou) return m('Responda se já limpou.');
+      if (['parte', 'nao'].includes(r.limpou) && !r.ate) return m('Escreva até quando acaba de limpar.');
+      if (r.limpou === 'sim' && !r.dia_tecnico) return m('Escolha o dia em que o técnico pode confirmar (ou «Qualquer dia»).');
+      if (!r.interesse) return m('Responda se continua interessado.');
+      if (r.interesse === 'nao' && String(r.porque || '').trim().length < 3) return m('Escreva porque não continua interessado.');
+      resp = { limpou: r.limpou, interesse: r.interesse };
+      if (['parte', 'nao'].includes(r.limpou)) resp.ate = r.ate;
+      if (r.limpou === 'sim') resp.dia_tecnico = r.dia_tecnico;
+      if (r.interesse === 'nao') resp.porque = r.porque.trim();
+    } else {
+      if (!r.quer) return m('Responda se quer plantar mais coco.');
+      if (r.quer === 'nao' && !r.porque) return m('Escolha porque não quer.');
+      if (r.quer === 'nao' && r.porque === 'outro' && String(r.porque_texto || '').trim().length < 3) return m('Escreva porque não quer.');
+      if (r.quer === 'pensar' && !r.voltar) return m('Escolha o dia para voltar a ligar.');
+      if (r.quer === 'sim' && (!r.terreno || !r.agua)) return m('Responda às perguntas do terreno e da água.');
+      if (r.quer === 'sim' && !r.visita) return m('Escolha o dia em que o técnico pode visitar.');
+      resp = { quer: r.quer };
+      if (r.quer === 'nao') { resp.porque = r.porque; if (r.porque === 'outro') resp.porque_texto = r.porque_texto.trim(); }
+      if (r.quer === 'pensar') resp.voltar = r.voltar;
+      if (r.quer === 'sim') Object.assign(resp, { terreno: r.terreno, agua: r.agua, visita: r.visita });
+    }
+  }
+  const y = { id: crypto.randomUUID(), lista: G.lista, alvo: G.alvo, contacto: G.cont, respostas: resp, feita_em: new Date().toISOString(),
+    proxima: !atendeuLig(G.cont) && G.cont !== 'numero_errado' ? (G.prox || diaTrabSeguinte(hojeISO())) : null, observacao: $('#lg-obs').value.trim() || null };
+  const f = filaLig(); f.push(y); LS.set('filaLig', f);
+  fecharFolha(); actHoje(); actSync();
+  aviso(G.lista === 'interesse' && resp.quer === 'sim' ? '✓ Ligação gravada. O produtor entra nos campos candidatos 2027 para validar.' : '✓ Ligação gravada.', 'ok');
+  if (navigator.onLine) sincronizar(true);
+}
+async function enviarLig() {
+  for (const x of filaLig()) {
+    const { _recusa, ...p } = x;
+    const r = await sb.rpc('gravar_ligacao', { p });
+    if (r.error && erroPassageiro(r.error)) return r.error.message;
+    if (r.error) { marcarRecusa('filaLig', x, r.error, 'ligacoes'); continue; }
+    LS.set('filaLig', filaLig().filter((y) => y.id !== x.id)); S._ligEnv = true;
+    if (r.data?.candidato) S._candEnv = true;
+  }
+  if (S._ligEnv) { S._ligEnv = false; carregarLig(true).then(() => { if (souLig() && $('#hoje-lig')) actHoje(); }).catch(() => {}); }
+  if (S._candEnv) { S._candEnv = false; carregarCands(true).catch(() => {}); }
+  return null;
+}
+// técnico e supervisor: produtores da lista A que disseram por telefone que já limparam (confirmar no terreno e validar)
+async function carregarLigLimpos() {
+  if (!['tecnico', 'supervisor', 'gestor', 'director', 'me'].includes(S.perfil?.papel) || !navigator.onLine) return;
+  const r = await sb.rpc('ligacoes_limpos'); if (!r.error && Array.isArray(r.data)) LS.set('ligLimpos', r.data);
+}
+// sai da lista logo que haja uma visita do técnico no telefone depois da ligação
+const ligLimpos = () => (LS.get('ligLimpos', []) || []).filter((x) => !filaCand().some((y) => y.op === 'reg' && y.tipo === 'tecnico' && y.candidato_id === x.candidato_id && y.feito_em > x.feita_em));
+const itemLimpoMD = (x) => `<div class="item" onclick="fichaCandidato('${esc(x.candidato_id)}')"><div style="flex:1"><div class="nome sem-trad">${esc(x.nome)}</div>
+  <div class="sub"><span class="sem-trad">${esc(x.comunidade)}</span> · 📞 ${fmtData(x.feita_em)} · <span>Pode estar no campo</span>: ${x.dia_tecnico === 'qualquer' ? '<span>qualquer dia</span>' : x.dia_tecnico ? fmtData(x.dia_tecnico) : '—'}</div></div></div>`;
+// histórico das ligações na ficha do campo candidato (sem telefones)
+async function histLigCand(id) {
+  const d = $('#cd-lig'); if (!d || !navigator.onLine) return;
+  let L = []; try { const r = await sb.rpc('ligacoes_candidato', { p_cand: id }); if (!r.error && Array.isArray(r.data)) L = r.data; } catch {}
+  if (!$('#cd-lig') || !L.length) return;
+  $('#cd-lig').innerHTML = '<h3 style="font-size:15px;margin:10px 0 4px">📞 Ligações ao produtor</h3>' + L.map((l) => {
+    const r = l.respostas || {}, det = [];
+    if (l.lista === 'limpeza' && atendeuLig(l.contacto)) {
+      det.push(`<span>Limpou</span>: <b>${txtOp(LIG_LIMPOU, r.limpou)}</b>`); if (r.ate) det.push(`<span>Acaba até</span> ${fmtData(r.ate)}`);
+      if (r.dia_tecnico) det.push(`<span>Pode estar no campo</span>: ${r.dia_tecnico === 'qualquer' ? '<span>qualquer dia</span>' : fmtData(r.dia_tecnico)}`);
+      det.push(`<span>Continua interessado</span>: <b>${txtOp(LIG_INT, r.interesse)}</b>${r.porque ? ` (<span class="sem-trad">${esc(r.porque)}</span>)` : ''}`);
+    } else if (atendeuLig(l.contacto)) {
+      det.push(`<span>Quer plantar mais coco em 2027</span>: <b>${txtOp(LIG_QUER, r.quer)}</b>`);
+      if (r.terreno) det.push(`<span>Terreno novo</span>: ${txtOp(LIG_TERRENO, r.terreno)}`); if (r.agua) det.push(`<span>Água perto</span>: ${txtOp(LIG_AGUA, r.agua)}`);
+      if (r.visita) det.push(`<span>Visita do técnico</span>: ${fmtData(r.visita)}`);
+    }
+    return `<div class="cartao"><p class="pequeno" style="margin:0"><b>${fmtData(l.feita_em)} ${fmtHora(l.feita_em)}</b> · <span class="sem-trad">${esc(l.quem || '—')}</span> · ${txtOp(LIG_CONT, l.contacto)}</p>
+      ${det.map((t) => `<div class="pequeno">${t}</div>`).join('')}${l.observacao ? `<p class="pequeno sem-trad" style="margin:2px 0">${esc(l.observacao)}</p>` : ''}</div>`;
+  }).join('');
 }
 // ---------- v341 (06/12/2026, Valdo: «Podes colocar isto na app, para podermos acompanhar o trabalho do Alafo?»): acompanhamento
 // individual de um activista até uma data, com as metas do email ao Raul (presença e horário em campo, validações preliminares por
@@ -7007,7 +7242,7 @@ function explicaRecusa(r) {
 }
 const NOMES_FILA = { fila: 'Rega', filaJ: 'Início do dia', filaChuva: 'Chuva', filaAct: 'Cava-roda e mulching', filaPlt: 'Plantio', filaMudas: 'Chegada das mudas',
   filaQueim: 'Queimada', filaAcomp: 'Acompanhamento', filaMorb: 'Inventário de plantas mórbidas', filaSug: 'Sugestão', filaMan: 'Manutenção', filaCoq: 'Coqueiro',
-  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaEvid: 'Trabalho na área de expansão', filaCand: 'Validação dos campos 2027', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
+  filaMed: 'Medição com a vara', filaExp: 'Avaliação da área de expansão', filaEvid: 'Trabalho na área de expansão', filaCand: 'Validação dos campos 2027', filaLig: 'Ligação ao produtor', filaRecG: 'Recontagem (pedido ou validação)', filaRec: 'Recontagem das plantas', filaMon: 'Monitoria' };
 function linhaRecusado({ fila, x }) {
   const r = x._recusa, a = x.area_id ? (S.areas || []).find((y) => y.id === x.area_id) : null;
   const tipo = NOMES_FILA[fila] || 'Alteração';
@@ -7498,6 +7733,11 @@ async function desenharHoje(o) {
   const guardado = LS.get('hojeHtml');
   if (guardado && guardado.d === h && guardado.p === papel && !$('#hoje').innerHTML.trim()) $('#hoje').innerHTML = guardado.html;
   let html = `<div class="cartao"><h2>Hoje · ${fmtData(h)}</h2>`;
+  if (souLig()) {                                        // v350: ligações aos produtores (Janisse Passar)
+    $('#hoje').innerHTML = cartaoMensagens() + cartaoAvisosPush() + cartaoLigacoes(); ligarCartaoLig();
+    if (rede) { await carregarLig(!auto); if (!velho()) { $('#hoje').innerHTML = cartaoMensagens() + cartaoAvisosPush() + cartaoLigacoes(); ligarCartaoLig(); } }
+    return;
+  }
   if (souOficial()) {                                    // oficial de M&E: só as recontagens (18/10/2026, Valdo)
     $('#hoje').innerHTML = cartaoMensagens() + cartaoAvisosPush() + cartaoRecontagensHoje();
     if (rede) { await carregarRecontagens(!auto); if (!velho()) $('#hoje').innerHTML = cartaoMensagens() + cartaoAvisosPush() + cartaoRecontagensHoje(); }
@@ -9277,7 +9517,7 @@ function redesenharAvisosPush() {
 }
 // Gestão › ✉️ Mensagens (só o gestor principal)
 const enviaMensagens = () => S.perfil?.papel === 'gestor' && S.perfil?.gere_acessos === true && !S.perfil?.so_teste && !window.DEMO;
-const PAPEL_MSG = { activista: 'Activista', tecnico: 'Técnico', supervisor: 'Supervisor', gestor: 'Gestor', director: 'Director', me: 'M&E', oficial_me: 'Oficial de M&E', cliente: 'Cliente', chefe_manutencao: 'Chefe de manutenção' };
+const PAPEL_MSG = { activista: 'Activista', tecnico: 'Técnico', supervisor: 'Supervisor', gestor: 'Gestor', director: 'Director', me: 'M&E', oficial_me: 'Oficial de M&E', ligacoes: 'Ligações', cliente: 'Cliente', chefe_manutencao: 'Chefe de manutenção' };
 async function cartaoMensagensGestao() {
   const el = $('#g-msg'); if (!el) return;
   const [d, e] = await Promise.all([sb.rpc('destinatarios_mensagem'), sb.rpc('mensagens_enviadas'), carregarMensagens()]);
@@ -9509,6 +9749,7 @@ async function carregarMeuDia() {
   if (!cn.error) LS.set('corrNome', Array.isArray(cn.data) ? cn.data : []);
   if (!ma.error) LS.set('motivosAnt', Array.isArray(ma.data) ? ma.data : []);   // v224
   if (!mx.error) LS.set('metaExpl', Array.isArray(mx.data) ? mx.data : []);   // v226
+  await carregarLigLimpos().catch(() => {});   // v350
   guardarDiasAnteriores();   // v249: sem esperar
 }
 // v197 (02/11/2026, Valdo: "Muda, mas o técnico e supervisor devem confirmar. Cria esta confirmação obrigatória"): correcção do nome
@@ -9865,6 +10106,8 @@ function cartaoMeuDia() {
       <div class="sub"><span>Técnico</span>: ${x.tecnico_em ? `✓ <span class="sem-trad">${esc(x.tecnico_nome || '')}</span>` : '<span>por confirmar</span>'} · <span>Supervisor</span>: ${x.supervisor_em ? `✓ <span class="sem-trad">${esc(x.supervisor_nome || '')}</span>` : '<span>por confirmar</span>'}</div>
       ${x.posso ? `<div class="chips"><button class="chip" onclick="ecraCorrNome('${esc(x.id)}')">✓ Confirmar ou recusar</button></div>` : ''}</div>`).join('')]);
   // v250: planos das equipas que esperam pela minha aprovação (só aparece quando há)
+  { const lg = ligLimpos(); if (lg.length) L.push(['lg', 'Produtores que dizem que já limparam o campo', lg.length, 'a',
+    lg.map(itemLimpoMD).join('') + '<p class="pequeno">Disseram por telefone que o campo já está limpo. Confirme no terreno e registe a visita na validação dos campos 2027.</p>']); }   // v350
   { const pm = planosPorMim(); if (pm.length) L.push(['pl', 'Planos das equipas por aprovar', pm.length, 'a',
     '<p class="pequeno">O plano propõe a ordem dos campos, dia a dia, na ronda que a equipa está a fazer. Aprove-o ou recuse-o com o motivo.</p>' + pm.map(itemPlano).join('')]); }
   // v256: apoio entre equipas sugerido pela app (só o supervisor: é ele que aprova)
@@ -10532,6 +10775,7 @@ function mostrarApp() {
   document.querySelectorAll('.leg-morb').forEach((x) => { x.style.display = VER_MORB.includes(papel) ? '' : 'none'; });
   const cliente = papel === 'cliente';                     // cliente: Mapa, Campos e Painel, só para ver (15/10/2026, Valdo)
   document.querySelectorAll('#nav button').forEach((b) => { if (b.dataset.e === 'hoje') b.style.display = cliente ? 'none' : ''; });
+  if (souLig()) document.querySelectorAll('#nav button').forEach((b) => { if (['mapa', 'lista', 'painel'].includes(b.dataset.e)) b.style.display = 'none'; });   // v350: só a lista das ligações
   $('#h-sync').style.display = cliente ? 'none' : '';
   // desde 18/10/2026 (Valdo) o servidor só manda ao activista os seus campos: o filtro "As minhas / Todas" deixa de ter sentido
   const lp = ['supervisor', 'tecnico'].includes(papel);
@@ -10559,6 +10803,7 @@ function mostrarApp() {
   const emCurso = LS.get('emCurso');
   if (cliente) { mudar('painel'); return; }
   if (souOficial()) { mudar('hoje'); return; }           // oficial de M&E: abre nas recontagens
+  if (souLig()) { mudar('hoje'); return; }               // v350: ligações aos produtores
   if (emCurso) abrirFicha(emCurso.area_id, '<div class="msg info">Tem uma rega em curso.</div>');
   else if (souActivista() && S.perfil.activista_id && !jornadaHoje()) ecraJornada();
 }
@@ -10609,6 +10854,7 @@ const DEMO_FUNCOES = [
   ['tecnico', 'Técnico', 'Campos das suas equipas, Hoje com as equipas, monitoria por amostragem, pedir recontagens, painel.'],
   ['supervisor', 'Supervisor', 'O mesmo que o técnico, para todas as equipas que supervisiona; atribuir campos.'],
   ['oficial_me', 'Oficial de M&E', 'Só as recontagens que lhe foram encaminhadas: contar, fotografias e declaração.'],
+  ['ligacoes', 'Ligações (call center)', 'Listas de produtores para ligar: limpeza dos campos candidatos 2027 e interesse em plantar; guião e registo de cada ligação.'],
   ['me', 'M&E', 'Encaminhar recontagens aos oficiais e validá-las; ver tudo; painel.'],
   ['director', 'Director', 'Vê todos os campos, a rega do dia, os percursos e o painel; não regista.'],
   ['cliente', 'Cliente / administração', 'Mapa, fichas dos campos (só leitura) e painel.'],
