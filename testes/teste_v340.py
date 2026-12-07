@@ -36,14 +36,17 @@ with sync_playwright() as p:
     pg.evaluate(f"rascGuardar('rascCand', {{ med: window.__MED }}); ecraRegCand('{alvo}', 'nao_validado', rascLer('rascCand'))"); pg.wait_for_timeout(500)
     pg.click("#rc-ok"); pg.wait_for_timeout(400)
     passo("7 sem fotografia não grava", len(pg.evaluate("LS.get('filaCand', [])")) == 0)
-    pg.evaluate(FOTO); pg.wait_for_timeout(200); pg.click("#rc-ok"); pg.wait_for_timeout(800)
+    pg.evaluate(FOTO); pg.wait_for_timeout(200)
+    for k, v in (("agua", "sim"), ("limpo", "sim"), ("queimada", "nao"), ("corte", "sim")): pg.click(f"#rc-k-{k} .chip[data-v='{v}']")   # v348
+    pg.click("#rc-ok"); pg.wait_for_timeout(800)
     f = pg.evaluate("LS.get('filaCand', [])")
     passo("8 gravado com polígono, motivo e GPS dentro", len(f) == 1 and f[0]["estado"] == "nao_validado" and f[0]["motivo"] == "corte_arvores" and f[0]["dist_m"] == 0 and f[0]["poligono"], str(f[:1])[:160])
     # condicional
     alvo2 = pg.evaluate("candsTodos()[0].id")
-    pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo2}', estado: 'condicional', pos: window.__POS }}); ecraRegCand('{alvo2}', 'condicional', rascLer('rascCand'))"); pg.wait_for_timeout(500)
+    pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo2}', estado: 'condicional', pos: window.__POS, med: window.__MED }}); ecraRegCand('{alvo2}', 'condicional', rascLer('rascCand'))"); pg.wait_for_timeout(500)
     pg.evaluate(FOTO); pg.click("#rc-ok"); pg.wait_for_timeout(400)
     ok1 = len(pg.evaluate("LS.get('filaCand', [])")) == 1
+    for k, v in (("agua", "sim"), ("limpo", "parte"), ("queimada", "nao"), ("corte", "nao")): pg.click(f"#rc-k-{k} .chip[data-v='{v}']")   # v348
     pg.fill("#rc-cnd", "Limpar a parte norte até ao fim do mês"); pg.click("#rc-ok"); pg.wait_for_timeout(800)
     f = pg.evaluate("LS.get('filaCand', [])")
     passo("9 condicional só com a condição escrita", ok1 and len(f) == 2 and f[1]["condicao"].startswith("Limpar"))
