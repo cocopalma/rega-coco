@@ -31,4 +31,5 @@ Regras do Valdo (07/12/2026):
 
 ## Cargas feitas
 - 05/12/2026: 14 campos (à mão).
-- 07/12/2026: Mbuizi, Raul: Pr228613 (2), Pr228921, Pr228380, Pr228051 (2) + limite novo do Pr228761. KML em `03_dados_dalmar/20261207_navuna_kml/`.
+- 07/12/2026: Mbuizi, Raul: Pr228613 (2), Pr228921, Pr228380, Pr228051 (2) + limite novo do Pr228761; Shella: Pr228081, Pr20412550 (Olumbe), Pr9812186, Pr33412186, Pr395271 (Namanengo); Nuro: Pr9712550, Pr9712551 (Mondlane); Essumaila: Pr2204551 (Farol). KML em `03_dados_dalmar/20261207_navuna_kml/`.
+- Medidos a 07/12 que NÃO vinham no KML exportado às 22:48 (não carregados; ver na próxima exportação): Nuro Pr9812254; Gelson Pr9812550, Pr9812551, Pr9812552 (Farol); Essumaila Pr33412532, Pr33412533, Pr33412550, Pr33412551 (Farol).
