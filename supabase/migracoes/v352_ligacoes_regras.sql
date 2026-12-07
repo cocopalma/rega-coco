@@ -47,7 +47,7 @@ as $function$
   with u as (
     select distinct on (r.candidato_id) r.candidato_id, r.estado, r.motivo, r.id, r.feito_em
       from public.candidatos_registos r
-     where not r.removido and (r.tipo = 'tecnico' or r.aprovacao = 'aprovado')
+     where not r.removido and (r.tipo in ('tecnico', 'navuna') or r.aprovacao = 'aprovado')
      order by r.candidato_id, coalesce(r.aprovado_em, r.feito_em) desc
   ), pz as (select coalesce((select valor #>> '{}' from public.config where chave = 'candidatos_prazo_condicional'), '2027-01-15')::date d)
   select u.candidato_id, u.estado, u.motivo, u.id, u.feito_em,
@@ -421,3 +421,77 @@ as $function$
 $function$;
 revoke all on function public.painel_candidatos_mudas() from public, anon;
 grant execute on function public.painel_candidatos_mudas() to authenticated;
+
+-- ============================================================================================
+-- Campos medidos no NAVUNA contam como validados (Valdo, 07/12/2026: «O que os técnicos fazem, já é validação dos aspectos
+-- agronómicos»; o «Pendente» do NAVUNA é a verificação de sobreposição feita pelo IT). Cada candidato com um campo de 2027
+-- carregado do NAVUNA recebe um registo «navuna» (validado), em nome de quem mediu, com a data da medição. Não tem GPS nem
+-- fotografias: não conta como visita (plano de melhoria, presença). O técnico continua a preencher a ficha na app (histórico).
+-- Um registo do técnico mais recente (condicional, não validado) passa à frente.
+alter table public.candidatos_registos drop constraint if exists candidatos_registos_tipo_check;
+alter table public.candidatos_registos add constraint candidatos_registos_tipo_check check (tipo in ('tecnico', 'preliminar', 'navuna'));
+
+-- perfil de quem mediu, pelo nome escrito na fonte («Nuro Culete» → «Nuro Antonio Culete»; «Gelson» → «Gelson Manuel …»)
+create or replace function privado.perfil_por_nome(p_nome text)
+ returns uuid language sql stable set search_path to ''
+as $$
+  select p.id from public.perfis p
+   where trim(p_nome) <> ''
+     and lower(split_part(p.nome, ' ', 1)) = lower(split_part(trim(p_nome), ' ', 1))
+     and (strpos(trim(p_nome), ' ') = 0 or p.nome ilike '%' || regexp_replace(trim(p_nome), '^.* ', '') || '%')
+   order by (p.papel in ('tecnico', 'supervisor', 'gestor')) desc, p.nome limit 1
+$$;
+
+create or replace function privado.cand_navuna_sync(p_cand text default null)
+ returns int language plpgsql security definer set search_path to ''
+as $$
+declare n int;
+begin
+  insert into public.candidatos_registos (id, candidato_id, tipo, estado, area_m2, observacao, feito_por, papel, feito_em)
+  select md5('navuna|' || x.cid)::uuid, x.cid, 'navuna', 'validado', x.m2,
+         'Validado no NAVUNA: ' || x.campos || ' medido a ' || to_char(x.d, 'DD/MM/YYYY') || ' por ' || x.quem || '.',
+         x.pf, coalesce((select papel from public.perfis where id = x.pf), 'tecnico'), (x.d + time '12:00') at time zone 'Africa/Maputo'
+    from (
+      select c.id cid, min(m.d) d, (array_agg(m.quem order by m.d))[1] quem, privado.perfil_por_nome((array_agg(m.quem order by m.d))[1]) pf,
+             string_agg(a.id, ', ' order by a.id) campos, sum(coalesce(nullif(a.area_m2, 0), privado.area_poligono_m2(a.poligono))) m2
+        from public.candidatos c
+        join public.areas a on a.campanha = 2027 and upper(a.id) like upper(coalesce(c.navuna_ref, c.id)) || '-%' and a.fonte ilike 'NAVUNA%'
+        cross join lateral (select to_date(substring(a.fonte from 'medida a ([0-9]{2}/[0-9]{2}/[0-9]{4})'), 'DD/MM/YYYY') d,
+                                   trim(substring(a.fonte from 'medida a [0-9/]+ por ([^(;]+)')) quem) m
+       where (p_cand is null or c.id = p_cand) and m.d is not null
+       group by c.id) x
+   where x.pf is not null
+     and not exists (select 1 from public.candidatos_registos r where r.candidato_id = x.cid and r.tipo = 'navuna')
+  on conflict (id) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function privado.cand_navuna_sync(text) from public, anon, authenticated;
+
+create or replace function privado.cand_navuna_trg()
+ returns trigger language plpgsql security definer set search_path to ''
+as $$
+declare c record;
+begin
+  if tg_table_name = 'candidatos' then perform privado.cand_navuna_sync(new.id);
+  elsif new.campanha = 2027 then
+    for c in select id from public.candidatos where upper(new.id) like upper(coalesce(navuna_ref, id)) || '-%' loop
+      perform privado.cand_navuna_sync(c.id);
+    end loop;
+  end if;
+  return null;
+end $$;
+drop trigger if exists cand_navuna on public.candidatos;
+create trigger cand_navuna after insert or update of navuna_ref on public.candidatos for each row execute function privado.cand_navuna_trg();
+drop trigger if exists cand_navuna on public.areas;
+create trigger cand_navuna after insert or update of campanha, fonte on public.areas for each row when (new.campanha = 2027) execute function privado.cand_navuna_trg();
+
+-- o activista também vê no histórico o registo da medição no NAVUNA
+do $do$
+declare d text := pg_get_functiondef('public.candidato_registos(text)'::regprocedure);
+begin
+  if strpos(d, 'or r.tipo = ''tecnico'')') = 0 then raise exception 'candidato_registos: texto não encontrado'; end if;
+  execute replace(d, 'or r.tipo = ''tecnico'')', 'or r.tipo in (''tecnico'', ''navuna''))');
+end $do$;
+
+select privado.cand_navuna_sync();

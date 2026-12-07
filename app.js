@@ -2753,6 +2753,7 @@ function fichaCandidato(id, msg = '') {
       ${c.data_lista ? `<div class="lin"><span>Lista de interessados</span><b>${fmtData(c.data_lista)}</b></div>` : ''}
       ${c.data_registo ? `<div class="lin"><span>Registo no NAVUNA</span><b>${fmtData(c.data_registo)}</b></div>` : ''}
       <div class="lin"><span>Polígono do NAVUNA</span><b>${c.area_id ? `<button class="chip" onclick="fecharFolha();abrirFicha('${esc(c.area_id)}')">📐 <span class="sem-trad">${esc(c.area_id)}</span></button>` : '<span>Ainda não chegou</span>'}</b></div></div>
+    ${c.ultimo?.tipo === 'navuna' ? `<div class="msg info">📐 <span>Validado pela medição no NAVUNA</span> (<span class="sem-trad">${esc(c.ultimo.quem || '—')}</span>, ${fmtData(c.ultimo.feito_em)}). ${act ? '' : '<span>Falta a ficha da visita na app: na próxima ida ao campo registe «✓ Validado», com a fotografia, para ficar o histórico.</span>'}</div>` : ''}
     ${!c.fase1 ? '<div class="msg info">Comunidade não prioritária: nesta fase não se valida.</div>' : ''}
     ${pend.length ? `<div class="msg info">📱 ${pend.length} <span>registo(s) no telefone, por enviar.</span></div>` : ''}
     ${registaCand() && c.fase1 ? (act
@@ -2779,7 +2780,7 @@ async function histCandidato(id) {
     const x = CAND_EST[r.estado] || CAND_EST.por_visitar, fora = r.dist_m > CAND_FORA_M;
     const F = (r.fotos || []).filter((c) => fotoVisivel(c));
     return `<div class="cartao" style="border-left:4px solid ${x[1]}">
-      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Validação preliminar do activista</span>' : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
+      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Validação preliminar do activista</span>' : r.tipo === 'navuna' ? '<span>Medição no NAVUNA</span>' : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
       <div class="lin"><span>${r.tipo === 'preliminar' ? 'Proposta' : 'Situação'}</span><b>${x[2]} <span>${x[0]}</span></b></div>
       ${r.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, r.motivo)}</b></div>` : ''}${r.motivo_texto ? `<p class="pequeno sem-trad" style="margin:0">${esc(r.motivo_texto)}</p>` : ''}
       ${r.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(r.condicao)}</b></div>` : ''}

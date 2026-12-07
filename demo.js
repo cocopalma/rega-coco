@@ -656,7 +656,7 @@
         .map(([id, nome, pri]) => ({ id, nome, comunidade: 'Exemplo Norte', data_registo: dia(9), data_lista: dia(12), data_engajamento: dia(20), prioritario: pri }));
       const R = DB.candReg || [];
       return DB.cand.map((c) => { const mine = R.filter((r) => r.candidato_id === c.id && !r.removido).sort((x, y) => (x.feito_em < y.feito_em ? 1 : -1));
-        const dec = mine.find((r) => r.tipo === 'tecnico' || r.aprovacao === 'aprovado');
+        const dec = mine.find((r) => r.tipo === 'tecnico' || r.tipo === 'navuna' || r.aprovacao === 'aprovado');
         return { ...c, engajamento_com: false, fase1: true, com_prioritaria: true, tecnico: NOMES.tecnico, supervisor: NOMES.supervisor, estado: dec?.estado || null, motivo: dec?.motivo || null, estado_em: dec?.feito_em || null,
           condicional_vencido: false, area_id: null, por_aprovar: mine.filter((r) => r.aprovacao === 'por_aprovar').length,
           ultimo: mine[0] ? { id: mine[0].id, tipo: mine[0].tipo, estado: mine[0].estado, feito_em: mine[0].feito_em, quem: mine[0].quem, aprovacao: mine[0].aprovacao, dist_m: mine[0].dist_m, meu: mine[0].papel === papel } : null }; });
