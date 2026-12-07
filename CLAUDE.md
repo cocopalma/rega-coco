@@ -1441,3 +1441,6 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 - Servidor (migração `v354_criterios_navuna`, cópia em `supabase/migracoes/`; testada com rollback): `privado.cand_criterios_ok(p_cand)` (registo do técnico ou preliminar aprovado com os 4 critérios); `candidatos_lista` devolve `navuna` {por, quem, em} e `criterios_ok`; `painel_candidatos` devolve `lista.validado_sem_criterios`, `por_comunidade[].validado_sem_criterios` e `sem_criterios` (por quem mediu). A 07/12: 16 validados, todos sem os 4 critérios (13 do NAVUNA: Raul 5, Essumaila 4, Nuro 2, Gelson 1, Shella 1).
 - Painel › Validação dos campos 2027: cartão «Validados sem os 4 critérios» e coluna na tabela por comunidade. `demo.js`: `navuna` e `criterios_ok`. Teste: `testes/teste_v354.py` (LING=en / sw); `teste_v353.py` actualizado (fotografia).
 
+
+## Cartão «Condicionais» no painel (v355, 07/12/2026, Valdo: «sim, e podes colocar… os que passam do prazo sem validação»)
+- Painel › Validação dos campos 2027: o cartão «Condicionais por confirmar» (só contava os condicionais com o prazo passado, e mostrava 0 com 2 condicionais) passou a «Condicionais» = nº de condicionais, com a linha «N com o prazo de limpeza passado, sem validação (15/01/2027)» a vermelho quando > 0 (`lista.condicional_vencido`). Só painel.
