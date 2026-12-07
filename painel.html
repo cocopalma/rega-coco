@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=353">
+<link rel="icon" href="icon-192.png?v=354">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -374,10 +374,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=353"></script>
-<script src="i18n.js?v=353"></script>
+<script src="i18n-sw.js?v=354"></script>
+<script src="i18n.js?v=354"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=353"></script>
+<script src="demo.js?v=354"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1282,6 +1282,7 @@ function desenharValidacao() {
   const PA = V.por_aprovar || [], hMed = PA.length ? [...PA.map((x) => +x.horas)].sort((a, b) => a - b)[Math.floor(PA.length / 2)] : null;
   $('#k-val').innerHTML = kpi('Campos da lista com decisão', pc(Li.decididos || 0, Li.fase1 || 0), `${num(Li.decididos || 0)} <span>de</span> ${num(Li.fase1 || 0)} <span>campos a validar nesta fase</span>`) +
     kpi('Validados', num(Li.validado || 0), `${num(Li.condicional || 0)} <span>condicionais</span> · ${num(Li.nao_validado || 0)} <span>não validados</span>`) +
+    (Li.validado_sem_criterios != null ? kpi('Validados sem os 4 critérios', num(Li.validado_sem_criterios || 0), `${num((Li.validado || 0) - (Li.validado_sem_criterios || 0))} <span>com os 4 critérios</span>${(V.sem_criterios || []).length ? ' · <span class="sem-trad">' + V.sem_criterios.map((x) => esc(x.nome || '—') + ' ' + num(x.n)).join(' · ') + '</span>' : ''}`) : '') +   // v354
     kpi('Condicionais por confirmar', num(Li.condicional_vencido || 0), '<span>depois de</span> ' + fmtData(V.prazo_condicional || '2027-01-15')) +
     kpi('Por visitar há mais de 7 dias', num(Li.por_visitar_7d || 0), '<span>campos sem nenhum registo</span>') +
     kpi('Preliminares por aprovar', num(PA.length), hMed != null ? `<span>à espera há</span> ${num(hMed)} h <span>(mediana)</span>` : '<span>nenhum</span>');
@@ -1307,8 +1308,8 @@ function desenharValidacao() {
   tabela('#t-val-s', [['Supervisor'], ['Técnicos'], ['Campos visitados pelos técnicos', 1], ['Meta da equipa', 1], ['%', 1], ['Visitados pelo supervisor', 1], ['Preliminares decididos', 1], ['Tempo até decidir (mediana)', 1]],
     [...sup.entries()].map(([s, T]) => { const vt = P.filter((p) => T.has(p.nome)).reduce((t, p) => t + p.visitados, 0), mt = meta * T.size, eu = P.find((p) => p.nome === s), d = [...T, s].map((n) => ap.get(n)).filter(Boolean);
       return [`<span class="sem-trad">${esc(s)}</span>`, `<span class="sem-trad">${esc([...T].join(', '))}</span>`, num(vt), num(mt), pc(vt, mt), num(eu?.visitados || 0), num(d.reduce((t, x) => t + x.decididos, 0)), d.length ? d.map((x) => num(x.horas_mediana) + ' h').join(' · ') : '—']; }));
-  tabela('#t-val-c', [['Comunidade'], ['Prioritária'], ['Campos', 1], ['A validar nesta fase', 1], ['Validados', 1], ['Condicionais', 1], ['Não validados', 1], ['Com decisão', 1]],
-    (V.por_comunidade || []).map((c) => [`<span class="sem-trad">${esc(c.comunidade)}</span>`, c.prioritaria ? 'Sim' : 'Não', num(c.total), num(c.fase1), num(c.validado), num(c.condicional), num(c.nao_validado), pc(c.validado + c.condicional + c.nao_validado, c.fase1)]));
+  tabela('#t-val-c', [['Comunidade'], ['Prioritária'], ['Campos', 1], ['A validar nesta fase', 1], ['Validados', 1], ['Validados sem os 4 critérios', 1], ['Condicionais', 1], ['Não validados', 1], ['Com decisão', 1]],
+    (V.por_comunidade || []).map((c) => [`<span class="sem-trad">${esc(c.comunidade)}</span>`, c.prioritaria ? 'Sim' : 'Não', num(c.total), num(c.fase1), num(c.validado), c.validado_sem_criterios ? `<b style="color:#c62828">${num(c.validado_sem_criterios)}</b>` : (c.validado_sem_criterios == null ? '—' : '0'), num(c.condicional), num(c.nao_validado), pc(c.validado + c.condicional + c.nao_validado, c.fase1)]));
   tabela('#t-val-a', [['Registado'], ['Comunidade'], ['Produtor'], ['Activista'], ['À espera há', 1]],
     PA.map((x) => [fmtData(x.feito_em), `<span class="sem-trad">${esc(x.comunidade)}</span>`, `<span class="sem-trad">${esc(x.nome)}</span>`, `<span class="sem-trad">${esc(x.quem || '')}</span>`, x.horas >= 24 ? `<b style="color:#c62828">${num(Math.floor(x.horas / 24))} d</b>` : num(x.horas) + ' h']));
   tabela('#t-val-w', [['Semana (segunda)'], ['Pessoa'], ['Função'], ['Campos visitados', 1], ['Meta (6 dias)', 1], ['Fora do campo', 1]],

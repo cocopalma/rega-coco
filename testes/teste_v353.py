@@ -26,10 +26,12 @@ with sync_playwright() as p:
     crit(pg, "nao", "sim", "nao", "nao")
     pg.evaluate("window.__conf = 0; window.__cm = []; window.confirm = (m) => { window.__conf++; window.__cm.push(m); return false; }"); pg.click("#rc-ok"); pg.wait_for_timeout(500)
     passo("3 critério mau: pergunta e «Cancelar» não grava", len(fila(pg)) == 0 and sum(1 for m in pg.evaluate("window.__cm") if m and "crit" in m.lower()) == 1, "")
+    pg.set_input_files("#rc-f", "/home/claude/rega-test/foto_teste.jpg"); pg.wait_for_timeout(2500)   # v354: fotografia obrigatória
     pg.click("#rc-k-agua .chip[data-v='sim']"); pg.click("#rc-ok"); pg.wait_for_timeout(800); f = fila(pg)
     passo("4 validado gravado com os critérios", len(f) == 1 and f[0]["criterios"] == {"agua": "sim", "limpo": "sim", "queimada": "nao", "corte": "nao"}, str(f)[:200])
     alvo2 = pg.evaluate("candsTodos()[1].id")
     pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo2}', estado: 'validado', pos: window.__POS }}); ecraRegCand('{alvo2}', 'validado', rascLer('rascCand'))"); pg.wait_for_timeout(500)
+    pg.set_input_files("#rc-f", "/home/claude/rega-test/foto_teste.jpg"); pg.wait_for_timeout(2500)
     crit(pg, "sim", "parte", "nao", "nao"); pg.evaluate("window.confirm = () => true"); pg.click("#rc-ok"); pg.wait_for_timeout(800); f = fila(pg)
     passo("5 critério mau confirmado: grava", len(f) == 2 and f[1]["criterios"]["limpo"] == "parte")
     pg.evaluate("enviarCand()"); pg.wait_for_timeout(1200); pg.evaluate(f"fichaCandidato('{alvo}')"); pg.wait_for_timeout(1500)
