@@ -33,10 +33,10 @@ with sync_playwright() as p:
     passo("5 número curto recusado", len(pg.evaluate("LS.get('filaLig', [])")) == 0 and pg.text_content("#lg-msg").strip() != "")
     pg.fill("#lg-tel", "84 123 4567"); pg.click("#lg-ok"); pg.wait_for_timeout(400)
     f = pg.evaluate("LS.get('filaLig', [])")
-    passo("6 número novo gravado e liga-se amanhã", len(f) == 1 and f[0].get("telefone_novo") == "841234567" and f[0].get("proxima") == "2026-12-08", str(f)[:200])
+    passo("6 número novo gravado e liga-se no mesmo dia", len(f) == 1 and f[0].get("telefone_novo") == "841234567" and f[0].get("proxima") == "2026-12-07", str(f)[:200])
     pg.evaluate("enviarLig()"); pg.wait_for_timeout(1200); pg.evaluate("mudar('hoje')"); pg.wait_for_timeout(800)
     e2 = pg.evaluate("ligEst('interesse', ligDados().interesse.find((x) => x.alvo === 'PRX100002'))")
-    passo("7 número novo por confirmar (não vai para visita)", e2["telNovo"] and e2["sit"] == "depois", str(e2)[:200])
+    passo("7 número novo por confirmar, para ligar hoje (não vai para visita)", e2["telNovo"] and e2["sit"] == "hoje", str(e2)[:200])
     # 3. «Sim» com a água longe
     lig_item(pg, "PRX100003"); pg.click("#lg-cont .chip[data-v='produtor']"); pg.click("#lg-quer .chip[data-v='sim']"); pg.wait_for_timeout(200)
     pg.click("#lg-ter .chip[data-v='limpo']"); pg.click("#lg-agua .chip[data-v='longe']"); pg.fill("#lg-vis", "2026-12-10"); pg.wait_for_timeout(200)

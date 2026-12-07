@@ -200,8 +200,8 @@ begin
     elsif v_lista = 'interesse' and v_r->>'quer' = 'pensar' then begin v_prox := nullif(v_r->>'voltar', '')::date; exception when others then v_prox := null; end;
     end if;
   end if;
-  -- número novo dado na ligação: liga-se para ele logo no dia seguinte
-  if v_tel <> '' and v_prox is null and not v_atendeu then v_prox := privado.dia_verif(v_hoje); end if;
+  -- número novo dado na ligação: pode ligar-se logo, no mesmo dia (Valdo: «Ou no mesmo dia»)
+  if v_tel <> '' and v_prox is null and not v_atendeu then v_prox := v_hoje; end if;
   if v_prox is not null and v_prox < v_hoje then v_prox := v_hoje; end if;
   if v_lista = 'interesse' and v_atendeu and v_r->>'quer' = 'sim' then
     select id into v_cand from public.candidatos where upper(id) = upper(o.pr) or upper(coalesce(navuna_ref, '')) = upper(o.pr) order by activo desc limit 1;

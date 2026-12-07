@@ -3164,7 +3164,7 @@ function perguntasLig() {
   if (!G.cont) { d.innerHTML = ''; return; }
   if (!atendeuLig(G.cont)) {
     const e = ligEst(G.lista, x), nTent = e.nsr + 1;   // v352: tentativa desta ligação
-    d.innerHTML = G.cont === 'numero_errado' ? '<div class="msg info">O número fica marcado como errado. O produtor vai para o activista visitar e actualizar o contacto. Se lhe deram outro número, escreva-o em baixo: liga-se para ele no dia seguinte.</div>'
+    d.innerHTML = G.cont === 'numero_errado' ? '<div class="msg info">O número fica marcado como errado. O produtor vai para o activista visitar e actualizar o contacto. Se lhe deram outro número, escreva-o em baixo: pode ligar-lhe logo, no mesmo dia.</div>'
       : `<p class="pequeno"><span>Tentativa sem resposta</span> ${nTent} <span>de</span> ${e.T}</p>${nTent >= e.T ? `<div class="msg info"><span>É a</span> ${e.T}.ª <span>tentativa sem resposta: o produtor vai para o activista visitar e actualizar o contacto.</span></div>` : ''}<label><span>Ligar outra vez a</span>${data('lg-prox', G.prox || diaTrabSeguinte(hojeISO()))}</label>`;
     const p = $('#lg-prox'); if (p) p.onchange = () => (G.prox = p.value);
     return;
@@ -3233,7 +3233,8 @@ function gravarLigacao() {
   if (tel && !telOkLig(tel)) return m('O número novo deve ter 9 a 12 algarismos.');
   const y = { id: crypto.randomUUID(), lista: G.lista, alvo: G.alvo, contacto: G.cont, respostas: resp, feita_em: new Date().toISOString(),
     proxima: !atendeuLig(G.cont) && G.cont !== 'numero_errado' ? (G.prox || diaTrabSeguinte(hojeISO())) : null, observacao: $('#lg-obs').value.trim() || null };
-  if (tel) { y.telefone_novo = tel.replace(/\D/g, ''); if (!y.proxima && !atendeuLig(G.cont)) y.proxima = diaTrabSeguinte(hojeISO()); }
+  // v352 (Valdo: «Ou no mesmo dia»): com um número novo pode ligar-se logo, no mesmo dia (salvo se a Janisse escolheu outra data)
+  if (tel) { y.telefone_novo = tel.replace(/\D/g, ''); if (!atendeuLig(G.cont)) y.proxima = G.prox || hojeISO(); }
   const f = filaLig(); f.push(y); LS.set('filaLig', f);
   fecharFolha(); actHoje(); actSync();
   aviso(G.lista === 'interesse' && resp.quer === 'sim' ? (prioLig(resp) ? '✓ Ligação gravada. O produtor entra nos campos candidatos 2027 como prioritário, para validar.' : '✓ Ligação gravada. O produtor entra nos campos candidatos 2027, mas não como prioritário (a água fica longe).') : '✓ Ligação gravada.', 'ok');
