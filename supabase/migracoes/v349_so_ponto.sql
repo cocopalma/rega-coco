@@ -110,12 +110,16 @@ end $function$;
 alter table public.candidatos add column if not exists criado_por uuid;
 alter table public.candidatos add column if not exists criado_em timestamptz;
 alter table public.candidatos add column if not exists navuna_ref text;
+alter table public.candidatos add column if not exists foto_bi text;
+alter table public.candidatos add column if not exists parecidos text[];
 
 create or replace function privado.nome_norm(t text) returns text language sql immutable set search_path to '' as $$
   select trim(regexp_replace(lower(translate(coalesce(t, ''), 'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç', 'AAAAAEEEEIIIIOOOOOUUUUCaaaaaeeeeiiiiooooouuuuc')), '\s+', ' ', 'g'))
 $$;
 
-create or replace function public.criar_candidato(p_id text, p_nome text, p_comunidade text)
+-- Nome igual ou parecido (Valdo, 07/12/2026): a app pergunta sempre se é a mesma pessoa. Nome igual na mesma comunidade (homónimos):
+-- só com a fotografia do BI do produtor (p_foto_bi). p_parecidos = candidatos que quem registou disse que não são esta pessoa.
+create or replace function public.criar_candidato(p_id text, p_nome text, p_comunidade text, p_foto_bi text default null, p_parecidos text[] default null)
  returns json language plpgsql security definer set search_path to ''
 as $function$
 declare v_papel text := privado.meu_papel(); v_nome text := trim(regexp_replace(coalesce(p_nome, ''), '\s+', ' ', 'g')); d record; v_quem text;
@@ -125,16 +129,18 @@ begin
   if exists (select 1 from public.candidatos where id = p_id) then return json_build_object('ja', true, 'id', p_id); end if;
   if length(v_nome) < 5 or array_length(string_to_array(v_nome, ' '), 1) < 2 then raise exception 'Escreva o nome completo do produtor'; end if;
   if not exists (select 1 from public.candidatos_comunidades where comunidade = p_comunidade) or p_comunidade = 'Muangaza' then raise exception 'Escolha a comunidade'; end if;
+  if p_foto_bi is not null and p_foto_bi not like auth.uid()::text || '/candbi-%' then raise exception 'Fotografia inválida'; end if;
   select id, nome into d from public.candidatos where activo and comunidade = p_comunidade and privado.nome_norm(nome) = privado.nome_norm(v_nome) limit 1;
-  if found then raise exception 'Este produtor já está na lista: % (%)', d.nome, d.id; end if;
+  if found and p_foto_bi is null then raise exception 'Há um produtor com o mesmo nome nesta comunidade: % (%). Se é outra pessoa, junte a fotografia do BI', d.nome, d.id; end if;
   select nome into v_quem from public.perfis where id = auth.uid();
-  insert into public.candidatos (id, nome, comunidade, data_registo, prioritario, fonte, activo, criado_por, criado_em)
+  insert into public.candidatos (id, nome, comunidade, data_registo, prioritario, fonte, activo, criado_por, criado_em, foto_bi, parecidos)
   values (p_id, v_nome, p_comunidade, (now() at time zone 'Africa/Maputo')::date, true,
-          'Agrotecnia: introduzido à mão por ' || coalesce(v_quem, '?') || ' (ainda não está no NAVUNA)', true, auth.uid(), now());
+          'Agrotecnia: introduzido à mão por ' || coalesce(v_quem, '?') || ' (ainda não está no NAVUNA)', true, auth.uid(), now(), p_foto_bi,
+          nullif(array(select x from unnest(coalesce(p_parecidos, '{}'::text[])) x where exists (select 1 from public.candidatos c where c.id = x)), '{}'::text[]));
   return json_build_object('ok', true, 'id', p_id);
 end $function$;
-revoke all on function public.criar_candidato(text, text, text) from public, anon;
-grant execute on function public.criar_candidato(text, text, text) to authenticated;
+revoke all on function public.criar_candidato(text, text, text, text, text[]) from public, anon;
+grant execute on function public.criar_candidato(text, text, text, text, text[]) to authenticated;
 
 create or replace function public.candidatos_comunidades_nomes()
  returns json language sql stable security definer set search_path to ''
@@ -166,7 +172,8 @@ begin
            (select json_build_object('id', r.id, 'tipo', r.tipo, 'estado', r.estado, 'feito_em', r.feito_em, 'quem', pr.nome, 'aprovacao', r.aprovacao, 'dist_m', r.dist_m, 'meu', r.feito_por = auth.uid())
               from public.candidatos_registos r left join public.perfis pr on pr.id = r.feito_por
              where r.candidato_id = c.id and not r.removido order by r.feito_em desc limit 1) ultimo,
-           c.criado_por is not null na_app, pc.nome criado_por_nome, c.criado_em, c.navuna_ref
+           c.criado_por is not null na_app, pc.nome criado_por_nome, c.criado_em, c.navuna_ref, c.parecidos,
+           case when v_papel in ('tecnico', 'supervisor', 'gestor') then c.foto_bi end foto_bi
       from public.candidatos c
       left join public.candidatos_comunidades cc on cc.comunidade = c.comunidade
       left join privado.cand_estado() e on e.candidato_id = c.id

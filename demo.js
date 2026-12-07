@@ -649,7 +649,10 @@
     },
     candidatos_comunidades_nomes: () => ['Exemplo Norte', 'Exemplo Sul'],
     criar_candidato: (a) => { if (!DB.cand) RPC.candidatos_lista(); if (DB.cand.some((c) => c.id === a.p_id)) return { ja: true, id: a.p_id };
-      DB.cand.push({ id: a.p_id, nome: a.p_nome, comunidade: a.p_comunidade, data_registo: dia(0), prioritario: true, na_app: true, criado_por_nome: NOMES[papel], criado_em: new Date().toISOString() }); return { ok: true, id: a.p_id }; },
+      const nn = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const ig = DB.cand.find((c) => c.comunidade === a.p_comunidade && nn(c.nome) === nn(a.p_nome));
+      if (ig && !a.p_foto_bi) throw new Error(`Há um produtor com o mesmo nome nesta comunidade: ${ig.nome} (${ig.id}). Se é outra pessoa, junte a fotografia do BI`);
+      DB.cand.push({ id: a.p_id, nome: a.p_nome, comunidade: a.p_comunidade, data_registo: dia(0), prioritario: true, na_app: true, criado_por_nome: NOMES[papel], criado_em: new Date().toISOString(), foto_bi: a.p_foto_bi || null, parecidos: a.p_parecidos || null }); return { ok: true, id: a.p_id }; },
     candidato_registos: (a) => (DB.candReg || []).filter((r) => r.candidato_id === a.p_cand && !r.removido).map((r) => ({ ...r, meu: r.papel === papel })).reverse(),
     gravar_candidato_registo: (a) => { const p = a.p; DB.candReg ||= []; if (DB.candReg.some((r) => r.id === p.id)) return { ja: true };
       const tipo = papel === 'activista' ? 'preliminar' : 'tecnico';

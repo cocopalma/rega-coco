@@ -2702,7 +2702,7 @@ function fichaCandidato(id, msg = '') {
   const pend = filaCand().filter((y) => y.op === 'reg' && y.candidato_id === id);
   folha(`${msg}<h2 class="sem-trad">${c.prioritario ? '⭐ ' : ''}${esc(c.nome)}</h2>
     <p class="pequeno sem-trad" style="margin:0 0 6px">${esc(codCand(c) === 'sem código NAVUNA' ? 'Sem código no NAVUNA' : codCand(c))} · ${esc(c.comunidade)}</p>
-    ${c.na_app ? `<div class="msg info">✍️ <span>Introduzido na app por</span> <span class="sem-trad">${esc(c.criado_por_nome || '—')}</span>${c.criado_em ? ' · ' + fmtData(c.criado_em) : ''}${c.local ? ' · 📱 <span>por enviar</span>' : ''}. ${c.navuna_ref ? '<span>Já está no NAVUNA.</span>' : '<span>Ainda não está no NAVUNA: quando for introduzido lá, o nome tem de ser igual a este.</span>'}</div>` : ''}
+    ${c.na_app ? `<div class="msg info">✍️ <span>Introduzido na app por</span> <span class="sem-trad">${esc(c.criado_por_nome || '—')}</span>${c.criado_em ? ' · ' + fmtData(c.criado_em) : ''}${c.local ? ' · 📱 <span>por enviar</span>' : ''}. ${c.navuna_ref ? '<span>Já está no NAVUNA.</span>' : '<span>Ainda não está no NAVUNA: quando for introduzido lá, o nome tem de ser igual a este.</span>'}${(c.parecidos || []).length ? `<br>⚠️ <span>Confirmado que é outra pessoa, diferente de:</span> <span class="sem-trad">${(c.parecidos || []).map((p) => { const y = candsTodos().find((z) => z.id === p); return esc(y ? y.nome + ' (' + y.comunidade + ')' : p); }).join(', ')}</span>` : ''}${c.foto_bi ? ` <button class="chip" onclick="verFoto('rega-fotos','${esc(c.foto_bi)}','📷 BI')">📷 <span>BI do produtor</span></button>` : c.tem_bi ? ' · 📷 <span>BI no telefone, por enviar</span>' : ''}</div>` : ''}
     <div class="cartao" style="border-left:5px solid ${x[1]}"><div class="lin"><span>Situação</span><b>${x[2]} <span>${x[0]}</span></b></div>
       ${e.vencido ? `<p class="pequeno" style="margin:2px 0;color:#c62828">O prazo de limpeza (${fmtData(CAND_PRAZO)}) passou sem nova visita: conta como não validado.</p>` : ''}
       ${e.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, e.motivo)}</b></div>` : ''}
@@ -2897,34 +2897,58 @@ async function ecraNovoCand() {
     <label>Comunidade (obrigatório)<select id="nc-com"><option value="">— Escolha a comunidade —</option>${coms.map((c) => `<option class="sem-trad">${esc(c)}</option>`).join('')}</select></label>
     <div id="nc-par"></div><div id="nc-msg"></div>
     <button class="btn" id="nc-ok">Gravar</button><button class="btn sec" onclick="ecraCandidatos()">Cancelar</button>`);
+  // v349 (07/12/2026, Valdo): nome igual ou parecido: pergunta sempre se é a mesma pessoa. Noutra comunidade basta responder;
+  // na mesma comunidade (podem ser homónimos) é preciso a fotografia do BI do produtor para provar que é outra pessoa.
+  S.nc = { resp: null, bi: null };
   const pal = (t) => normC(t).split(/\s+/).filter((p) => p.length > 2);
   const parecidos = () => {
-    const n = $('#nc-nome').value.trim(), com = $('#nc-com').value, P = pal(n); if (P.length < 2) return [];
-    return candsTodos().filter((c) => (!com || c.comunidade === com) && (normC(c.nome) === normC(n) || pal(c.nome).filter((p) => P.includes(p)).length >= 2)).slice(0, 6);
+    const n = $('#nc-nome').value.trim(), P = pal(n); if (P.length < 2) return [];
+    return candsTodos().filter((c) => normC(c.nome) === normC(n) || pal(c.nome).filter((p) => P.includes(p)).length >= 2).slice(0, 8);
   };
-  const ver = () => { const L = parecidos(); $('#nc-par').innerHTML = L.length ? `<div class="msg info"><span>Já há na lista produtores com nome parecido. Se for o mesmo, abra-o em vez de criar outro:</span>${L.map((c) => `<div><button class="chip sem-trad" onclick="fichaCandidato('${esc(c.id)}')">${esc(c.nome)} · ${esc(codCand(c))} · ${esc(c.comunidade)}</button></div>`).join('')}</div>` : ''; };
-  $('#nc-nome').addEventListener('input', ver); $('#nc-com').onchange = ver;
-  $('#nc-ok').onclick = () => {
+  const ver = () => {
+    const L = parecidos(), com = $('#nc-com').value, mesma = L.filter((c) => c.comunidade === com);
+    if (!L.length) { S.nc.resp = null; $('#nc-par').innerHTML = ''; return; }
+    $('#nc-par').innerHTML = `<div class="msg info" id="nc-perg"><b>Já há produtores com nome igual ou parecido. É a mesma pessoa?</b>
+      ${L.map((c) => `<div style="margin-top:6px"><span class="sem-trad">${esc(c.nome)} · ${esc(codCand(c))} · ${esc(c.comunidade)}</span>${c.comunidade === com ? ' <span class="tag" style="color:#c62828">mesma comunidade</span>' : ''}<br><button class="chip nc-sim" data-id="${esc(c.id)}">✓ Sim, é esta pessoa: abrir</button></div>`).join('')}
+      <button class="chip${S.nc.resp === 'outra' ? ' on' : ''}" id="nc-outra" style="margin-top:8px">✗ Não, é outra pessoa</button></div>
+      <div id="nc-bi-d" ${S.nc.resp === 'outra' && mesma.length ? '' : 'hidden'}><p class="pequeno" style="margin:6px 0 2px">⚠️ <span>Há um produtor com nome igual ou parecido nesta comunidade. Para provar que é outra pessoa, tire a fotografia do BI do produtor.</span></p>
+        ${campoFoto('nc-bi', 'Fotografia do BI do produtor (obrigatória)')}<img id="nc-bi-prev" alt="" style="display:${S.nc.bi ? '' : 'none'};width:100%;max-height:160px;object-fit:contain;border-radius:8px;margin-top:6px"></div>`;
+    document.querySelectorAll('#nc-par .nc-sim').forEach((b) => (b.onclick = () => fichaCandidato(b.dataset.id)));
+    $('#nc-outra').onclick = () => { S.nc.resp = 'outra'; ver(); };
+    ligarFoto('nc-bi', null, (foto) => { S.nc.bi = foto || null; const img = $('#nc-bi-prev'); if (img) { if (foto) { img.src = URL.createObjectURL(foto); img.style.display = ''; } else img.style.display = 'none'; } });
+    if (S.nc.bi) { const img = $('#nc-bi-prev'); if (img) img.src = URL.createObjectURL(S.nc.bi); }
+  };
+  $('#nc-nome').addEventListener('input', () => { S.nc.resp = null; ver(); }); $('#nc-com').onchange = ver;
+  $('#nc-ok').onclick = async () => {
     const nome = $('#nc-nome').value.trim().replace(/\s+/g, ' '), com = $('#nc-com').value, erro = (t) => { $('#nc-msg').innerHTML = `<div class="msg erro">${t}</div>`; };
     if (nome.length < 5 || nome.split(' ').length < 2) return erro('Escreva o nome completo do produtor.');
     if (!com) return erro('Escolha a comunidade.');
-    const igual = candsTodos().find((c) => c.comunidade === com && normC(c.nome) === normC(nome));
-    if (igual) return erro(`Este produtor já está na lista: ${esc(igual.nome)} (${esc(codCand(igual))}).`);
+    const L = parecidos(), mesma = L.filter((c) => c.comunidade === com);
+    if (L.length && S.nc.resp !== 'outra') { ver(); return erro('Há produtores com nome igual ou parecido. Responda se é a mesma pessoa.'); }
+    if (mesma.length && !S.nc.bi) return erro('Tire a fotografia do BI do produtor: há um produtor com nome igual ou parecido nesta comunidade.');
     const id = 'APP-' + crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
-    const c = { id, nome, comunidade: com, prioritario: true, fase1: true, na_app: true, local: true, criado_por_nome: S.perfil?.nome, criado_em: new Date().toISOString(), data_registo: hojeISO() };
+    const c = { id, nome, comunidade: com, prioritario: true, fase1: true, na_app: true, local: true, criado_por_nome: S.perfil?.nome, criado_em: new Date().toISOString(), data_registo: hojeISO(), parecidos: L.map((x) => x.id), tem_bi: !!S.nc.bi };
+    if (S.nc.bi) { try { await FOTOS.guardar(`candbi-${id}`, S.nc.bi); } catch { S.fotosMem = { ...(S.fotosMem || {}), [`candbi-${id}`]: S.nc.bi }; } }
     LS.set('candsLoc', [...(LS.get('candsLoc', []) || []), c]);
-    const f = filaCand(); f.push({ op: 'novo', id, nome, comunidade: com, em: c.criado_em }); LS.set('filaCand', f);
-    actSync(); sincronizar(true);
+    const f = filaCand(); f.push({ op: 'novo', id, nome, comunidade: com, em: c.criado_em, parecidos: L.map((x) => x.id), bi: !!S.nc.bi }); LS.set('filaCand', f);
+    S.nc = null; actSync(); sincronizar(true);
     fichaCandidato(id, `<div class="msg ok"><span>Produtor gravado.</span>${navigator.onLine ? '' : ' <span>(no telefone; é enviado quando houver rede)</span>'} <span>Registe agora a visita.</span></div>`);
   };
 }
 async function enviarCand() {
   for (const x of filaCand()) {
     if (x.op === 'novo') {
-      const r = await sb.rpc('criar_candidato', { p_id: x.id, p_nome: x.nome, p_comunidade: x.comunidade });
+      let bi = null;
+      if (x.bi) {
+        let f = null; try { f = await FOTOS.ler(`candbi-${x.id}`); } catch {} f = f || S.fotosMem?.[`candbi-${x.id}`] || null;
+        if (f) { const c = `${S.perfil.id}/candbi-${x.id}.jpg`, up = await sb.storage.from('rega-fotos').upload(c, f, { contentType: 'image/jpeg', upsert: true });
+          if (up.error) { if (!fotoRecusada(up.error)) return up.error.message; marcarRecusa('filaCand', x, erroFoto(up.error), 'rega-fotos'); continue; } bi = c; }
+        else if (x._bi) bi = x._bi;
+      }
+      const r = await sb.rpc('criar_candidato', { p_id: x.id, p_nome: x.nome, p_comunidade: x.comunidade, p_foto_bi: bi, p_parecidos: x.parecidos || null });
       if (r.error && erroPassageiro(r.error)) return r.error.message;
-      if (r.error) { marcarRecusa('filaCand', x, r.error, 'candidatos'); continue; }
-      LS.set('filaCand', filaCand().filter((y) => y !== x && !(y.op === 'novo' && y.id === x.id))); S._candEnv = true; continue;
+      if (r.error) { if (bi) LS.set('filaCand', filaCand().map((y) => (y.op === 'novo' && y.id === x.id ? { ...y, _bi: bi } : y))); marcarRecusa('filaCand', x, r.error, 'candidatos'); continue; }
+      LS.set('filaCand', filaCand().filter((y) => !(y.op === 'novo' && y.id === x.id))); try { await FOTOS.apagar(`candbi-${x.id}`); } catch {} S._candEnv = true; continue;
     }
     if (filaCand().some((y) => y.op === 'novo' && y.id === x.candidato_id)) continue;   // o produtor ainda não foi enviado
     if (x.op === 'aprovar') {
