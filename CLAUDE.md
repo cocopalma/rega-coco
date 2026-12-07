@@ -1444,3 +1444,9 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 
 ## Cartão «Condicionais» no painel (v355, 07/12/2026, Valdo: «sim, e podes colocar… os que passam do prazo sem validação»)
 - Painel › Validação dos campos 2027: o cartão «Condicionais por confirmar» (só contava os condicionais com o prazo passado, e mostrava 0 com 2 condicionais) passou a «Condicionais» = nº de condicionais, com a linha «N com o prazo de limpeza passado, sem validação (15/01/2027)» a vermelho quando > 0 (`lista.condicional_vencido`). Só painel.
+
+## Campos de 2027 do NAVUNA todos os dias (07/12/2026, Valdo: «Sim» à divisão; sem API do NAVUNA, a VOID cobra para a fazer)
+- Procedimento: `ferramentas/IMPORTAR_CAMPOS_2027_NAVUNA.md`. A tarefa das 19:47 lê no Chrome do Valdo (Cartografia › Validação de Áreas) as áreas medidas desde a última carga; carrega-as com o KML mais recente dos Downloads; sem KML avisa o Valdo para o exportar (Exportação de KML, Palma, Coco, coco). Novas medições de campos antigos (2025/2026) não entram: vão para a lista dos limites corrigidos, que o Valdo aprova.
+- Exportar o KML pelo navegador da app ou pelo Chrome automatizado não funcionou a 07/12 (o ficheiro não fica gravado; no Chrome o botão fica desactivado): o Valdo exporta.
+- 07/12/2026: carregados os 6 campos medidos nesse dia pelo Raul em Mbuizi (candidatos novos Pr228613, Pr228921, Pr228380, Pr228051) e o limite novo do Pr228761 (a medição de 05/12 ficou «Inválido» no NAVUNA).
+- Servidor (migração `v356_navuna_sync_actualiza`): `privado.cand_navuna_sync` actualiza o registo «Validado no NAVUNA» quando o produtor tem campos novos ou é medido de novo (antes só o criava uma vez).

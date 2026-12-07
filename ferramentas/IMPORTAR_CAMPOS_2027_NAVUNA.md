@@ -1,0 +1,34 @@
+# Campos de 2027 medidos no NAVUNA → Agrotecnia
+
+Regras do Valdo (07/12/2026):
+- «O que os técnicos fazem [medir no NAVUNA] já é validação dos aspectos agronómicos»; o «Pendente» do NAVUNA é só a verificação de sobreposição feita pelo IT.
+- Produtores medidos que não estavam na lista de interessados: «São produtores validados… os técnicos adicionaram pessoalmente» → entram como candidatos.
+- Divisão do trabalho (Valdo, 07/12/2026: «Sim»): a tarefa lê o NAVUNA e carrega os campos; o Valdo exporta o KML quando a tarefa avisa. Não há API do NAVUNA (a VOID cobra para a fazer).
+- O NAVUNA é só de leitura. Nunca escrever a senha nem guardar telefones.
+
+## 1. Áreas medidas desde a última carga (Chrome do Valdo, só leitura)
+- Página: `https://jfs.void.co.mz/pt/companies/101199e4-de6e-4467-aeaf-0d2c7407db33/campaigns/a50bc101-1353-471c-b276-21b94aa5b263/areas` (Cartografia › Validação de Áreas). Se aparecer o ecrã de entrada: parar e dizer «Sessão do NAVUNA expirada: o Valdo tem de entrar».
+- A tabela tem um técnico por linha (coluna «Último Registo»). Abrir cada técnico com «Último Registo» depois da última carga (ver `select max(substring(fonte from 'KML de ([0-9/]+)')) from public.areas where campanha = 2027;`) e ler as linhas: produtor, referência (Pr…), mercado, «Registo Válido» (Pendente / Válido / Inválido), data, cultura, quem processou.
+- Contam as linhas de coco com data depois da última carga e «Registo Válido» diferente de «Inválido».
+
+## 2. O KML
+- Procurar em `~/Downloads` o `farmers-kml-*.kml` mais recente (Mac, Desktop Commander). Serve se for de depois da data mais recente das linhas do passo 1.
+- Se não houver: não gravar nada e terminar com «Há N áreas novas no NAVUNA (técnicos: …). Exporte o KML: Cartografia › Exportação de KML, agência Palma, projecto Coco, cultura coco».
+- Se houver: mover para `03_dados_dalmar/AAAAMMDD_navuna_kml/NAVUNA_areas_coco_Palma_AAAAMMDD.kml` (pasta do projecto no Mac) e correr `novos_2027.py` e `preparar.py` (cópias em `03_dados_dalmar/20261207_navuna_kml/`, mudar as datas e o KML anterior): dão os limites que não estavam no KML anterior, simplificados a 1 m, com o centro e a área.
+
+## 3. Classificar cada limite novo
+- O produtor já tem campos de 2025/2026 na app (`areas.pr`) e não é candidato → é uma nova medição de um campo antigo: NÃO carregar; vai para a lista «Limites corrigidos no NAVUNA» (`IMPORTAR_LIMITES_NAVUNA.md`, passo 3), que o Valdo aprova.
+- Senão → campo de 2027:
+  - candidato que não existe: `insert into public.candidatos (id, nome, comunidade, prioritario, fonte, activo, importado_em) values (<Pr…>, <nome com maiúsculas só no início>, <mercado>, false, 'Campo de 2027 medido no NAVUNA a dd/mm/aaaa por <técnico>, sem ter passado pela lista de interessados (os técnicos acrescentaram o produtor)…', true, now());` (os produtores medidos pelos técnicos ficam activos);
+  - campo: `insert into public.areas (id = PR…-n seguinte, pr, area_n, produtor, comunidade, campanha = 2027, activa = true, na_rega = false, latitude, longitude (centro), poligono, poligono_fonte = 'NAVUNA (KML de dd/mm/aaaa)', area_m2, fonte = 'NAVUNA, Validação de Áreas: medida a dd/mm/aaaa por <técnico> (x.xx ha (N pontos)); estado no NAVUNA a dd/mm/aaaa: Pendente. Campanha 2027 (Valdo, 07/12/2026)')`, e uma linha em `alteracoes_areas` (campo 'poligono', user_id do Valdo);
+  - o servidor cria sozinho o registo «Validado no NAVUNA» (`privado.cand_navuna_sync`, gatilhos v352/v356).
+- Campo de 2027 que já está na app e cuja medição ficou «Inválido» no NAVUNA, com medição nova do mesmo produtor: substituir o limite (histórico em `alteracoes_areas` com o limite antigo). Valdo, 07/12/2026 (Pr228761).
+- Limite que cai em 50 % ou mais dentro de um campo antigo da app: carregar e dizer na mensagem (v336, `areas.sobrepoe`).
+
+## 4. Fecho
+- Registo «Feito» no Notion (linha «Agrotecnia») e mensagem curta: campos carregados por técnico, candidatos novos, limites de campos antigos para o Valdo aprovar.
+- Os técnicos que mediram recebem os campos no «O meu dia» («Validados no NAVUNA sem os 4 critérios», v354).
+
+## Cargas feitas
+- 05/12/2026: 14 campos (à mão).
+- 07/12/2026: Mbuizi, Raul: Pr228613 (2), Pr228921, Pr228380, Pr228051 (2) + limite novo do Pr228761. KML em `03_dados_dalmar/20261207_navuna_kml/`.
