@@ -2707,14 +2707,26 @@ function cartaoCandidatos() {
     ${S.perfil?.papel !== 'activista' && ligLimpos().length ? `<div class="lin"><span>📞 Dizem que já limparam (confirmar no terreno)</span><b style="color:#c62828">${ligLimpos().length}</b></div>` : ''}
     ${nLigCand ? `<div class="lin"><span>📞 Interesse confirmado por ligação, por visitar</span><b>${nLigCand}</b></div>` : ''}
     ${S.perfil?.papel !== 'activista' && M.some(semCritCand) ? `<div class="lin" onclick="ecraCandidatos('crit')" style="cursor:pointer"><span>📋 Validados no NAVUNA sem os 4 critérios</span><b style="color:#c62828">${M.filter(semCritCand).length}</b></div>` : ''}
+    ${registaCand() ? (() => { const vm = Object.entries(visitaMarc()).filter(([k]) => M.some((c) => c.id === k)), h = hojeISO(), nh = vm.filter(([, d]) => d === h).length, ns = vm.length - nh;
+      return vm.length ? `<div class="lin" id="cd-vis-hoje-n" onclick="ecraCandidatos('vis')" style="cursor:pointer"><span>📅 Marcados para visitar hoje</span><b>${nh}</b></div>${ns ? `<div class="lin" onclick="ecraCandidatos('vis')" style="cursor:pointer"><span>📅 Marcados para os próximos dias</span><b>${ns}</b></div>` : ''}` : ''; })() : ''}
     <button class="btn" onclick="ecraCandidatos()">Abrir a lista</button></div>`;
+}
+// v359 (sugestão do Gito, 08/12/2026): marcar os campos que se vão visitar hoje ou no dia seguinte; fica neste telefone
+const visitaMarc = () => { const m = LS.get('candVisita', {}) || {}, h = hojeISO(); return Object.fromEntries(Object.entries(m).filter(([, d]) => d >= h)); };
+const diaVisitaSeg = () => { let d = somaDias(hojeISO(), 1); if (new Date(d + 'T12:00:00Z').getUTCDay() === 0) d = somaDias(d, 1); return d; };
+const tagVisita = (id) => { const d = visitaMarc()[id]; return d ? `<span class="tag" style="color:#1565c0">📅 ${d === hojeISO() ? '<span>Visitar hoje</span>' : '<span>Visitar a</span> ' + fmtData(d)}</span>` : ''; };
+function marcarVisita(id, dia) { const m = visitaMarc(); if (dia) m[id] = dia; else delete m[id]; LS.set('candVisita', m); fichaCandidato(id); }
+function cartaoVisitaCand(id) {
+  const d = visitaMarc()[id];
+  if (d) return `<div class="msg info" id="cd-vis">📅 <span>${d === hojeISO() ? 'Marcado para visitar hoje' : 'Marcado para visitar a'}</span>${d === hojeISO() ? '' : ' ' + fmtData(d)} <button class="chip" id="cd-vis-tirar" onclick="marcarVisita('${esc(id)}','')">Tirar</button></div>`;
+  return `<div class="chips" id="cd-vis" style="margin:6px 0"><button class="chip" id="cd-vis-hoje" onclick="marcarVisita('${esc(id)}',hojeISO())">📅 <span>Visitar hoje</span></button><button class="chip" id="cd-vis-seg" onclick="marcarVisita('${esc(id)}',diaVisitaSeg())">📅 <span>Visitar no dia seguinte</span></button></div><p class="pequeno" style="margin:0 0 6px">Marque os campos que combinou visitar. Ficam neste telefone, em «📅 Para visitar» na lista.</p>`;
 }
 // lista com filtros (estado, comunidade, procura)
 function ecraCandidatos(est, com) {
   S.candF = { est: est ?? S.candF?.est ?? '', com: com ?? S.candF?.com ?? '', txt: S.candF?.txt || '', fora: S.candF?.fora ?? false };
   const coms = [...new Set(candsTodos().filter((c) => c.fase1).map((c) => c.comunidade))].sort();
   folha(`<h2>🗂 Validação dos campos 2027</h2>
-    <div class="chips" id="cd-est">${[['', 'Todos'], ['por_visitar', 'Por visitar'], ['validado', 'Validado'], ['condicional', 'Condicional'], ['nao_validado', 'Não validado'], ...(aprovaCand() ? [['aprovar', 'Por aprovar']] : []), ['lig', '📞 Por ligação'], ...(S.perfil?.papel !== 'activista' ? [['crit', '📋 Sem os 4 critérios']] : [])].map(([v, t]) => `<button class="chip" data-v="${v}">${t}</button>`).join('')}</div>
+    <div class="chips" id="cd-est">${[['', 'Todos'], ['por_visitar', 'Por visitar'], ['validado', 'Validado'], ['condicional', 'Condicional'], ['nao_validado', 'Não validado'], ...(aprovaCand() ? [['aprovar', 'Por aprovar']] : []), ['lig', '📞 Por ligação'], ...(registaCand() ? [['vis', '📅 Para visitar']] : []), ...(S.perfil?.papel !== 'activista' ? [['crit', '📋 Sem os 4 critérios']] : [])].map(([v, t]) => `<button class="chip" data-v="${v}">${t}</button>`).join('')}</div>
     <div style="display:flex;gap:6px;margin:6px 0"><select id="cd-com" style="flex:1"><option value="">Todas as comunidades</option>${coms.map((c) => `<option class="sem-trad">${esc(c)}</option>`).join('')}</select>
       <input id="cd-txt" type="search" placeholder="Produtor ou PR" style="flex:1"></div>
     ${criaCand() ? '<button class="chip" id="cd-novo" onclick="ecraNovoCand()" style="margin:4px 0">➕ <span>Produtor que não está na lista</span></button>' : ''}
@@ -2734,13 +2746,15 @@ function listaCandidatos() {
   if (F.est === 'aprovar') L = L.filter((c) => porAprovarCand(c) > 0);
   else if (F.est === 'lig') L = L.filter((c) => c.origem === 'ligacao' || limposL.has(c.id));   // v350
   else if (F.est === 'crit') L = L.filter(semCritCand);   // v354
+  else if (F.est === 'vis') { const vm = visitaMarc(); L = L.filter((c) => vm[c.id]); }   // v359
   else if (F.est) L = L.filter((c) => estCand(c).estado === F.est);
-  L.sort((a, b) => (b.prioritario ? 1 : 0) - (a.prioritario ? 1 : 0) || diasSemVisita(b) - diasSemVisita(a) || a.comunidade.localeCompare(b.comunidade) || a.nome.localeCompare(b.nome));
+  const vmO = visitaMarc();
+  L.sort((a, b) => (F.est === 'vis' ? String(vmO[a.id]).localeCompare(String(vmO[b.id])) : 0) || (b.prioritario ? 1 : 0) - (a.prioritario ? 1 : 0) || diasSemVisita(b) - diasSemVisita(a) || a.comunidade.localeCompare(b.comunidade) || a.nome.localeCompare(b.nome));
   d.innerHTML = `<p class="pequeno" style="margin:6px 0">${L.length} <span>campos</span></p>` + L.slice(0, 300).map((c) => {
     const dv = diasSemVisita(c), pa = porAprovarCand(c);
     return `<div class="item cand-it" data-id="${esc(c.id)}"><div style="flex:1"><div class="it-cab"><span class="nome sem-trad">${c.prioritario ? '⭐ ' : ''}${esc(c.nome)}</span>${tagEstCand(c)}</div>
       <div class="sub"><span class="sem-trad">${esc(codCand(c))} · ${esc(c.comunidade)}</span></div>
-      <div class="it-tags">${c.origem === 'ligacao' ? '<span class="tag" style="color:#1b5e20">📞 Confirmado por ligação</span>' : ''}${limposL.has(c.id) ? '<span class="tag" style="color:#c62828">📞 Diz que já limpou</span>' : ''}${semCritCand(c) ? '<span class="tag" style="color:#c62828">📋 Faltam os 4 critérios</span>' : ''}${esperaNavuna(c) ? '<span class="tag">⏳ À espera da importação do NAVUNA</span>' : ''}${c.na_app ? '<span class="tag">✍️ Introduzido na app</span>' : ''}${!c.fase1 ? '<span class="tag">Comunidade não prioritária</span>' : ''}${dv > 7 ? `<span class="tag" style="color:#c62828">Por visitar há ${dv} dias</span>` : ''}${pa > 0 ? '<span class="tag" style="color:#c62828">Preliminar por aprovar</span>' : ''}${prelimPend(c) ? '<span class="tag">📱 Preliminar no telefone</span>' : ''}${estCand(c).local ? '<span class="tag">📱 No telefone</span>' : ''}${c.area_id ? '<span class="tag">📐 Polígono do NAVUNA</span>' : ''}</div></div></div>`;
+      <div class="it-tags">${tagVisita(c.id)}${c.origem === 'ligacao' ? '<span class="tag" style="color:#1b5e20">📞 Confirmado por ligação</span>' : ''}${limposL.has(c.id) ? '<span class="tag" style="color:#c62828">📞 Diz que já limpou</span>' : ''}${semCritCand(c) ? '<span class="tag" style="color:#c62828">📋 Faltam os 4 critérios</span>' : ''}${esperaNavuna(c) ? '<span class="tag">⏳ À espera da importação do NAVUNA</span>' : ''}${c.na_app ? '<span class="tag">✍️ Introduzido na app</span>' : ''}${!c.fase1 ? '<span class="tag">Comunidade não prioritária</span>' : ''}${dv > 7 ? `<span class="tag" style="color:#c62828">Por visitar há ${dv} dias</span>` : ''}${pa > 0 ? '<span class="tag" style="color:#c62828">Preliminar por aprovar</span>' : ''}${prelimPend(c) ? '<span class="tag">📱 Preliminar no telefone</span>' : ''}${estCand(c).local ? '<span class="tag">📱 No telefone</span>' : ''}${c.area_id ? '<span class="tag">📐 Polígono do NAVUNA</span>' : ''}</div></div></div>`;
   }).join('') + (L.length > 300 ? '<p class="pequeno">Use os filtros para ver os outros.</p>' : '');
   d.querySelectorAll('.cand-it').forEach((x) => (x.onclick = () => fichaCandidato(x.dataset.id)));
 }
@@ -2768,6 +2782,7 @@ function fichaCandidato(id, msg = '') {
     ${navunaCand(c) ? (() => { const n = c.navuna || c.ultimo; return `<div class="msg info" id="cd-nav">📐 <span>Validado pela medição no NAVUNA</span> (<span class="sem-trad">${esc(n.quem || '—')}</span>, ${fmtData(n.em || n.feito_em)}). ${act ? '' : critCandOk(c) ? '✓ <span>Os 4 critérios estão registados.</span>' : '<b style="color:#c62828">📋 <span>Faltam os 4 critérios: toque em «Registar os 4 critérios» e grave com a fotografia.</span></b>'}</div>`; })() : ''}
     ${esperaNavuna(c) ? '<div class="msg info" id="cd-espera">⏳ <span>Validado no NAVUNA pelo técnico, com os 4 critérios. À espera da importação do NAVUNA (todas as noites).</span></div>' : ''}
     ${!c.fase1 ? '<div class="msg info">Comunidade não prioritária: nesta fase não se valida.</div>' : ''}
+    ${registaCand() && c.fase1 ? cartaoVisitaCand(id) : ''}
     ${pend.length ? `<div class="msg info">📱 ${pend.length} <span>registo(s) no telefone, por enviar.</span></div>` : ''}
     ${registaCand() && c.fase1 ? (act
       ? '<h3 style="font-size:15px;margin:10px 0 4px">Validação preliminar</h3><p class="pequeno" style="margin:0 0 6px">Meça o campo, tire a fotografia e proponha a situação. O técnico aprova ou desaprova.</p><button class="btn" onclick="ecraRegCand(\'' + esc(id) + '\')">📝 Validação preliminar</button>'
