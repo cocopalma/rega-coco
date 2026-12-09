@@ -2779,7 +2779,7 @@ function fichaCandidato(id, msg = '') {
       ${c.data_lista ? `<div class="lin"><span>Lista de interessados</span><b>${fmtData(c.data_lista)}</b></div>` : ''}
       ${c.data_registo ? `<div class="lin"><span>Registo no NAVUNA</span><b>${fmtData(c.data_registo)}</b></div>` : ''}
       <div class="lin"><span>Polígono do NAVUNA</span><b>${c.area_id ? `<button class="chip" onclick="fecharFolha();abrirFicha('${esc(c.area_id)}')">📐 <span class="sem-trad">${esc(c.area_id)}</span></button>` : '<span>Ainda não chegou</span>'}</b></div></div>
-    ${navunaCand(c) ? (() => { const n = c.navuna || c.ultimo; return `<div class="msg info" id="cd-nav">📐 <span>Validado pela medição no NAVUNA</span> (<span class="sem-trad">${esc(n.quem || '—')}</span>, ${fmtData(n.em || n.feito_em)}). ${act ? '' : critCandOk(c) ? '✓ <span>Os 4 critérios estão registados.</span>' : '<b style="color:#c62828">📋 <span>Faltam os 4 critérios: toque em «Registar os 4 critérios» e grave com a fotografia.</span></b>'}</div>`; })() : ''}
+    ${navunaCand(c) ? (() => { const n = c.navuna || c.ultimo; return `<div class="msg info" id="cd-nav">📐 <span>Validado através do NAVUNA</span> (<span class="sem-trad">${esc(n.quem || '—')}</span>, ${fmtData(n.em || n.feito_em)}). ${act ? '' : critCandOk(c) ? '✓ <span>Os 4 critérios estão registados.</span>' : '<b style="color:#c62828">📋 <span>Faltam os 4 critérios: toque em «Registar os 4 critérios» e grave com a fotografia.</span></b>'}</div>`; })() : ''}
     ${esperaNavuna(c) ? '<div class="msg info" id="cd-espera">⏳ <span>Validado no NAVUNA pelo técnico, com os 4 critérios. À espera da importação do NAVUNA (todas as noites).</span></div>' : ''}
     ${!c.fase1 ? '<div class="msg info">Comunidade não prioritária: nesta fase não se valida.</div>' : ''}
     ${registaCand() && c.fase1 ? cartaoVisitaCand(id) : ''}
@@ -2809,7 +2809,7 @@ async function histCandidato(id) {
     const x = CAND_EST[r.estado] || CAND_EST.por_visitar, fora = r.dist_m > CAND_FORA_M;
     const F = (r.fotos || []).filter((c) => fotoVisivel(c));
     return `<div class="cartao" style="border-left:4px solid ${x[1]}">
-      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Validação preliminar do activista</span>' : r.tipo === 'navuna' ? '<span>Medição no NAVUNA</span>' : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
+      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Validação preliminar do activista</span>' : r.tipo === 'navuna' ? '<span>Validado através do NAVUNA</span>' : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
       <div class="lin"><span>${r.tipo === 'preliminar' ? 'Proposta' : 'Situação'}</span><b>${x[2]} <span>${x[0]}</span></b></div>
       ${r.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, r.motivo)}</b></div>` : ''}${r.motivo_texto ? `<p class="pequeno sem-trad" style="margin:0">${esc(r.motivo_texto)}</p>` : ''}
       ${r.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(r.condicao)}</b></div>` : ''}
@@ -2848,7 +2848,7 @@ function ecraRegCand(cid, estado, r) {
     <p class="pequeno sem-trad">${esc(c.nome)} · ${esc(c.comunidade)}</p>
     <div id="rc-pos"></div>
     ${act ? `<label>Proposta (obrigatório)</label>${escolha('rc-est', [['validado', '✓ Validado'], ['condicional', '⏳ Condicional'], ['nao_validado', '✗ Não validado']])}` : ''}
-    <div id="rc-val" ${est === 'validado' && !act ? '' : 'hidden'}><div class="msg info">${antesNav ? '<span>Já validou este campo no NAVUNA. Responda aos 4 critérios e tire a fotografia no campo. Não precisa de medir: a validação do NAVUNA, com a data e o polígono, entra na app com a importação da noite.</span>' : '<span>O campo foi validado pela medição no NAVUNA. Responda aos 4 critérios e tire a fotografia no campo. O polígono vem do NAVUNA.</span>'}</div></div>
+    <div id="rc-val" ${est === 'validado' && !act ? '' : 'hidden'}><div class="msg info">${antesNav ? '<span>Já validou este campo no NAVUNA. Responda aos 4 critérios e tire a fotografia no campo. Não precisa de medir: a validação do NAVUNA, com a data e o polígono, entra na app com a importação da noite.</span>' : '<span>O campo foi validado através do NAVUNA. Responda aos 4 critérios e tire a fotografia no campo. O polígono vem do NAVUNA.</span>'}</div></div>
     <div id="rc-cond" ${est === 'condicional' ? '' : 'hidden'}><label>Motivo e condição (obrigatório)<textarea id="rc-cnd" rows="2" placeholder="Ex.: o produtor limpa a parte norte até ao fim de Dezembro"></textarea></label>
       <p class="pequeno">O campo tem de estar limpo até ${fmtData(CAND_PRAZO)}. Se não estiver, passa a não validado.</p></div>
     <div id="rc-nv" ${est === 'nao_validado' ? '' : 'hidden'}><label>Motivo (obrigatório)</label>${escolha('rc-mot', MOT_CAND)}
