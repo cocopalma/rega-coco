@@ -467,7 +467,7 @@ const COR = { por: '#d84315', feita: '#2e7d32', sem: '#8a8f8b', teste: '#6a1b9a'
 const BORDA = { regado: '#1e5bd8', nunca: '#c62828' };
 // v288 (29/11/2026): com todos os campos de 2025 e 2026 activos (1 900), os campos ficam no telefone sem as colunas vazias (menos espaço)
 const semNulos = (l) => (l || []).map((a) => { const o = {}; for (const k in a) if (a[k] != null) o[k] = a[k]; return o; });
-const COLS_AREAS = 'id,pr,area_n,comunidade,zona,produtor,instaladas,vivas,latitude,longitude,activista_id,activista_proposto,data_plantio,poligono,reactivada_em,area_m2,limites_abertos,poligono_proposto,area_m2_proposta,proposta_em,recusa_medicao_motivo,recusa_medicao_em,recusa_medicao_por,n_regas_origem,ultima_rega_origem,datas_rega_origem,plantas_regadas_origem,regas_origem_por_pr,wa_ultima,wa_n,wa_por_pr,na_rega,campanha,sobrepoe';
+const COLS_AREAS = 'id,pr,area_n,comunidade,zona,produtor,instaladas,vivas,latitude,longitude,activista_id,activista_proposto,data_plantio,poligono,reactivada_em,area_m2,limites_abertos,poligono_proposto,area_m2_proposta,proposta_em,recusa_medicao_motivo,recusa_medicao_em,recusa_medicao_por,n_regas_origem,ultima_rega_origem,datas_rega_origem,plantas_regadas_origem,regas_origem_por_pr,wa_ultima,wa_n,wa_por_pr,na_rega,campanha,sobrepoe,poligono_fonte';
 // regas do campo: antes da app (ficheiro do Dalmar, dados até CFG.dataOrigem) + na app (servidor e as que ainda estão no telefone)
 function regasDoCampoInfo(a) {
   const e = S.estado[a.id] || {}, fila = filaRegistos().filter((r) => r.area_id === a.id && !r.teste && r.plantas_regadas > 0);
@@ -2076,6 +2076,11 @@ function areaGrupo(L) {
 }
 // v297 (30/11/2026, Valdo: "na ficha de campo coloca uma designacao para se saber quais estavam e quais nao estavam" na rega):
 // com a rega desligada, etiqueta na ficha pela coluna areas.na_rega (campos na rega a 29/11)
+// Regularização (09/12/2026, Valdo): limite de um campo de 2025/2026 medido no NAVUNA para regularizar a área (não é validação para o plantio de 2027)
+const REGUL_RX = /^NAVUNA — medição para regularização/;
+const eRegul = (a) => !!(a && a.poligono_fonte && REGUL_RX.test(a.poligono_fonte));
+const dataRegul = (a) => { const m = eRegul(a) && a.poligono_fonte.match(/\((\d{2}\/\d{2}\/\d{4})/); return m ? m[1] : ''; };
+const tagRegul = (a) => (eRegul(a) ? '<span class="tag t-outra">📐 <span>Regularização da área (2025/2026)</span></span>' : '');
 function tagEstavaRega(a) {
   if (regaOn() || !a || a.na_rega == null) return '';
   return a.na_rega ? '<span class="tag t-estava">💧 <span>Estava na rega</span></span>' : '<span class="tag t-naoestava"><span>Não estava na rega</span></span>';
@@ -5146,7 +5151,7 @@ function desenharLista() {
     linhas.slice(0, 300).map(({ a, s, d, nun }) => `<div class="item${S.selRet && S.selRet.has(a.id) ? ' sel-ret' : ''}" data-id="${esc(a.id)}">${S.selRet ? (podeSel(a) ? `<input type="checkbox" class="cx-ret" ${S.selRet.has(a.id) ? 'checked' : ''} tabindex="-1">` : '<span class="cx-ret-no" title="Fora da sua lista">—</span>') : ''}<div class="it-c">
       <div class="it-cab"><div class="nome">${esc(a.produtor)}</div><span class="tag t-${s.cod}">${s.txt}</span></div>
       <div class="sub">${esc(a.pr)} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''} · ${plantasTxt(a)}${d != null ? ' · ' + (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') : ''}</div>
-      <div class="it-tags">${nun ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) ? '<span class="tag t-novo">Novo na rega</span>' : ''}${queimadaDe(a.id) ? '<span class="tag t-fogo">🔥 Queimada</span>' : ''}${apoioDoCampo(a.id) ? `<span class="tag t-outra">🤝 <span>Apoio de</span> <span class="sem-trad">${esc(nomeAct(apoioDoCampo(a.id).ajuda_activista_id))}</span></span>` : ''}${verLimites() && semCoord(a) ? '<span class="tag t-outra">📍 <span>sem coordenada</span></span>' : verLimites() && soPonto(a) ? '<span class="tag t-outra">📐 <span>sem limite</span></span>' : ''}${verPlantas() && nPlantas(a.id) ? `<span class="tag t-plantas">🌴 <span>${nPlantas(a.id) === 1 ? '1 planta' : num(nPlantas(a.id)) + ' plantas'}</span></span>` : ''}${tagMorb(a.id)}${!regaOn() && verAct() === 'exp' ? tagEstavaRega(a) : ''}${a._proj ? tagProj(a) : !meuCampo(a) ? `<span class="tag t-outra">${esc(equipaDe(a))}</span>` : ''}</div>
+      <div class="it-tags">${nun ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) ? '<span class="tag t-novo">Novo na rega</span>' : ''}${queimadaDe(a.id) ? '<span class="tag t-fogo">🔥 Queimada</span>' : ''}${apoioDoCampo(a.id) ? `<span class="tag t-outra">🤝 <span>Apoio de</span> <span class="sem-trad">${esc(nomeAct(apoioDoCampo(a.id).ajuda_activista_id))}</span></span>` : ''}${verLimites() && semCoord(a) ? '<span class="tag t-outra">📍 <span>sem coordenada</span></span>' : verLimites() && soPonto(a) ? '<span class="tag t-outra">📐 <span>sem limite</span></span>' : ''}${verPlantas() && nPlantas(a.id) ? `<span class="tag t-plantas">🌴 <span>${nPlantas(a.id) === 1 ? '1 planta' : num(nPlantas(a.id)) + ' plantas'}</span></span>` : ''}${tagMorb(a.id)}${tagRegul(a)}${!regaOn() && verAct() === 'exp' ? tagEstavaRega(a) : ''}${a._proj ? tagProj(a) : !meuCampo(a) ? `<span class="tag t-outra">${esc(equipaDe(a))}</span>` : ''}</div>
       </div>${s.cod === 'sem' && podeAtribuir(a) && meuCampo(a) ? linhaAtribuir(a) : ''}</div>`).join('') + (linhas.length > 300 ? '<p class="pequeno">Mostra os 300 mais próximos. Use os filtros.</p>' : '') : '');
 }
 
@@ -5984,7 +5989,7 @@ function abrirFicha(id, nota = '') {
   const alheio = !meuCampo(a); S.soVer = alheio;
   folha(`${nota}<h2 style="margin:0">${esc(a.produtor)}</h2>
    <p class="pequeno" style="margin:2px 0 6px">${esc(a.pr)}-${a.area_n ?? '—'} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''}</p>
-   <div class="it-tags" style="margin:0 0 8px">${regaOn() || !['por', 'feita', 'terminar', 'teste', 'plt27'].includes(s.cod) ? `<span class="tag t-${s.cod}">${s.txt}</span>` : ''}${nuncaAgua(a) && regaOn() ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) && regaOn() ? '<span class="tag t-novo">Novo na rega</span>' : ''}${tagEstavaRega(a)}${campoPlantio(a) ? `<span class="tag t-novo">🌳 <span>Campanha</span> ${a.campanha} · <span>plantio</span></span>` : ''}${campoPlantio(a) && sobrepoe(a).length ? '<span class="tag t-pltsob">⚠️ <span>Sobrepõe campo antigo</span></span>' : ''}</div>
+   <div class="it-tags" style="margin:0 0 8px">${regaOn() || !['por', 'feita', 'terminar', 'teste', 'plt27'].includes(s.cod) ? `<span class="tag t-${s.cod}">${s.txt}</span>` : ''}${nuncaAgua(a) && regaOn() ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) && regaOn() ? '<span class="tag t-novo">Novo na rega</span>' : ''}${tagEstavaRega(a)}${tagRegul(a)}${campoPlantio(a) ? `<span class="tag t-novo">🌳 <span>Campanha</span> ${a.campanha} · <span>plantio</span></span>` : ''}${campoPlantio(a) && sobrepoe(a).length ? '<span class="tag t-pltsob">⚠️ <span>Sobrepõe campo antigo</span></span>' : ''}</div>
    <div class="cartao fi-res" style="margin:0 0 8px">
     <div class="lin"><span>Activista</span><b>${esc(nomeAct(a.activista_id))}</b></div>
     <div class="lin"><span>Plantas vivas</span><b>${a.vivas != null ? num(a.vivas) : '—'}${a.instaladas != null ? ` <span>de</span> ${num(a.instaladas)}` : ''}</b></div>
@@ -5999,7 +6004,7 @@ function abrirFicha(id, nota = '') {
     ${a.wa_ultima && regaOn() ? `<div class="lin"><span>Registo do WhatsApp</span><b>${a.wa_por_pr ? '<span>só por produtor (não diz o campo)</span>' : `${fmtData(a.wa_ultima)} · ${a.wa_n || 1} ${a.wa_n > 1 ? '<span>regas</span>' : '<span>rega</span>'}`}</b></div>` : ''}
     ${regaOn() ? linhasRegasCampo(a) : ''}
     ${eNovo(a) && regaOn() ? `<div class="lin"><span>Na rega desde</span><b>${fmtData(a.reactivada_em.slice(0, 10))} <span class="tag t-novo">Novo na rega</span></b></div>` : ''}
-    <div class="lin"><span>Limite do campo</span><b>${temPoligono(a) ? 'polígono' : '<span class="pequeno">só ponto (sem polígono)</span>'}</b></div>
+    <div class="lin"><span>Limite do campo</span><b>${temPoligono(a) ? (eRegul(a) ? `<span>medido no NAVUNA para regularização</span>${dataRegul(a) ? ' · ' + dataRegul(a) : ''}` : 'polígono') : '<span class="pequeno">só ponto (sem polígono)</span>'}</b></div>
     ${temPoligono(a) ? `<div class="lin"><span>Área</span><b>${textoArea(a.area_m2 || areaPontos(a.poligono))}${a.area_m2 ? ' <span class="pequeno">(medida no campo)</span>' : ''}</b></div>` : ''}
     </details>
    </div>
