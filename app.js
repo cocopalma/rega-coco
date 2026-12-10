@@ -2820,7 +2820,7 @@ async function histCandidato(id) {
       ${r.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(r.condicao)}</b></div>` : ''}
       ${linhaCritCand(r.criterios)}
       ${r.area_m2 ? `<div class="lin"><span>Área medida</span><b>${textoArea(r.area_m2)}</b></div>` : ''}
-      ${r.so_ponto ? `<div class="lin"><span>Medição</span><b>📍 <span>Só o ponto (campo sujo, não dá para andar à volta)</span></b></div>${r.telefone_produtor ? `<div class="lin"><span>Telefone do produtor</span><b class="sem-trad"><a class="chip" href="tel:+${String(r.telefone_produtor).length === 9 ? '258' : ''}${esc(r.telefone_produtor)}" style="text-decoration:none">📞 ${esc(r.telefone_produtor)}</a></b></div>` : ''}` : ''}
+      ${r.so_ponto ? `<div class="lin"><span>Medição</span><b>📍 <span>Só o ponto (campo sujo, não dá para andar à volta)</span></b></div>` : ''}${r.telefone_produtor ? `<div class="lin"><span>Telefone do produtor</span><b class="sem-trad"><a class="chip" href="tel:+${String(r.telefone_produtor).length === 9 ? '258' : ''}${esc(r.telefone_produtor)}" style="text-decoration:none">📞 ${esc(r.telefone_produtor)}</a></b></div>` : ''}
       ${r.dist_m != null ? `<div class="lin"><span>GPS</span><b style="color:${fora ? '#c62828' : '#1b5e20'}">${fora ? `<span>fora do campo, a</span> ${distTxt(Math.round(r.dist_m))}` : '<span>no campo</span>'}</b></div>` : ''}
       ${r.observacao ? `<p class="pequeno sem-trad" style="margin:2px 0">${esc(r.observacao)}</p>` : ''}
       ${F.length ? `<div class="chips">${F.map((c, i) => `<button class="chip" onclick="verFoto('rega-fotos','${esc(c)}','📷 ${i + 1}')">📷 ${i + 1}</button>`).join('')}</div>` : ''}
@@ -2865,13 +2865,15 @@ function ecraRegCand(cid, estado, r) {
       <div class="lin"><span>Área</span><b>${pol ? textoArea(pol.m2) + ' ✓' : '<span>Por medir</span>'}</b></div>
       <button class="chip" id="rc-medir" onclick="medirCand('${esc(cid)}')">📐 ${pol ? '<span>Medir de novo</span>' : '<span>Medir andando pela borda</span>'}</button>
       <div id="rc-so" hidden style="margin-top:8px"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="rc-so-c" style="width:22px;height:22px"> <span>Não dá para andar à volta (campo sujo): fica só o ponto do GPS</span></label>
-        <div id="rc-so-d" hidden><p class="pequeno" style="margin:2px 0">Fica a posição onde está agora, a fotografia e o telefone do produtor, para lhe ligarem a confirmar a limpeza.</p>
-        <label>Telefone do produtor (obrigatório)<input id="rc-tel" type="tel" inputmode="tel" placeholder="Ex.: 84 123 4567"></label></div></div></div>
+        <div id="rc-so-d" hidden><p class="pequeno" style="margin:2px 0">Fica a posição onde está agora, a fotografia e o telefone do produtor, para lhe ligarem a confirmar a limpeza.</p></div></div></div>
+    <div id="rc-tel-b" hidden><label>Telefone do produtor (obrigatório)<input id="rc-tel" type="tel" inputmode="tel" placeholder="Ex.: 84 123 4567"></label>
+      <p class="pequeno" style="margin:2px 0">A Janisse liga ao produtor para saber se já limpou o campo.</p></div>
     ${campoFoto('rc-f', `Fotografias${precisaFoto ? ' (pelo menos 1, até ' + MAX_FOTOS_CAND + ')' : ' (opcional, até ' + MAX_FOTOS_CAND + ')'}`)}<div id="rc-fotos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
     <label>Observação (opcional)<textarea id="rc-obs" rows="2"></textarea></label>
     <div id="rc-msg"></div><button class="btn" id="rc-ok">Gravar</button><button class="btn sec" onclick="LS.del('rascCand');LS.del('rascMedir');fichaCandidato('${esc(cid)}')">Cancelar</button>`);
   const vis = () => { const e = act ? vEsc('rc-est') : est; $('#rc-cond').hidden = e !== 'condicional'; $('#rc-nv').hidden = e !== 'nao_validado'; $('#rc-crit').hidden = !e; const m = vEsc('rc-mot'); $('#rc-ref').hidden = !['corte_arvores', 'queimada'].includes(m);
-    const pode = soPontoPode(e, { limpo: vEsc('rc-k-limpo') }); $('#rc-so').hidden = !pode; if (!pode) $('#rc-so-c').checked = false; $('#rc-so-d').hidden = !$('#rc-so-c').checked; };
+    const pode = soPontoPode(e, { limpo: vEsc('rc-k-limpo') }); $('#rc-so').hidden = !pode; if (!pode) $('#rc-so-c').checked = false; $('#rc-so-d').hidden = !$('#rc-so-c').checked;
+    $('#rc-tel-b').hidden = !(e === 'condicional' || (pode && $('#rc-so-c').checked)); };   // v366: telefone obrigatório em todo o condicional
   const marca = (id, v) => document.querySelectorAll(`#${id} .chip`).forEach((b) => b.classList.toggle('on', !!v && b.dataset.v === v));
   for (const id of ['rc-est', 'rc-mot', ...CRIT_CAND.map(([k]) => 'rc-k-' + k)]) document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { marca(id, b.dataset.v); vis(); guardarRascCand(cid); }));
   if (act) marca('rc-est', r.propEst || ''); marca('rc-mot', r.motivo || ''); CRIT_CAND.forEach(([k]) => marca('rc-k-' + k, r.crit?.[k] || ''));
@@ -2948,8 +2950,8 @@ async function gravarRegCand(cid) {
     if (contra && K[contra[0]] === contra[1]) return msg(contra[2]);
   }
   const so = !!r.so && soPontoPode(est, K);
-  if (so && !telOk(r.tel)) return msg('Escreva o telefone do produtor (9 a 12 algarismos).');
   if ((act || comCrit) && !med && !so) return msg('Falta o polígono: toque em «Medir andando pela borda». Se o campo está sujo e não dá para andar à volta, marque «fica só o ponto do GPS».');
+  if ((so || est === 'condicional') && !telOk(r.tel)) return msg('Escreva o telefone do produtor (9 a 12 algarismos).');   // v366
   if (nf < 1) return msg('Falta a fotografia.');   // v354
   let pos = r.pos && Date.now() - r.pos.t < 10 * 60000 ? r.pos : null;
   if (!pos) { $('#rc-msg').innerHTML = '<div class="msg info">A ler o GPS para marcar onde está…</div>'; pos = await lerPosCand(cid); if (!$('#rc-msg')) return; $('#rc-msg').innerHTML = ''; }
@@ -2958,7 +2960,8 @@ async function gravarRegCand(cid) {
   const x = { op: 'reg', id: crypto.randomUUID(), candidato_id: cid, tipo: act ? 'preliminar' : 'tecnico', estado: est, motivo: est === 'nao_validado' ? r.motivo : null,
     motivo_texto: est === 'nao_validado' ? (r.mtx || '').trim() || null : null, condicao: est === 'condicional' ? r.condicao.trim() : null,
     criterios: Object.fromEntries(CRIT_CAND.map(([k]) => [k, K[k]])),
-    ...(so ? { so_ponto: true, telefone_produtor: String(r.tel).replace(/\D/g, '') } : {}),
+    ...(so ? { so_ponto: true } : {}),
+    ...(so || est === 'condicional' ? { telefone_produtor: String(r.tel).replace(/\D/g, '') } : {}), ...(est === 'condicional' ? { tel_obrig: true } : {}),
     poligono: so ? null : med?.pts || null, area_m2: so ? null : med?.m2 ?? null, precisao_medicao: so ? null : med?.prec || null, lat: pos.lat, lon: pos.lon, precisao_m: pos.prec, dist_m: dist,
     fotos_origem: Object.fromEntries((S.candMeta || []).map((m, i) => [i, m]).filter(([, m]) => m)), observacao: (r.obs || '').trim() || null,
     feito_em: new Date().toISOString(), nfotos: nf };
@@ -3061,7 +3064,7 @@ async function enviarCand() {
   return null;
 }
 // ===== v350 (07/12/2026, Valdo): ligações aos produtores (Janisse Passar, «Ligações (call center)») =====
-// Lista A (limpeza): campos candidatos 2027 com validação condicional ou «só o ponto». «Já limpou» aparece ao técnico/supervisor
+// Lista A (limpeza): campos candidatos 2027 com validação condicional (v366: só os condicionais). «Já limpou» aparece ao técnico/supervisor
 // para confirmar no terreno e validar. Lista B (interesse): produtores de 2025/2026 com boa sobrevivência (lista do M&E de 25/11);
 // quem confirma o interesse entra nos campos candidatos 2027 (activistas, técnicos e supervisores validam). Guião aprovado pelo Valdo.
 const souLig = () => S.perfil?.papel === 'ligacoes';
@@ -3139,7 +3142,7 @@ function cartaoLigacoes() {
     <div class="chips" id="lig-aba">
       <button class="chip${S.ligAba === 'limpeza' ? ' on' : ''}" data-v="limpeza">🧹 <span>Limpeza dos campos</span> · <b>${num(porLigar('limpeza'))}</b></button>
       <button class="chip${S.ligAba === 'interesse' ? ' on' : ''}" data-v="interesse">🌴 <span>Produtores com sobrevivência acima de 75 %</span> · <b>${num(porLigar('interesse'))}</b></button></div>
-    <p class="pequeno" style="margin:4px 0">${S.ligAba === 'limpeza' ? 'Produtores com a validação condicional ou só com o ponto (campo sujo): perguntar se já limparam. O prazo é 15/01.' : 'Produtores de 2025 e 2026 com sobrevivência das plantas de 75 % ou mais: perguntar se querem plantar mais coco em 2027. Só passam para a lista de produtores interessados depois de dizerem que sim.'} <span>O número é dos que são para ligar hoje.</span></p>
+    <p class="pequeno" style="margin:4px 0">${S.ligAba === 'limpeza' ? 'Produtores com a validação condicional: perguntar se já limparam. O prazo é 15/01.' : 'Produtores de 2025 e 2026 com sobrevivência das plantas de 75 % ou mais: perguntar se querem plantar mais coco em 2027. Só passam para a lista de produtores interessados depois de dizerem que sim.'} <span>O número é dos que são para ligar hoje.</span></p>
     <input id="lig-txt" type="search" placeholder="Produtor, PR ou comunidade" value="${esc(S.ligTxt || '')}" style="width:100%;margin:4px 0">
     <div id="lig-lista">${listaLigHtml()}</div></div>`;
 }
@@ -3323,7 +3326,8 @@ async function carregarLigCampo(forcar) {
 // sem o que já foi tratado neste telefone (por enviar)
 function ligCampo() {
   const D = LS.get('ligCampo', null) || { visitas: [], telefones: [] }, F = filaLigC();
-  return { visitas: (D.visitas || []).filter((v) => !F.some((y) => y.op === 'visita' && y.lista === v.lista && y.alvo === v.alvo && ['telefone_novo', 'numero_certo', 'sem_telefone'].includes(y.resultado))),
+  const feito = (v) => F.some((y) => y.op === 'visita' && y.lista === v.lista && y.alvo === v.alvo && ['telefone_novo', 'numero_certo', 'sem_telefone'].includes(y.resultado));
+  return { visitas: (D.visitas || []).filter((v) => !feito(v)), semTel: (D.sem_telefone || []).filter((v) => !feito(v)),   // v366
     telefones: (D.telefones || []).filter((t) => !F.some((y) => y.op === 'conf' && y.id === t.id)) };
 }
 const itemVisitaLig = (v) => `<div class="item" style="display:block"><div class="nome"><span class="sem-trad">${esc(v.nome)}</span> · <span class="sem-trad">${esc(v.pr || '')}</span></div>
@@ -3342,12 +3346,17 @@ function cartaoContactosLig() {
     ${C.visitas.length ? `<h3 style="font-size:15px;margin:6px 0 4px"><span>Visitar e actualizar o contacto</span> (${C.visitas.length})</h3><p class="pequeno">A Janisse não conseguiu falar com estes produtores. Visite-os e registe o número certo.</p>${C.visitas.map(itemVisitaLig).join('')}` : ''}
     ${C.telefones.length ? `<h3 style="font-size:15px;margin:10px 0 4px"><span>Números novos por confirmar</span> (${C.telefones.length})</h3><p class="pequeno">Pergunte ao produtor se este número é dele.</p>${C.telefones.map(itemTelLig).join('')}` : ''}</div>`;
 }
+// v366 (10/12/2026, Valdo): condicional sem telefone do produtor; aparece ao técnico que fez a visita
+const itemSemTelLig = (v) => `<div class="item" style="display:block"><div class="nome"><span class="sem-trad">${esc(v.nome)}</span> · <span class="sem-trad">${esc(v.pr || '')}</span></div>
+  <div class="sub"><span class="sem-trad">${esc(v.comunidade || '')}</span> · ⏳ <span>Condicional</span>${v.visita_em ? ` · <span>visita de</span> ${fmtData(v.visita_em)}` : ''}${v.visita_por && S.perfil?.papel === 'gestor' ? ` · <span class="sem-trad">${esc(v.visita_por)}</span>` : ''}</div>
+  ${registaLigCampo() ? `<div class="chips"><button class="chip" onclick="ecraVisitaLig('${esc(v.lista)}','${esc(v.alvo)}')">📞 Registar o telefone do produtor</button></div>` : ''}</div>`;
 function ecraVisitaLig(lista, alvo) {
-  const v = (LS.get('ligCampo', null)?.visitas || []).find((y) => y.lista === lista && y.alvo === alvo) || { lista, alvo, nome: alvo };
+  const D0 = LS.get('ligCampo', null) || {};
+  const v = [...(D0.visitas || []), ...(D0.sem_telefone || [])].find((y) => y.lista === lista && y.alvo === alvo) || { lista, alvo, nome: alvo };
   S.lv = { lista, alvo, res: null };
   folha(`<h2>🏠 <span>Visita ao produtor</span></h2>
     <p><b class="sem-trad">${esc(v.nome)}</b> · <span class="sem-trad">${esc(v.pr || '')}</span> · <span class="sem-trad">${esc(v.comunidade || '')}</span></p>
-    <p class="pequeno"><span>${v.motivo === 'numero_errado' ? 'O número que temos está errado.' : 'A Janisse ligou várias vezes e ninguém atendeu.'}</span> <span>Fale com o produtor e registe o resultado.</span></p>
+    <p class="pequeno"><span>${v.motivo === 'sem_telefone' ? 'Na visita não ficou o telefone do produtor. A Janisse precisa dele para ligar sobre a limpeza do campo.' : v.motivo === 'numero_errado' ? 'O número que temos está errado.' : 'A Janisse ligou várias vezes e ninguém atendeu.'}</span> <span>Fale com o produtor e registe o resultado.</span></p>
     ${escolha('lv-res', LIG_VIS)}
     <label id="lv-tel-l" style="display:none"><span>Número do produtor</span><input id="lv-tel" type="tel" inputmode="tel"></label>
     <label><span id="lv-nota-t">Observação</span><textarea id="lv-nota" rows="2"></textarea></label>
@@ -10317,6 +10326,8 @@ function cartaoMeuDia() {
   { const C = ligCampo();   // v352: contacto dos produtores (visitas e números por confirmar)
     if (C.visitas.length) L.push(['lv', 'Produtores para visitar e actualizar o contacto', C.visitas.length, 'a',
       '<p class="pequeno">A Janisse não conseguiu falar com estes produtores (3 tentativas sem resposta, ou número errado). O activista de cada um visita; sem activista, visite e registe o número.</p>' + C.visitas.map(itemVisitaLig).join('')]);
+    if (C.semTel.length) L.push(['ls', 'Condicionais sem o telefone do produtor', C.semTel.length, 'a',
+      '<p class="pequeno">Visitou estes campos e não ficou o telefone do produtor. Arranje o número e registe-o: a Janisse liga para saber se já limpou.</p>' + C.semTel.map(itemSemTelLig).join('')]);
     if (C.telefones.length) L.push(['lt', 'Números novos de produtores por confirmar', C.telefones.length, 'b',
       '<p class="pequeno">Números dados na ligação. Confirme com o produtor no campo.</p>' + C.telefones.map(itemTelLig).join('')]); }
   { const pm = planosPorMim(); if (pm.length) L.push(['pl', 'Planos das equipas por aprovar', pm.length, 'a',

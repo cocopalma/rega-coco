@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo}', estado: 'condicional', pos: window.__POS, med: window.__MED }}); ecraRegCand('{alvo}', 'condicional', rascLer('rascCand'))"); pg.wait_for_timeout(500)
     pg.evaluate(FOTO); pg.wait_for_timeout(200)
     for k, v in (("agua", "sim"), ("limpo", "parte"), ("queimada", "nao"), ("corte", "nao")): pg.click(f"#rc-k-{k} .chip[data-v='{v}']")
-    pg.fill("#rc-cnd", "Limpar a parte norte"); pg.click("#rc-ok"); pg.wait_for_timeout(800)
+    pg.fill("#rc-cnd", "Limpar a parte norte"); pg.fill("#rc-tel", "841234567"); pg.click("#rc-ok"); pg.wait_for_timeout(800)
     pg.evaluate("enviarCand()"); pg.wait_for_timeout(1000)
     passo("1 condicional registado pelo técnico", len(pg.evaluate("LS.get('filaCand', [])")) == 0)
     # Ligações

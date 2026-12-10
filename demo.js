@@ -708,7 +708,7 @@
     painel_ligacoes: () => null,
     // v352: contacto dos produtores no campo (simulação: o activista, o técnico e o supervisor vêem todos)
     ligacoes_campo: () => { if (!['activista', 'tecnico', 'supervisor', 'gestor'].includes(papel)) return null;
-      const out = { visitas: [], telefones: [] };
+      const out = { visitas: [], telefones: [], sem_telefone: [] };
       for (const o of (DB.ligSob || [])) { const si = sitLig('interesse', o.alvo); if (si.visita) out.visitas.push({ lista: 'interesse', alvo: o.alvo, nome: o.nome, comunidade: o.comunidade, pr: o.pr, motivo: si.visita_errado ? 'numero_errado' : 'tentativas', n_sr: si.n_sr, desde: si.visita_desde, ult_visita: null }); }
       for (const t of (DB.ligTel || []).filter((x) => x.estado === 'por_confirmar')) { const o = (DB.ligSob || []).find((x) => x.alvo === t.alvo) || {}; out.telefones.push({ ...t, nome: o.nome || t.alvo, comunidade: o.comunidade, pr: o.pr, quem: NOMES.ligacoes }); }
       return out; },

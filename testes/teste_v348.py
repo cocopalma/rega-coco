@@ -23,7 +23,7 @@ with sync_playwright() as p:
     # condicional
     pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo}', estado: 'condicional', pos: window.__POS }}); ecraRegCand('{alvo}', 'condicional', rascLer('rascCand'))"); pg.wait_for_timeout(500)
     passo("1 condicional mostra os 4 critérios e o polígono obrigatório", pg.is_visible("#rc-crit") and pg.locator("#rc-crit .chips, #rc-crit [id^='rc-k-']").count() >= 4)
-    pg.evaluate(FOTO); pg.fill("#rc-cnd", "Limpar a parte norte até ao fim do mês"); pg.click("#rc-ok"); pg.wait_for_timeout(400)
+    pg.evaluate(FOTO); pg.fill("#rc-cnd", "Limpar a parte norte até ao fim do mês"); pg.fill("#rc-tel", "841234567"); pg.click("#rc-ok"); pg.wait_for_timeout(400)
     passo("2 sem critérios não grava", len(fila(pg)) == 0 and pg.text_content("#rc-msg").strip() != "", pg.text_content("#rc-msg")[:80])
     crit(pg, "sim", "parte", "nao", "nao"); pg.click("#rc-ok"); pg.wait_for_timeout(400)
     passo("3 sem polígono não grava", len(fila(pg)) == 0, pg.text_content("#rc-msg")[:80])
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     pg.evaluate(f"rascGuardar('rascCand', {{ perfil: S.perfil.id, cid: '{alvo4}', pos: window.__POS, med: window.__MED }}); ecraRegCand('{alvo4}', '', rascLer('rascCand'))"); pg.wait_for_timeout(500)
     pg.evaluate(FOTO); vis0 = pg.is_visible("#rc-crit")
     pg.click("#rc-est .chip[data-v='condicional']"); pg.wait_for_timeout(200); vis1 = pg.is_visible("#rc-crit")
-    pg.fill("#rc-cnd", "Limpar até Janeiro"); pg.click("#rc-ok"); pg.wait_for_timeout(400); ok = len(fila(pg)) == 0
+    pg.fill("#rc-cnd", "Limpar até Janeiro"); pg.fill("#rc-tel", "841234567"); pg.click("#rc-ok"); pg.wait_for_timeout(400); ok = len(fila(pg)) == 0
     pg.screenshot(path=f"/home/claude/rega-test/v348_activista_{LG}.png", full_page=True)
     crit(pg, "nao", "nao", "nao", "nao"); pg.click("#rc-ok"); pg.wait_for_timeout(800); f = fila(pg)
     passo("10 activista: critérios só aparecem ao propor condicional e são obrigatórios", not vis0 and vis1 and ok and len(f) == 1 and f[0]["criterios"]["agua"] == "nao")

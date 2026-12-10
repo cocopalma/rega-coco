@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.evaluate(FOTO); pg.fill("#rc-cnd", "Limpar até Janeiro"); crit(pg, "sim", "parte", "nao", "nao")
     passo("2 «só o ponto» escondido com o campo só em parte limpo", not pg.is_visible("#rc-so"))
     pg.click("#rc-k-limpo .chip[data-v='nao']"); pg.wait_for_timeout(150)
-    passo("3 campo sujo mostra «só o ponto»", pg.is_visible("#rc-so") and not pg.is_visible("#rc-tel"))
+    passo("3 campo sujo mostra «só o ponto»", pg.is_visible("#rc-so") and pg.is_visible("#rc-tel"))   # v366: no condicional o telefone está sempre
     pg.click("#rc-ok"); pg.wait_for_timeout(400)
     m = pg.text_content("#rc-msg")
     passo("4 sem polígono e sem marcar: não grava e explica", len(fila(pg)) == 0 and ("ponto" in m or "point" in m or "nukta" in m), m[:150])
