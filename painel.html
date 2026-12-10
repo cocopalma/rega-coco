@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=368">
+<link rel="icon" href="icon-192.png?v=369">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -376,10 +376,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=368"></script>
-<script src="i18n.js?v=368"></script>
+<script src="i18n-sw.js?v=369"></script>
+<script src="i18n.js?v=369"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=368"></script>
+<script src="demo.js?v=369"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -393,6 +393,7 @@ const num = (n) => Math.round(n ?? 0).toLocaleString(LOC);
 const pct = (a, b) => (b ? (100 * a) / b : 0);
 const fmtPct = (v) => v.toLocaleString(LOC, { maximumFractionDigits: v < 10 ? 1 : 0 }) + '%';
 const fmtData = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString(LOC) : '—';
+const fmtDH = (t) => { if (!t) return '—'; const d = new Date(t); return isNaN(d) ? '—' : d.toLocaleString(LOC, { timeZone: 'Africa/Maputo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ''); };
 const ddmm = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
 // v123 (28/10/2026): opções novas; 'falta_agua' só nos registos anteriores
 const TIPOS = { sem_agua_fonte: 'Não havia água na fonte', agua_acabou: 'A água acabou antes de regar todas as plantas', agua_atrasada: 'Esperámos pela água',
@@ -1316,7 +1317,7 @@ function desenharValidacao() {
       [...C.map((c) => [`<span class="sem-trad">${esc(c.comunidade)}</span>`, c.prioritaria ? 'Sim' : 'Não', num(c.total), num(c.validado), sem(c.validado_sem_criterios), num(c.condicional), num(c.nao_validado), num(dec(c)), pc(dec(c), c.total)]),
        ...(C.length ? [['<b>Total</b>', '', `<b>${num(t('total'))}</b>`, `<b>${num(t('validado'))}</b>`, sc ? sem(t('validado_sem_criterios')) : '—', `<b>${num(t('condicional'))}</b>`, `<b>${num(t('nao_validado'))}</b>`, `<b>${num(t('validado') + t('condicional') + t('nao_validado'))}</b>`, `<b>${pc(t('validado') + t('condicional') + t('nao_validado'), t('total'))}</b>`]] : [])]); }
   tabela('#t-val-a', [['Registado'], ['Comunidade'], ['Produtor'], ['Activista'], ['À espera há', 1]],
-    PA.map((x) => [fmtData(x.feito_em), `<span class="sem-trad">${esc(x.comunidade)}</span>`, `<span class="sem-trad">${esc(x.nome)}</span>`, `<span class="sem-trad">${esc(x.quem || '')}</span>`, x.horas >= 24 ? `<b style="color:#c62828">${num(Math.floor(x.horas / 24))} d</b>` : num(x.horas) + ' h']));
+    PA.map((x) => [fmtDH(x.feito_em), `<span class="sem-trad">${esc(x.comunidade)}</span>`, `<span class="sem-trad">${esc(x.nome)}</span>`, `<span class="sem-trad">${esc(x.quem || '')}</span>`, x.horas >= 24 ? `<b style="color:#c62828">${num(Math.floor(x.horas / 24))} d</b>` : num(x.horas) + ' h']));
   tabela('#t-val-w', [['Semana (segunda)'], ['Pessoa'], ['Função'], ['Campos visitados', 1], ['Meta (6 dias)', 1], ['Fora do campo', 1]],
     (V.semanas || []).map((w) => [fmtData(w.semana), `<span class="sem-trad">${esc(w.nome || '—')}</span>`, fun(w.papel), num(w.visitados), num(6 * (V.meta_dia || 5)), num(w.fora_campo)]));
   $('#d-val').innerHTML = `<span>Período:</span> ${fmtData(V.de)} – ${fmtData(V.ate)} · ${num(V.dias || 0)} <span>dias de trabalho (segunda a sábado)</span>. <span>Campo visitado = campo com um registo nesse dia (um campo conta uma vez por dia). Fora do campo = GPS a mais de 50 m do polígono do campo.</span>`;
@@ -1347,7 +1348,7 @@ function desenharLigacoes() {
     (V.registos || []).map((x) => { const r = x.respostas || {};
       const resp = x.lista === 'limpeza' ? (r.limpou ? `<span>Limpou</span>: ${R[r.limpou] || r.limpou} · <span>Interessado</span>: ${R[r.interesse] || r.interesse || '—'}` : '—')
         : (r.quer ? `<span>Quer plantar</span>: ${R[r.quer] || r.quer}${r.quer === 'sim' && r.agua ? ` · <span>água</span>: ${AG[r.agua] || r.agua}${['campo', 'perto', 'sim'].includes(r.agua) ? ' · <b>prioritário</b>' : ''}` : ''}` : '—');
-      return [fmtData(x.feita_em), nomeL(x.lista), `<span class="sem-trad">${esc(x.nome || x.alvo)}</span>`, `<span class="sem-trad">${esc(x.comunidade || '')}</span>`,
+      return [fmtDH(x.feita_em), nomeL(x.lista), `<span class="sem-trad">${esc(x.nome || x.alvo)}</span>`, `<span class="sem-trad">${esc(x.comunidade || '')}</span>`,
         CONT[x.contacto] || x.contacto, resp + (x.candidato ? ' · 🗂 <span>nos campos candidatos</span>' : ''), x.proxima ? fmtData(x.proxima) : '—', `<span class="sem-trad">${esc(x.quem || '')}</span>`]; }));
 }
 function desenharMorbidas() {

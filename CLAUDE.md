@@ -1506,3 +1506,6 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 
 ## Os 4 critérios no cartão «Validados sem os 4 critérios» (v368, preparada a 10/12/2026 no ramo `teste-v366`, por cima da v367; Valdo: «coloca os 4 criterios dentro do cartao»)
 - Painel › Validação dos campos 2027 › cartão «Validados sem os 4 critérios»: por baixo dos números, «Os 4 critérios:» 💧 Há fonte de água próxima · 🧹 Campo limpo · 🔥 Sem queimada para limpar (proibido) · 🪓 Sem corte de árvores com DAP acima de 12 cm (proibido) (`.crit4`). Só painel. Teste: `testes/teste_v368.py` (LING=en / sw).
+
+## Data da validação preliminar no painel (v369, 10/12/2026, Valdo: «Porque aparece Invalid date? Devia aparecer a data.»)
+- Painel › Validação dos campos 2027 › «Validações preliminares dos activistas por aprovar», coluna «Registado», e a tabela das ligações, coluna «Ligação»: mostravam «Invalid Date» porque `fmtData` só lê datas sem hora (AAAA-MM-DD) e `feito_em` / `feita_em` são datas com hora. Agora usam `fmtDH` (data e hora de Maputo). Só painel. Teste: `testes/teste_v369.py` (LING=en / sw).
