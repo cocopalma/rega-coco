@@ -969,7 +969,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs', 'lig', 'filaLig', 'ligAba', 'ligLimpos'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs', 'lig', 'filaLig', 'ligAba', 'ligLimpos', 'rascLig'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -3169,10 +3169,11 @@ function listaLigHtml() {
     ${St.length ? `<details><summary><b><span>Sem contacto: o produtor não tem telefone</span> (${St.length})</b></summary>${mais(St)}</details>` : ''}`;
 }
 // ecrã da ligação: guião aprovado pelo Valdo (07/12/2026: «Está perfeito.»)
-function ecraLigacao(lista, alvo) {
+function ecraLigacao(lista, alvo, rasc) {
   const x = (ligDados()[lista] || []).find((y) => y.alvo === alvo); if (!x) return;
   const e = ligEst(lista, x), eu = String(S.perfil?.nome || '').split(' ')[0] || 'Janisse';
-  S.lg = { lista, alvo, cont: null, r: {} };
+  if (!rasc) LS.del('rascLig');
+  S.lg = { lista, alvo, cont: rasc?.cont || null, r: { ...(rasc?.r || {}) }, prox: rasc?.prox || undefined };
   const ctx = lista === 'limpeza'
     ? `<div class="lin"><span>Situação</span><b>${x.so_ponto && x.estado !== 'condicional' ? '📍 <span>Só o ponto (campo sujo)</span>' : '⏳ <span>Condicional</span>'}</b></div>
        ${x.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(x.condicao)}</b></div>` : x.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, x.motivo)}</b></div>` : ''}
@@ -3182,6 +3183,7 @@ function ecraLigacao(lista, alvo) {
        <div class="lin"><span>Lista do M&E</span><b>${x.fase === 1 ? '≥ 85 %' : '75–85 %'}</b></div>`;
   folha(`<h2>📞 <span class="sem-trad">${esc(x.nome)}</span></h2>
     <p class="pequeno sem-trad" style="margin:0 0 6px">${esc(lista === 'interesse' ? x.pr : x.alvo)} · ${esc(x.comunidade)}</p>
+    ${rasc ? '<div class="msg info" id="lg-rasc">↩️ <span>A ligação que estava a registar voltou (a app fechou ou recarregou). Confira as respostas e carregue em «Gravar a ligação».</span></div>' : ''}
     <div class="cartao">${ctx}<div class="lin"><span>Ligações</span><b>${e.n}${e.n ? ` · <span>última</span> ${fmtData(e.ult?.feita_em)}: ${resultadoLig(lista, e.ult)}` : ''}</b></div>
       ${e.nsr ? `<div class="lin"><span>Tentativas sem resposta seguidas</span><b>${e.nsr} <span>de</span> ${e.T}</b></div>` : ''}</div>
     ${e.sit === 'visita' ? `<div class="msg info">🏠 ${e.err ? '<span>Número errado</span>' : `${e.T} <span>tentativas sem resposta</span>`}: <span>o produtor foi para o activista visitar e actualizar o contacto</span>${e.desde ? ` (${fmtData(e.desde)})` : ''}.${x.ult_visita?.resultado === 'nao_encontrado' ? `<br><span>Última visita</span>: <span>não encontrou o produtor</span> · <span class="sem-trad">${esc(x.ult_visita.nota || '')}</span>` : ''}</div>` : ''}
@@ -3195,10 +3197,23 @@ function ecraLigacao(lista, alvo) {
     <label id="lg-tel-l" style="display:none"><span>Número novo (se lhe deram outro número do produtor)</span><input id="lg-tel" type="tel" inputmode="tel" placeholder="Opcional"></label>
     <label><span>Observações</span><textarea id="lg-obs" rows="2"></textarea></label>
     <div id="lg-msg"></div><button class="btn" id="lg-ok">Gravar a ligação</button>` : ''}
-    <button class="btn sec" onclick="fecharFolha();actHoje()">Fechar</button>`);
+    <button class="btn sec" onclick="LS.del('rascLig');fecharFolha();actHoje()">Fechar</button>`);
   if (!registaLig()) return;
   document.querySelectorAll('#lg-cont .chip').forEach((b) => (b.onclick = () => { S.lg.cont = b.dataset.v; document.querySelectorAll('#lg-cont .chip').forEach((y) => y.classList.toggle('on', y === b)); perguntasLig(); }));
   $('#lg-ok').onclick = gravarLigacao;
+  // v366 (Janisse, 10/12/2026: «não está a gravar as informações que inseri»): o que se escreve fica guardado no telefone
+  // enquanto não se grava; se o Android fechar ou recarregar a app (por exemplo ao voltar da chamada), a ligação volta
+  if (rasc) { $('#lg-obs').value = rasc.obs || ''; $('#lg-tel').value = rasc.tel || ''; document.querySelectorAll('#lg-cont .chip').forEach((y) => y.classList.toggle('on', y.dataset.v === S.lg.cont)); perguntasLig(); }
+  if (!S._rascLigOn) {
+    S._rascLigOn = true;
+    const g = () => setTimeout(guardarRascLig, 0);
+    $('#folha-c').addEventListener('input', g); $('#folha-c').addEventListener('change', g); $('#folha-c').addEventListener('click', g);
+  }
+}
+function guardarRascLig() {
+  const G = S.lg; if (!G || !$('#lg-ok') || !$('#folha').classList.contains('on')) return;
+  if (!G.cont && !$('#lg-obs')?.value) return;
+  rascGuardar('rascLig', { perfil: S.perfil?.id, lista: G.lista, alvo: G.alvo, cont: G.cont, r: G.r, prox: G.prox || null, obs: $('#lg-obs')?.value || '', tel: $('#lg-tel')?.value || '' });
 }
 function perguntasLig() {
   const G = S.lg, x = (ligDados()[G.lista] || []).find((y) => y.alvo === G.alvo) || {}, r = G.r, d = $('#lg-q'); if (!d) return;
@@ -3225,7 +3240,7 @@ function perguntasLig() {
     if (r.quer === 'pensar') h += `<label><span>Voltar a ligar a</span>${data('lg-voltar', r.voltar)}</label>`;
     if (r.quer === 'sim') {   // v352 (Dalmar e Valdo): área, onde fica a água e se cuida da rega; prioritário só com a água no campo ou a poucos metros
       h += q('Tem terreno novo para plantar?') + escolha('lg-ter', LIG_TERRENO)
-        + q('Que área tem para plantar (hectares)?') + `<input id="lg-area" type="number" inputmode="decimal" min="0" step="0.1" value="${esc(r.area_ha && r.area_ha !== 'nao_sabe' ? r.area_ha : '')}" style="width:100%">` + escolha('lg-area-ns', [['nao_sabe', 'Não sabe']])
+        + q('Que área tem para plantar (hectares)?') + `<input id="lg-area" type="text" inputmode="decimal" placeholder="Ex.: 1,5" value="${esc(r.area_ha && r.area_ha !== 'nao_sabe' ? r.area_ha : '')}" style="width:100%">` + escolha('lg-area-ns', [['nao_sabe', 'Não sabe']])
         + q('Onde fica a água (rio, poço, furo)?') + escolha('lg-agua', LIG_AGUA)
         + q('Vai cuidar da rega das plantas?') + escolha('lg-cuida', LIG_SIMNAO)
         + (r.agua ? `<div class="msg ${prioLig(r) ? 'ok' : 'info'}">${prioLig(r) ? 'Prioritário: a água fica no campo ou a poucos metros.' : 'Não prioritário: a água não fica no campo nem a poucos metros. Entra nos campos candidatos, mas não como prioritário.'}</div>` : '')
@@ -3243,7 +3258,7 @@ function perguntasLig() {
   inp('lg-ate', 'ate'); inp('lg-dia', 'dia_tecnico'); inp('lg-porque', 'porque'); inp('lg-porqt', 'porque_texto'); inp('lg-voltar', 'voltar'); inp('lg-vis', 'visita');
 }
 function gravarLigacao() {
-  const G = S.lg, r = G.r, m = (t) => { $('#lg-msg').innerHTML = `<div class="msg erro">${t}</div>`; return false; };
+  const G = S.lg, r = G.r, m = (t) => { const d = $('#lg-msg'); d.innerHTML = `<div class="msg erro">⚠️ <span>A ligação ainda não foi gravada.</span> <span>${t}</span></div>`; try { d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} return false; };
   if (!G.cont) return m('Escolha quem atendeu.');
   let resp = {};
   if (atendeuLig(G.cont)) {
@@ -3263,13 +3278,14 @@ function gravarLigacao() {
       if (r.quer === 'nao' && r.porque === 'outro' && String(r.porque_texto || '').trim().length < 3) return m('Escreva porque não quer.');
       if (r.quer === 'pensar' && !r.voltar) return m('Escolha o dia para voltar a ligar.');
       if (r.quer === 'sim' && (!r.terreno || !r.agua)) return m('Responda às perguntas do terreno e da água.');
-      if (r.quer === 'sim' && !(r.area_ha === 'nao_sabe' || +r.area_ha > 0)) return m('Escreva a área em hectares (ou «Não sabe»).');
+      const areaN = +String(r.area_ha || '').replace(',', '.');
+      if (r.quer === 'sim' && !(r.area_ha === 'nao_sabe' || areaN > 0)) return m('Escreva a área em hectares (ou «Não sabe»).');
       if (r.quer === 'sim' && !r.cuida) return m('Responda se vai cuidar da rega.');
       if (r.quer === 'sim' && !r.visita) return m('Escolha o dia em que o técnico pode visitar.');
       resp = { quer: r.quer };
       if (r.quer === 'nao') { resp.porque = r.porque; if (r.porque === 'outro') resp.porque_texto = r.porque_texto.trim(); }
       if (r.quer === 'pensar') resp.voltar = r.voltar;
-      if (r.quer === 'sim') Object.assign(resp, { terreno: r.terreno, agua: r.agua, area_ha: r.area_ha === 'nao_sabe' ? 'nao_sabe' : String(+r.area_ha), cuida: r.cuida, visita: r.visita });
+      if (r.quer === 'sim') Object.assign(resp, { terreno: r.terreno, agua: r.agua, area_ha: r.area_ha === 'nao_sabe' ? 'nao_sabe' : String(areaN), cuida: r.cuida, visita: r.visita });
     }
   }
   const tel = ($('#lg-tel')?.value || '').trim();
@@ -3278,7 +3294,7 @@ function gravarLigacao() {
     proxima: !atendeuLig(G.cont) && G.cont !== 'numero_errado' ? (G.prox || diaTrabSeguinte(hojeISO())) : null, observacao: $('#lg-obs').value.trim() || null };
   // v352 (Valdo: «Ou no mesmo dia»): com um número novo pode ligar-se logo, no mesmo dia (salvo se a Janisse escolheu outra data)
   if (tel) { y.telefone_novo = tel.replace(/\D/g, ''); if (!atendeuLig(G.cont)) y.proxima = G.prox || hojeISO(); }
-  const f = filaLig(); f.push(y); LS.set('filaLig', f);
+  const f = filaLig(); f.push(y); LS.set('filaLig', f); LS.del('rascLig');
   fecharFolha(); actHoje(); actSync();
   aviso(G.lista === 'interesse' && resp.quer === 'sim' ? (prioLig(resp) ? '✓ Ligação gravada. O produtor entra nos campos candidatos 2027 como prioritário, para validar.' : '✓ Ligação gravada. O produtor entra nos campos candidatos 2027, mas não como prioritário (a água fica longe).') : '✓ Ligação gravada.', 'ok');
   if (navigator.onLine) sincronizar(true);
@@ -11067,6 +11083,8 @@ function retomarRascunhos() {
     if (rk && rk.camara && rk.perfil === S.perfil?.id && escreveCoq()) { mudar('mapa'); return ecraCoq(rk); }
     const rr = rascLer('rascRec');
     if (rr && rr.camara && rr.perfil === S.perfil?.id && recontagens().some((x) => x.id === rr.rid)) return ecraRecontar(rr.rid, rr);
+    const rl = rascLer('rascLig');                          // v366: ligação ao produtor por gravar
+    if (rl && rl.perfil === S.perfil?.id && registaLig() && (ligDados()[rl.lista] || []).some((y) => y.alvo === rl.alvo)) { mudar('hoje'); return ecraLigacao(rl.lista, rl.alvo, rl); }
     const rc = rascLer('rascChuva');
     if (CHUVA_APP && rc && rc.perfil === S.perfil?.id && (rc.camara || rc.mm !== '')) { mudar('hoje'); return ecraChuva(rc); }
   } catch {}
