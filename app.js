@@ -4976,7 +4976,7 @@ const soPonto = (a) => a.latitude != null && !temPoligono(a);
 function avisoSemLimite(sit) {
   if (!verLimites() || sit === 'semcoord' || sit === 'semlimite') return '';
   const base = listaPropria() && $('#f-ambito').value === 'meus' ? meusCampos() : S.areas;
-  const nc = base.filter(semCoord).length, np = base.filter(soPonto).length;
+  const nc = base.filter((a) => naVistaAvisos(a) && semCoord(a)).length, np = base.filter((a) => naVistaAvisos(a) && soPonto(a)).length;   // v367
   if (!nc && !np) return '';
   return `<div class="msg info"><b>${num(nc + np)}</b> <span>campos sem limite medido</span>: <b>${num(nc)}</b> <span>sem coordenada</span> · <b>${num(np)}</b> <span>só com o ponto</span>.
     <span>Meça-os no campo: ficha do campo › «📐 Medir a área».</span>
@@ -5016,14 +5016,17 @@ function ecraAccoesLista() {
 const RAPIDOS = ['por', 'nunca', 'terminar', 'nolim', 'crpor', 'crcurso', 'crfeito', 'pltpor', 'pltcurso', 'pltfeito', 'pltsob', 'mbfeito', 'mbsem', 'exdentro', 'sem'];
 function filtroRapido(v) { $('#f-sit').value = v; desenharLista(); }
 // avisos da lista: medições por aprovar, campos sem limite, campos por atribuir
+// v367 (10/12/2026, Valdo: «954 por atribuir… não temos esse número de áreas para plantio»): os avisos contam só os campos da
+// vista escolhida (Plantio: os campos da campanha do plantio; Áreas de expansão: os campos dentro das áreas)
+const naVistaAvisos = (a) => regaOn() ? true : verAct() === 'plt' ? (!pltVistaTeste() && campoPlantio(a)) : verAct() === 'exp' ? naExp(a.id) : true;
 function avisosLista(sit) {
-  const r = [];
-  if (porAprovar().length) r.push({ n: porAprovar().length, t: porAprovar().length === 1 ? 'medição por aprovar' : 'medições por aprovar', k: 'apr' });
+  const r = [], apr = porAprovar().filter(naVistaAvisos), atr = porAtribuir().filter(naVistaAvisos);
+  if (apr.length) r.push({ n: apr.length, t: apr.length === 1 ? 'medição por aprovar' : 'medições por aprovar', k: 'apr' });
   if (verLimites() && sit !== 'semcoord' && sit !== 'semlimite' && sit !== 'nolim') {
     const base = listaPropria() && $('#f-ambito').value === 'meus' ? meusCampos() : S.areas;
-    const n = base.filter((a) => semCoord(a) || soPonto(a)).length; if (n) r.push({ n, t: 'sem limite medido', k: 'lim' });
+    const n = base.filter((a) => naVistaAvisos(a) && (semCoord(a) || soPonto(a))).length; if (n) r.push({ n, t: 'sem limite medido', k: 'lim' });
   }
-  if (porAtribuir().length && sit !== 'sem') r.push({ n: porAtribuir().length, t: 'por atribuir', k: 'atr' });
+  if (atr.length && sit !== 'sem') r.push({ n: atr.length, t: 'por atribuir', k: 'atr' });
   return r;
 }
 function ecraAvisosLista() {
@@ -5156,7 +5159,7 @@ function desenharLista() {
       <b>${S.selRet.size}</b> <span>campos escolhidos</span>
       <div class="chips" style="margin-top:6px"><button class="chip" onclick="retirarTodosMostrados()">Escolher todos os da lista</button>${S.selRet.size ? '<button class="chip" onclick="S.selRet=new Set();desenharLista()">Limpar</button>' : ''}</div>
       <button class="btn aviso" ${S.selRet.size ? '' : 'disabled'} onclick="ecraRetirar([...S.selRet])">Continuar</button><button class="btn sec" onclick="retirarVarios(false)">Cancelar</button></div>` : '') +
-    res.html + (res.linhas ? `<p class="pequeno">${linhas.length} <span>campos</span> · <span>${regaOn() ? 'primeiro os que nunca receberam água, depois os que estão há mais tempo sem água' : ({ campos: 'os mais perto primeiro', man: 'primeiro a cava-roda em curso, depois a por fazer; os concluídos no fim', morb: 'primeiro os campos com inventário de plantas mórbidas', exp: 'primeiro os campos dentro das áreas de expansão' }[verAct()])}</span></p>` +
+    res.html + (res.linhas ? `<p class="pequeno">${linhas.length} <span>campos</span> · <span>${regaOn() ? 'primeiro os que nunca receberam água, depois os que estão há mais tempo sem água' : ({ campos: 'os mais perto primeiro', man: 'primeiro a cava-roda em curso, depois a por fazer; os concluídos no fim', morb: 'primeiro os campos com inventário de plantas mórbidas', exp: 'primeiro os campos dentro das áreas de expansão', plt: 'primeiro o plantio em curso, depois os por começar; os com plantio no fim' }[verAct()] || '')}</span></p>` +
     linhas.slice(0, 300).map(({ a, s, d, nun }) => `<div class="item${S.selRet && S.selRet.has(a.id) ? ' sel-ret' : ''}" data-id="${esc(a.id)}">${S.selRet ? (podeSel(a) ? `<input type="checkbox" class="cx-ret" ${S.selRet.has(a.id) ? 'checked' : ''} tabindex="-1">` : '<span class="cx-ret-no" title="Fora da sua lista">—</span>') : ''}<div class="it-c">
       <div class="it-cab"><div class="nome">${esc(a.produtor)}</div><span class="tag t-${s.cod}">${s.txt}</span></div>
       <div class="sub">${esc(a.pr)} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''} · ${plantasTxt(a)}${d != null ? ' · ' + (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') : ''}</div>
