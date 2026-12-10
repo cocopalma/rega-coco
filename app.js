@@ -3138,7 +3138,7 @@ function cartaoLigacoes() {
     ${filaLig().length ? `<p class="pequeno">📱 ${filaLig().length} <span>ligação(ões) no telefone, por enviar.</span></p>` : ''}
     <div class="chips" id="lig-aba">
       <button class="chip${S.ligAba === 'limpeza' ? ' on' : ''}" data-v="limpeza">🧹 <span>Limpeza dos campos</span> · <b>${num(porLigar('limpeza'))}</b></button>
-      <button class="chip${S.ligAba === 'interesse' ? ' on' : ''}" data-v="interesse">🌴 <span>Sobrevivência ≥ 75 %</span> · <b>${num(porLigar('interesse'))}</b></button></div>
+      <button class="chip${S.ligAba === 'interesse' ? ' on' : ''}" data-v="interesse">🌴 <span>Produtores com sobrevivência acima de 75 %</span> · <b>${num(porLigar('interesse'))}</b></button></div>
     <p class="pequeno" style="margin:4px 0">${S.ligAba === 'limpeza' ? 'Produtores com a validação condicional ou só com o ponto (campo sujo): perguntar se já limparam. O prazo é 15/01.' : 'Produtores de 2025 e 2026 com sobrevivência das plantas de 75 % ou mais: perguntar se querem plantar mais coco em 2027. Só passam para a lista de produtores interessados depois de dizerem que sim.'} <span>O número é dos que são para ligar hoje.</span></p>
     <input id="lig-txt" type="search" placeholder="Produtor, PR ou comunidade" value="${esc(S.ligTxt || '')}" style="width:100%;margin:4px 0">
     <div id="lig-lista">${listaLigHtml()}</div></div>`;
