@@ -676,7 +676,10 @@
       DB.candReg.push({ ...p, tipo, papel, quem: NOMES[papel], aprovacao: tipo === 'preliminar' ? 'por_aprovar' : null, dist_m: p.dist_m ?? 0, removido: false }); return { ok: true, tipo }; },
     aprovar_candidato_registo: (a) => { const r = (DB.candReg || []).find((x) => x.id === a.p_id); if (!r) throw new Error('Validação preliminar não encontrado');
       Object.assign(r, { aprovacao: a.p_aprovar ? 'aprovado' : 'desaprovado', aprovado_por: NOMES[papel], aprovado_em: a.p_em || new Date().toISOString(), aprovacao_motivo: a.p_motivo }); return { ok: true }; },
-    remover_candidato_registo: () => null, painel_candidatos: () => null,
+    remover_candidato_registo: () => null,
+    // v371: só as validações preliminares por aprovar (cartão do «O meu dia» e do Hoje do gestor)
+    painel_candidatos: () => ({ por_aprovar: (DB.candReg || []).filter((r) => r.aprovacao === 'por_aprovar' && !r.removido).map((r) => { const c = (DB.cand || []).find((x) => x.id === r.candidato_id) || {};
+      return { id: r.id, candidato_id: r.candidato_id, nome: c.nome, comunidade: c.comunidade, quem: r.quem, feito_em: r.feito_em || new Date().toISOString() }; }) }),
     // v350: ligações aos produtores (simulação: 4 produtores de exemplo com boa sobrevivência; a lista da limpeza vem dos candidatos condicionais)
     // v352: situação das tentativas (3 sem resposta, ou número errado → visita do activista) e número novo por confirmar
     ligacoes_lista: () => {

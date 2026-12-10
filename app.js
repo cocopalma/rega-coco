@@ -3043,7 +3043,9 @@ async function enviarCand() {
       const r = await sb.rpc('aprovar_candidato_registo', { p_id: x.reg_id, p_aprovar: x.aprovar, p_motivo: x.motivo, p_em: x.em });
       if (r.error && erroPassageiro(r.error)) return r.error.message;
       if (r.error) { marcarRecusa('filaCand', x, r.error, 'candidatos_registos'); continue; }
-      LS.set('filaCand', filaCand().filter((y) => y.id !== x.id)); S._candEnv = true; continue;
+      LS.set('filaCand', filaCand().filter((y) => y.id !== x.id)); S._candEnv = true;
+      { const c = LS.get('prelimPA'); if (c && Array.isArray(c.l)) LS.set('prelimPA', { ...c, l: c.l.filter((y) => y.id !== x.reg_id) }); }   // v371
+      continue;
     }
     const cam = [];
     for (let i = 0; i < (x.nfotos || 0); i++) {
@@ -7992,6 +7994,7 @@ async function desenharHoje(o) {
   if (rede && ['activista', 'tecnico', 'supervisor', 'gestor'].includes(papel)) P.push(ok(carregarAvisos()));
   if (rede && !regaOn()) P.push(ok(carregarPltHoje(!auto)));   // v333: plantio de hoje
   if (rede && veCands()) P.push(ok(carregarCands(!auto)));   // v340
+  if (rede && aprovaCand() && !MEU_DIA()) P.push(ok(carregarPrelimPA()));   // v371
   if (rede && S.perfil?.papel === 'activista') P.push(ok(carregarLigCampo(!auto)));   // v352
   if (rede && vePI()) P.push(ok(carregarPI(!auto)));   // v341
   if (rede && veDuv()) P.push(ok(carregarDuvidas(!auto)));   // v342
@@ -8062,7 +8065,7 @@ async function desenharHoje(o) {
   // v212 (H1–H4): técnico e supervisor — «O meu dia» como lista de tarefas no topo e o resto em «Mais»
   if (MEU_DIA()) html = cartaoSugFeitas() + cartaoPrimeiroTeste() + cartaoMeuDia() + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoMaisHoje(html);
   else if (souActivista()) html = html + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoContactosLig() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + cartaoDiaSemRega() + cartaoEquipas();   // v344: o activista começa pelo dia de hoje (pessoas, cava-roda)
-  else html = cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
+  else html = cartaoPrelimPA() + cartaoDuvidas() + cartaoPI() + cartaoCandidatos() + cartaoPltHoje() + cartaoNuncaAgua() + cartaoApoioAct() + cartaoPorTerminar() + cartaoItinerario() + cartaoPlanos() + cartaoSugHoje() + cartaoAvisos() + cartaoSugFeitas() + cartaoSemEquipa() + cartaoSemTelefone() + cartaoPrimeiroTeste() + cartaoManutHoje() + html + cartaoDiaSemRega() + cartaoEquipas();   // "Sair" fica só no botão do topo (13/10/2026, Valdo)
   S.hojeRega = { d: h, html };                           // para voltar a "Rega hoje" sem esperar
   if (veRecontagens() && !MEU_DIA() && vistaActual() !== 'rega') return;   // mudou para as recontagens enquanto carregava
   html = cartaoMensagens() + cartaoAvisosPush() + (veRecontagens() && !MEU_DIA() ? abasHoje('rega') : '') + html;
@@ -9970,6 +9973,38 @@ const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(
 // ---------- "O meu dia" e "Fechar o dia" (v134, 28/10/2026, Valdo: "temos de pensar em como delegar trabalho para os supervisores e técnicos") ----------
 // Cada técnico e supervisor vê o que falta nas suas equipas; fecha o dia quando todas têm rega ou motivo. Conta no cumprimento (painel).
 const MEU_DIA = () => ['tecnico', 'supervisor'].includes(S.perfil?.papel) && !S.perfil?.ve_tudo;
+// v371 (10/12/2026, Valdo: «O cartao em anexo deve aparecer no meu dia dos técnicos/supervisores e gestor»): validações preliminares
+// dos activistas por aprovar e há quanto tempo esperam (o mesmo do cartão «Preliminares por aprovar» do painel)
+async function carregarPrelimPA() {
+  if (!aprovaCand() || !navigator.onLine) return;
+  const r = await sb.rpc('painel_candidatos', { p_de: hojeISO(), p_ate: hojeISO() });
+  if (!r.error && r.data && typeof r.data === 'object') LS.set('prelimPA', { em: new Date().toISOString(),
+    l: (Array.isArray(r.data.por_aprovar) ? r.data.por_aprovar : []).map((x) => ({ id: x.id, candidato_id: x.candidato_id, nome: x.nome, comunidade: x.comunidade, quem: x.quem, feito_em: x.feito_em })) });
+}
+function prelimPA() {
+  const c = LS.get('prelimPA'); if (!c || !Array.isArray(c.l)) return null;
+  const dec = new Set(filaCand().filter((x) => x.op === 'aprovar').map((x) => x.reg_id));   // decididos no telefone, ainda por enviar
+  return c.l.filter((x) => !dec.has(x.id));
+}
+const horasPA = (x) => Math.max(0, (Date.now() - new Date(x.feito_em).getTime()) / 36e5);
+const fmtHorasPA = (h) => h < 1 ? `${num(Math.round(h * 60))} min` : `${(Math.round(h * 10) / 10).toLocaleString(LOC)} h`;
+function medianaPA(L) { if (!L.length) return null; const v = L.map(horasPA).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; }
+function subPA(L) { const m = medianaPA(L); return m == null ? '<span>nenhuma</span>' : `<span>à espera há</span> ${fmtHorasPA(m)} <span>(mediana)</span>`; }
+function listaPA(L) {
+  if (!L.length) return '<p class="pequeno">Nenhuma validação preliminar à espera de aprovação.</p>';
+  return '<p class="pequeno">Validações preliminares dos activistas à espera de aprovar ou desaprovar. A mais antiga primeiro.</p>' +
+    [...L].sort((a, b) => (a.feito_em < b.feito_em ? -1 : 1)).map((x) => `<div class="item" style="display:block"><div class="nome"><span class="sem-trad">${esc(x.nome || '')}</span>${x.comunidade ? ` · <span class="sem-trad">${esc(x.comunidade)}</span>` : ''}</div>
+      <div class="sub"><span>Registada por</span> <span class="sem-trad">${esc(x.quem || '—')}</span> · ${fmtDataHora(x.feito_em)} · <b style="color:${horasPA(x) > 24 ? '#c62828' : 'inherit'}"><span>à espera há</span> ${fmtHorasPA(horasPA(x))}</b></div>
+      <div class="chips"><button class="chip" onclick="fichaCandidato('${esc(x.candidato_id)}')">Abrir e decidir</button></div></div>`).join('');
+}
+function linhaPA() { const L = prelimPA(); return L ? linhaTar('pp', 'Validações preliminares por aprovar', L.length, 'a', listaPA(L), subPA(L)) : ''; }
+// gestor (sem «O meu dia»): o mesmo num cartão no topo do Hoje
+function cartaoPrelimPA() {
+  if (MEU_DIA() || !aprovaCand()) return '';
+  const L = prelimPA(); if (!L) return '';
+  return `<div class="cartao" id="hoje-pp"><h2>🗂 <span>Validações preliminares por aprovar</span> <b style="color:${L.length ? '#c62828' : 'inherit'}">${num(L.length)}</b></h2>
+    <p class="pequeno" style="margin:0 0 6px">${subPA(L)}</p>${L.length ? `<details${window.__TAR_ABERTAS ? ' open' : ''}><summary><span>Ver as validações preliminares</span></summary>${listaPA(L)}</details>` : ''}</div>`;
+}
 async function carregarMeuDia() {
   if (!MEU_DIA() || !navigator.onLine) return;
   const [r, cn, ma, mx, fe, te] = await Promise.all([sb.rpc('meu_dia'), sb.rpc('correccoes_nome_lista'), sb.rpc('motivos_anteriores'), sb.rpc('meta_por_explicar'), sb.rpc('meu_dia_feito'), sb.rpc('telefones_equipas')]);
@@ -9982,7 +10017,7 @@ async function carregarMeuDia() {
   if (!cn.error) LS.set('corrNome', Array.isArray(cn.data) ? cn.data : []);
   if (!ma.error) LS.set('motivosAnt', Array.isArray(ma.data) ? ma.data : []);   // v224
   if (!mx.error) LS.set('metaExpl', Array.isArray(mx.data) ? mx.data : []);   // v226
-  await Promise.all([carregarLigLimpos(), carregarLigCampo(true)]).catch(() => {});   // v350, v352
+  await Promise.all([carregarLigLimpos(), carregarLigCampo(true), carregarPrelimPA()]).catch(() => {});   // v350, v352, v371
   guardarDiasAnteriores();   // v249: sem esperar
 }
 // v197 (02/11/2026, Valdo: "Muda, mas o técnico e supervisor devem confirmar. Cria esta confirmação obrigatória"): correcção do nome
@@ -10243,6 +10278,7 @@ function cartaoMeuDia() {
     if (cm) M.push(linhaTar('mo', 'Monitoria: verificar hoje', nMon, 'b', dentroCartao(cm)));
     // v249: os campos que nunca receberam água e a lista completa das recontagens passaram para «Mais»; aqui só o que mudou hoje
     if (veRecontagens()) { const ev = eventosRec(hojeISO()); if (ev.length) M.push(linhaTar('rc', 'Recontagens das plantas: o que mudou hoje', ev.length, 'b', cartaoRecDia(hojeISO()))); }
+    { const lp = linhaPA(); if (lp) M.push(lp); }   // v371
     M.push(...linhasFeito(hojeISO()).filter((x) => x[2] > 0));   // v299: o que está no telefone
     if (sem && !M.length) return '';
     return `<div class="cartao" id="meu-dia"><h2>📋 O meu dia</h2>${navMeuDia(hojeISO())}${linhaNotaPM()}${sem ? '' : '<p class="pequeno">As equipas, os avisos e «Fechar o dia» aparecem quando houver rede.</p>'}${M.join('')}</div>`;
@@ -10301,6 +10337,7 @@ function cartaoMeuDia() {
   // 6. campos que nunca receberam água: v249 passou para «Mais»
   // 7. recontagens das plantas. v249 (Valdo: "as que tiverem sido enviadas hoje apenas, ou … aprovadas, validadas, ou feitas hoje"):
   // só as que mudaram hoje; a lista completa fica em «Mais»
+  { const pl = prelimPA(); if (pl) L.push(['pp', 'Validações preliminares por aprovar', pl.length, 'a', listaPA(pl), subPA(pl)]); }   // v371
   if (veRecontagens()) { const ev = eventosRec(d.data); L.push(['rc', 'Recontagens das plantas: o que mudou hoje', ev.length, 'b', cartaoRecDia(d.data)]); }
   // v224 (09/11/2026, Valdo: "Sim"): motivos de dias anteriores que ficaram por confirmar (o «O meu dia» só mostra os do próprio dia;
   // ex.: motivo registado pelo activista dias depois). Não trancam o «Fechar o dia» de hoje.

@@ -796,6 +796,10 @@ document.addEventListener('DOMContentLoaded', () => {
     "Validação de campos 2027": "2027 field validation",
     "Os sazonais estão de férias: normalmente trabalha só o activista.": "The seasonal workers are on holiday: usually only the activist works.",
     "Quantas pessoas trabalham hoje (incluindo o activista)?": "How many people are working today (including the activist)?",
+    "Nenhuma validação preliminar à espera de aprovação.": "No preliminary validation waiting for approval.",
+    "Validações preliminares dos activistas à espera de aprovar ou desaprovar. A mais antiga primeiro.": "Activists' preliminary validations waiting to be approved or rejected. The oldest first.",
+    "Abrir e decidir": "Open and decide",
+    "Ver as validações preliminares": "See the preliminary validations",
     'Acção desconhecida': 'Unknown action', 'Método não permitido': 'Method not allowed',
   };
   // textos com partes variáveis (números, horas, nomes)
