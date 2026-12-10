@@ -2626,14 +2626,20 @@ const CAND_EST = { por_visitar: ['Por visitar', '#9e9e9e', '🔎'], validado: ['
 // v348 (07/12/2026, Valdo): condicional e não validado medem a área, dizem o motivo e respondem aos critérios
 const CRIT_CAND = [['agua', 'Há fonte de água próxima?', [['sim', 'Sim'], ['nao', 'Não']]],
   ['limpo', 'O campo está limpo?', [['sim', 'Limpo'], ['parte', 'Só uma parte'], ['nao', 'Sujo']]],
-  ['queimada', 'Protocolo ambiental: houve queimada para limpar o campo? (é proibido)', [['nao', 'Não'], ['sim', 'Sim']]],
-  ['corte', 'Protocolo de limpeza: cortaram árvores com DAP acima de 12 cm? (é proibido)', [['nao', 'Não'], ['sim', 'Sim']]]];
+  ['queimada', 'Protocolo ambiental: houve queimada para limpar o campo depois do engajamento do produtor? (é proibido)', [['nao', 'Não'], ['sim', 'Sim']]],
+  ['corte', 'Protocolo de limpeza: cortaram árvores com DAP acima de 12 cm depois do engajamento do produtor? (é proibido)', [['nao', 'Não'], ['sim', 'Sim']]]];
+// v372 (10/12/2026, Valdo: «so é problema se a queimada [o corte] aconteceu apos o engajamento do produtor»): até aqui a pergunta não dizia
+// «depois do engajamento»; nas respostas gravadas antes desta hora, «Sim» na queimada e no corte não fica a vermelho (pode ser de antes)
+const CRIT_ENG_DESDE = '2026-12-10T16:00:00Z';
 const CRIT_MAU = { agua: 'nao', limpo: 'nao', queimada: 'sim', corte: 'sim' };
-function linhaCritCand(k) {
+function linhaCritCand(k, em) {
   if (!k || typeof k !== 'object') return '';
-  const curto = { agua: '💧 Água', limpo: '🧹 Limpo', queimada: '🔥 Queimada', corte: '🪓 Corte DAP > 12 cm' };
-  const L = CRIT_CAND.filter(([c]) => k[c]).map(([c, , o]) => `<span style="white-space:nowrap;${k[c] === CRIT_MAU[c] || (c === 'limpo' && k[c] === 'parte') ? 'color:#c62828;font-weight:600' : ''}">${curto[c]}: ${txtOp(o, k[c])}</span>`);
-  return L.length ? `<div class="lin"><span>Critérios</span><b style="text-align:right">${L.join(' · ')}</b></div>` : '';
+  const antiga = em && String(em) < CRIT_ENG_DESDE;   // v372
+  const curto = { agua: '💧 Água', limpo: '🧹 Limpo', queimada: antiga ? '🔥 Queimada' : '🔥 Queimada depois do engajamento', corte: antiga ? '🪓 Corte DAP > 12 cm' : '🪓 Corte DAP > 12 cm depois do engajamento' };
+  const amb = (c) => antiga && (c === 'queimada' || c === 'corte') && k[c] === 'sim';
+  const L = CRIT_CAND.filter(([c]) => k[c]).map(([c, , o]) => `<span style="white-space:nowrap;${amb(c) ? 'color:#e65100' : k[c] === CRIT_MAU[c] || (c === 'limpo' && k[c] === 'parte') ? 'color:#c62828;font-weight:600' : ''}">${curto[c]}: ${txtOp(o, k[c])}${amb(c) ? ' (?)' : ''}</span>`);
+  const nota = CRIT_CAND.some(([c]) => amb(c)) ? '<p class="pequeno" style="margin:0;color:#e65100">(?) Resposta dada antes de a pergunta dizer «depois do engajamento do produtor»: só é proibido se aconteceu depois do engajamento. Registe os 4 critérios de novo para ficar claro.</p>' : '';
+  return L.length ? `<div class="lin"><span>Critérios</span><b style="text-align:right">${L.join(' · ')}</b></div>${nota}` : '';
 }
 const MOT_CAND = [['sem_agua', 'Não tem água próxima'], ['sujo', 'Está sujo e o produtor não se compromete a limpar'], ['corte_arvores', 'Corte de árvores com DAP acima de 12 cm, depois do engajamento'], ['queimada', 'Queimadas para limpar o campo, depois do engajamento'], ['outro', 'Outro motivo']];
 const MAX_FOTOS_CAND = 4, CAND_META = 5, CAND_PRAZO = '2027-01-15', CAND_FORA_M = 50;   // v349: prazo 15/01/2027 (Valdo, 07/12)
@@ -2818,7 +2824,7 @@ async function histCandidato(id) {
       <div class="lin"><span>${r.tipo === 'preliminar' ? 'Proposta' : 'Situação'}</span><b>${x[2]} <span>${x[0]}</span></b></div>
       ${r.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, r.motivo)}</b></div>` : ''}${r.motivo_texto ? `<p class="pequeno sem-trad" style="margin:0">${esc(r.motivo_texto)}</p>` : ''}
       ${r.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(r.condicao)}</b></div>` : ''}
-      ${linhaCritCand(r.criterios)}
+      ${linhaCritCand(r.criterios, r.feito_em)}
       ${r.area_m2 ? `<div class="lin"><span>Área medida</span><b>${textoArea(r.area_m2)}</b></div>` : ''}
       ${r.so_ponto ? `<div class="lin"><span>Medição</span><b>📍 <span>Só o ponto (campo sujo, não dá para andar à volta)</span></b></div>` : ''}${r.telefone_produtor ? `<div class="lin"><span>Telefone do produtor</span><b class="sem-trad"><a class="chip" href="tel:+${String(r.telefone_produtor).length === 9 ? '258' : ''}${esc(r.telefone_produtor)}" style="text-decoration:none">📞 ${esc(r.telefone_produtor)}</a></b></div>` : ''}
       ${r.dist_m != null ? `<div class="lin"><span>GPS</span><b style="color:${fora ? '#c62828' : '#1b5e20'}">${fora ? `<span>fora do campo, a</span> ${distTxt(Math.round(r.dist_m))}` : '<span>no campo</span>'}</b></div>` : ''}
