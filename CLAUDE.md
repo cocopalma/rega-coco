@@ -1480,3 +1480,7 @@ Tabela `zonas` (comunidade, zona) e coluna `areas.zona`. Palma: Incularino, Quil
 
 ## Lista das ligações sem corte (v363, 10/12/2026, Valdo: a Janisse «tem de conseguir ver todos os produtores com taxa acima de 75%»)
 - A Janisse via 7 produtores: estava no separador «🧹 Limpeza dos campos» (lista A, 9 produtores). A lista dos produtores com sobrevivência ≥ 75 % é o separador «🌴 Interesse em plantar» (460 produtores; nenhuma ligação feita a 10/12). Cada grupo da lista (`listaLigHtml`) mostrava no máximo 150; agora mostra todos.
+
+## Separador «Sobrevivência ≥ 75 %» nas ligações (v364, 10/12/2026, Valdo: «deve estar assim, para não se confundir com a lista de produtores interessados que vem do NAVUNA»)
+- Ligações: o separador «🌴 Interesse em plantar» passou a «🌴 Sobrevivência ≥ 75 %», com o texto «…Só passam para a lista de produtores interessados depois de dizerem que sim.»; painel: cartão «Sobrevivência ≥ 75 % (interesse em plantar)» e tabela «Produtores com sobrevivência ≥ 75 %: interesse em plantar, por comunidade». Só textos.
+- Verificado a 10/12 às 11:00: no servidor só há 4 ligações da Janisse, todas da limpeza (Francisco Sailossi e Cussume Assane Mussa sem resposta; Momade Abdala e Ernestina Cristóvão Simão atendidos); o telefone dela (v362) não tinha nada por enviar. As outras chamadas não foram gravadas na app.
