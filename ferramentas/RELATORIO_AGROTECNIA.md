@@ -23,7 +23,7 @@ Repositório cocopalma/rega-coco (CLAUDE.md, secções v277 a v289) para percebe
 - `progresso`: estado de hoje em todos os campos de 2025 e 2026 (`campos`, `vivas`, `cavaroda`, `mulching`, `concluidos`, `com_limite`, `com_inventario`).
 
 ## Regras que se cobram (só estas)
-- R1. Cada equipa (activista activo com campos) tem, em cada dia de trabalho, cava-roda e mulching ou plantio registados OU um motivo de dia sem actividade. Equipa em `sem_rega` = incumprimento do técnico E do supervisor dessa equipa.
+- R1. Cada equipa (activista activo com campos) tem, em cada dia de trabalho, cava-roda e mulching, plantio ou validações preliminares dos campos 2027 registadas pelo activista (v370, Valdo 10/12/2026) OU um motivo de dia sem actividade. Equipa em `sem_rega` = incumprimento do técnico E do supervisor dessa equipa.
 - R2. Cada técnico e supervisor fecha o dia na app até às 18:00 (`fecho`). Sem fecho ou depois das 18:00 = incumprimento. Antes das 18:00 está por apurar (não acusar).
 - R3. Chegada da equipa ao 1.º campo até à hora combinada (`hora_chegada`, 06:00 desde 29/11/2026). Depois = atraso (o técnico pergunta porquê).
 - R4. Motivos de dia sem actividade registados pelo activista ficam por confirmar pelo técnico ou pelo supervisor da equipa (`motivos`).

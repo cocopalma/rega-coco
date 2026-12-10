@@ -45,6 +45,9 @@ update sugestoes set estado = :estado, nota = :mensagem, avaliada_por = '8a1b936
 - Mensagem em português simples, sem termos técnicos, até 4 frases. Não prometer nada que não esteja feito.
 - As sugestões do tipo C ficam como estão (`nova`).
 
+## 4a. Nome do produtor num campo sem activista
+- Regra do Valdo (10/12/2026): atribuir o campo ao activista mais perto (mesma comunidade, campo dele a poucas centenas de metros; histórico em `alteracoes_areas`, campo 'activista_id') e criar o pedido em `correccoes_nome` (técnico e supervisor confirmam). Sem activista perto, quem confirma é o técnico. Dizer ao Valdo a distância e o activista escolhido.
+
 ## 4b. Campos que não existem → nota para o pagamento de incentivo
 Valdo (06/11/2026): "sempre que aparecer um campo que se diz que não existe, envia uma nota para a secção de incentivo a perguntar se este campo existe na base de dados de incentivo, porque não se pode estar a pagar incentivo a um campo que não existe."
 1. Procurar: `select a.id, a.pr, a.produtor, a.comunidade, a.retirado_em, p.nome quem, al.motivo from areas a left join perfis p on p.id = a.retirado_por left join lateral (select motivo from alteracoes_areas x where x.area_id = a.id and x.campo = 'activa' order by em desc limit 1) al on true where a.nao_existe and a.incentivo_avisado_em is null;`

@@ -9102,9 +9102,9 @@ function ecraAnularConclusao(id, cid) {
 }
 // «O meu dia» (técnico/supervisor): o que a equipa fez hoje de cava-roda e mulching
 // v301: o plantio (registos reais) também conta como actividade do dia
-const temAct = (e) => !!(e && (e.actividade || e.plantio));
+const temAct = (e) => !!(e && (e.actividade || e.plantio || e.validacao));   // v370: validações preliminares do activista contam (Valdo, 10/12/2026)
 const linhaPltEquipa = (e) => e.plantio ? `<div class="pequeno" style="margin:0 0 6px 8px">🌳 ${ETAPAS_PLT.filter(([k]) => e.plantio[k]).map(([k, , q]) => `<span>${q}</span> ${num(e.plantio[k])}`).join(' · ')} (${num(e.plantio.campos || 0)} <span>campos</span>)</div>` : '';
-const nomeActEq = (e) => [e.actividade ? '🌱 <span>Cava-roda e mulching</span>' : '', e.plantio ? '🌳 <span>Plantio</span>' : ''].filter(Boolean).join(' · ');
+const nomeActEq = (e) => [e.actividade ? '🌱 <span>Cava-roda e mulching</span>' : '', e.plantio ? '🌳 <span>Plantio</span>' : '', e.validacao ? `🗂 <span>Validação de campos 2027</span> (${num(e.validacao)})` : ''].filter(Boolean).join(' · ');
 // ===== v333 (04/12/2026, Valdo: «Aprovo o desenho»; «Ainda não há plantio, pode é se testar o plantio»): o plantio de hoje no Hoje =====
 // Técnico, supervisor e gestor: uma tabela por equipa e etapa (campos, quanto fez hoje, meta do dia, %, pessoas). Activista: uma linha por
 // etapa («Abertura de covas: 120 de 200 (60 %)»). Servidor: plantio_hoje (real e, com o plantio em teste, os testes) + o que está no telefone.
@@ -9272,17 +9272,21 @@ const textoAviso = (v) => `${v.sem_rega} de ${v.plantas_obs} plantas da amostra 
 // O activista regista a sua equipa; técnico, supervisor e gestor as equipas que vêem. Funciona sem rede (fila 'dia_sem_rega').
 const MOTIVOS_DSR = [['tuk_tuk', 'O tuk-tuk não chegou'], ['avaria_tuk_tuk', 'Tuk-tuk avariado ou sem combustível'], ['avaria_camiao', 'Camião avariado'], ['sem_agua', 'Sem água na fonte ou no poço'],
   ['chuva', 'Choveu: não foi preciso regar'], ['material', 'Falta de material (bidões, regadores)'], ['equipa', 'A equipa não compareceu'],
-  ['regou_sem_registo', 'A equipa regou, mas não registou na app'], ['outro', 'Outro motivo']];
+  ['regou_sem_registo', 'A equipa regou, mas não registou na app'], ['validacao', 'Validação de campos com o técnico/supervisor'], ['outro', 'Outro motivo']];
+// v370 (10/12/2026, Valdo: «Aprovo», sugestão do Gito): «Validação de campos com o técnico/supervisor», para o dia em que o activista
+// acompanhou a validação sem registar nada na app. Só com a rega desligada (Agrotecnia).
+const DSR_SO_AGRO = ['validacao'];
 // v346 (06/12/2026, Valdo: "Os sazonais estão de férias e não se usa mais tuk-tuks para as actividades que ficaram com os activistas e técnicos"):
 // com a rega desligada saem os motivos do tuk-tuk, do camião e da água, e os outros dizem a mesma coisa sem falar de rega.
 const DSR_SO_REGA = ['tuk_tuk', 'avaria_tuk_tuk', 'avaria_camiao', 'sem_agua'];
 const NOMES_DSR_AGRO = { chuva: 'Choveu', material: 'Falta de material (escreva qual)', equipa: 'O activista não veio trabalhar', regou_sem_registo: 'Trabalhou, mas não registou na app' };
-const motivosDsr = () => regaOn() ? MOTIVOS_DSR : MOTIVOS_DSR.filter(([k]) => !DSR_SO_REGA.includes(k)).map(([k, t]) => [k, NOMES_DSR_AGRO[k] || t]);
+const motivosDsr = () => regaOn() ? MOTIVOS_DSR.filter(([k]) => !DSR_SO_AGRO.includes(k)) : MOTIVOS_DSR.filter(([k]) => !DSR_SO_REGA.includes(k)).map(([k, t]) => [k, NOMES_DSR_AGRO[k] || t]);
 // v165 (31/10/2026, Valdo): observação obrigatória quando o motivo sozinho não explica. "Falta de material… têm que dizer que material
 // faltou. Na equipa não compareceu, também é obrigatório dizer porquê. Isto o activista pode não saber, mas o técnico/supervisor tem que saber."
 function obsDsr(mot) {
   if (mot === 'material') return 'Que material faltou?';
   if (mot === 'regou_sem_registo') return 'Porque não registou? (sem telemóvel, sem rede, GPS…)';
+  if (mot === 'validacao') return 'Com que técnico ou supervisor, e em que campos?';
   if (mot === 'outro') return 'Escreva o motivo.';
   if (mot === 'equipa' && !souActivista()) return 'Porque é que a equipa não compareceu?';
   return null;
@@ -9402,7 +9406,7 @@ function ecraNaoRegou() {
   folha(`<h2>🚫 <span>Não houve rega neste campo</span></h2>
     <p class="pequeno"><span class="sem-trad">${esc(a.produtor || '')} · ${esc(a.pr || a.id)}</span> · <span>Entrada às</span> ${fmtHora(ent.entrada_em)}</p>
     <label>Porque não houve rega?</label>
-    <div id="nr-mot">${MOTIVOS_DSR.filter(([k]) => k !== 'chuva' && k !== 'regou_sem_registo').map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="nr-m" value="${k}" style="width:auto"> <span>${t}</span></label>`).join('')}</div>
+    <div id="nr-mot">${MOTIVOS_DSR.filter(([k]) => k !== 'chuva' && k !== 'regou_sem_registo' && k !== 'validacao').map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="nr-m" value="${k}" style="width:auto"> <span>${t}</span></label>`).join('')}</div>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="nr-todo" style="width:auto"> <span>A equipa não vai regar mais nenhum campo hoje</span></label>
     <label><span id="nr-obs-l">Observação (opcional)</span><textarea id="nr-obs" rows="2" placeholder="Ex.: esperámos pelo tuk-tuk até às 10:00"></textarea></label>
     <p class="pequeno"><span>A entrada deixa de estar em curso e fica registado que este campo não foi regado.</span> ${ent.fotos?.entrada ? '<span>A fotografia da entrada fica junta.</span>' : ''}</p>
