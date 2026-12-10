@@ -20,6 +20,9 @@ import * as XLSX from "npm:xlsx@0.18.5";
 //   v2.3 (15/11/2026, v241 da app): quadro tuktuks (tuk-tuk em cada chegada da água) e folha «Tuk-tuks» no Excel.
 //   v2.6 (04/12/2026, Valdo: «Coloca no conector as evidências e as avaliações das áreas de expansão»): quadros expansao_areas e
 //        expansao_registos (migração v331_conector_expansao) e as folhas «Áreas de expansão» e «Expansão registos» no Excel.
+//   v2.7 (10/12/2026, Valdo: «É importante que no conector vá toda a informação de validação de áreas… os produtores interessados…
+//        e os produtores com taxa de sobrevivência acima de 75 %»): quadros candidatos, validacoes, sobrevivencia75 e ligacoes
+//        (migração v365_conector_validacao), sem telefones; folhas no Excel.
 
 const TIPOS_API = ["resumo", "regas", "equipas", "dias_sem_rega", "campos", "recontagens", "manutencao", "acompanhamentos",
   "queimadas", "chuva", "monitorias", "idas_agua"];
@@ -29,12 +32,14 @@ const TIPOS_PAINEL = ["rondas", "cumprimento", "meta", "tempos", "tempos_campos"
   // v2.5: Agrotecnia
   "cavaroda", "cavaroda_campos", "sobrevivencia", "morbidas", "medicoes_area", "agro_progresso",
   // v2.6: áreas de expansão
-  "expansao_areas", "expansao_registos"];
+  "expansao_areas", "expansao_registos",
+  // v2.7: validação dos campos 2027 e ligações
+  "candidatos", "validacoes", "sobrevivencia75", "ligacoes"];
 const TIPOS = [...TIPOS_API, ...TIPOS_PAINEL];
-const SEM_PERIODO = ["campos", "limites", "planos", "cavaroda_campos", "agro_progresso", "expansao_areas"];
+const SEM_PERIODO = ["campos", "limites", "planos", "cavaroda_campos", "agro_progresso", "expansao_areas", "candidatos", "sobrevivencia75"];
 const BUCKETS = ["rega-fotos", "recontagem-fotos", "manutencao-fotos", "chuva-fotos", "monitoria-fotos"];
 const MAX_DIAS = 92;
-const VERSAO = "2.6";
+const VERSAO = "2.7";
 const MAX_LOTE = 20; // v2.2: pedidos num lote MCP
 
 function encodeBase64(u: Uint8Array) {
@@ -147,6 +152,34 @@ function transformar(tipo: string, r: any): { linhas: any[]; extra?: any } {
           fotos: { entrada: refRega(foto_entrada), durante: refRega(foto_durante), saida: refRega(foto_saida) } })),
         extra: { nota: "Uma linha por registo de cava-roda e mulching (entrada e saída do campo, horas de Maputo). cavaroda e mulching = plantas feitas nesse registo; equipa vazia = registado pelo técnico ou supervisor num campo sem activista; quiwia_farol = em Quiwia e Farol soma ao total da manutenção (excedente = o que passou as plantas do campo); motivo rega_desligada = actividade do dia desde o fim da rega (30/11/2026). Igual ao painel › Manutenção (cava-roda e mulching)." },
       };
+    // ---------- v2.7: validação dos campos 2027 e ligações ----------
+    case "candidatos": {
+      const L = Array.isArray(r) ? r : [];
+      const act = L.filter((x: any) => x.na_lista_activa);
+      const n = (e: string) => act.filter((x: any) => x.estado === e).length;
+      return { linhas: L, extra: { lista_activa: act.length, validados: n("validado"), condicionais: n("condicional"), nao_validados: n("nao_validado"),
+        por_visitar: n("por_visitar"), validados_sem_4_criterios: act.filter((x: any) => x.estado === "validado" && !x.quatro_criterios).length,
+        nota: "Lista de produtores interessados para o plantio de 2027 (NAVUNA, os postos na app pelos técnicos e os que confirmaram interesse por ligação), com a situação de hoje. na_lista_activa = conta para a avaliação (1.ª fase: comunidades e produtores prioritários); estado: validado (campo medido no NAVUNA ou validado pelo técnico), condicional (entra se limpar o campo até 15/01/2027; condicional_vencido = passou o prazo sem validação), nao_validado (motivo registado na app), por_visitar. quatro_criterios = já tem a visita com os 4 critérios (água, limpeza, queimada, corte de árvores). ha_navuna = área dos campos de 2027 medidos no NAVUNA. Os totais do extra contam só a lista activa e são os do painel › Validação dos campos 2027. Não usa o período." } };
+    }
+    case "validacoes": {
+      const L = (Array.isArray(r) ? r : []).map(({ registo: _i, fotos, feito_em, aprovado_em, ...x }: any) => ({
+        data: feito_em ? new Date(Date.parse(feito_em) + 2 * 3600e3).toISOString().slice(0, 10) : null, hora: hm(feito_em), ...x,
+        aprovado_em: aprovado_em ? new Date(Date.parse(aprovado_em) + 2 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : null,
+        fotos: Object.fromEntries((fotos || []).map((f: string, i: number) => [String(i + 1), refRega(f)])) }));
+      return { linhas: L, extra: { registos: L.length,
+        nota: "Uma linha por registo de validação de um campo de 2027: tipo navuna (validado através do NAVUNA, criado pela importação, sem GPS nem fotografias), tecnico (visita do técnico ou supervisor: validado com os 4 critérios, condicional ou não validado) ou preliminar (validação preliminar do activista, com a aprovação do técnico). criterio_agua sim/nao, criterio_limpo sim/parte/nao, criterio_queimada e criterio_corte sim = houve (proibido). so_ponto = campo sujo sem medição, só o GPS. A situação de cada produtor é a do último registo (ver candidatos). Sem telefones." } };
+    }
+    case "sobrevivencia75": {
+      const L = (Array.isArray(r) ? r : []).map(({ ultima_ligacao, ...x }: any) => ({ ...x,
+        ultima_ligacao: ultima_ligacao ? new Date(Date.parse(ultima_ligacao) + 2 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : null }));
+      return { linhas: L, extra: { produtores: L.length, ligados: L.filter((x: any) => x.ligacoes > 0).length, atendidos: L.filter((x: any) => x.atendidas > 0).length,
+        querem_plantar: L.filter((x: any) => x.quer_plantar === "sim").length, passaram_a_interessados: L.filter((x: any) => x.candidato).length,
+        nota: "Produtores de 2025 e 2026 com sobrevivência das plantas ≥ 75 % (lista do M&E de 25/11/2026; fase 1 ≥ 85 %, fase 2 75–85 %), a ligar pelo call center para saber se querem plantar mais coco em 2027. Só passam para a lista de interessados (candidatos, origem ligacao) depois de dizerem que sim. Por produtor: ligações feitas e atendidas, resposta da última (quer_plantar, área dita, água, cuida da rega), tentativas sem resposta, número errado, com o activista para visitar, sem contacto. Sem os números de telefone (tem_telefone diz se há). Não usa o período." } };
+    }
+    case "ligacoes":
+      return { linhas: (Array.isArray(r) ? r : []).map(({ feita_em, ...x }: any) => ({
+          data: feita_em ? new Date(Date.parse(feita_em) + 2 * 3600e3).toISOString().slice(0, 10) : null, hora: hm(feita_em), ...x })),
+        extra: { nota: "Uma linha por ligação do call center: lista limpeza (condicionais e campos sujos: perguntar se já limparam até 15/01/2027) ou interesse (sobrevivência ≥ 75 %: perguntar se querem plantar em 2027); contacto produtor / familia / nao_atendeu / sem_rede / numero_errado; respostas do guião; ligar_de_novo = dia combinado. Sem telefones (deu_numero_novo diz se deram outro número)." } };
     // ---------- v2.6: áreas de expansão ----------
     case "expansao_areas":
       return { linhas: (Array.isArray(r) ? r : []).map((x: any) => ({ ...x, estado_em: x.estado_em ? String(x.estado_em).slice(0, 10) : null,
@@ -302,7 +335,8 @@ const FOLHAS: [string, string][] = [["regas", "Regas"], ["equipas", "Equipas por
   ["limites", "Limites dos campos"],
   ["agro_progresso", "Agrotecnia progresso"], ["cavaroda", "Cava-roda e mulching"], ["cavaroda_campos", "Cava-roda por campo"],
   ["sobrevivencia", "Sobrevivência"], ["morbidas", "Plantas mórbidas"], ["medicoes_area", "Medições da área"],
-  ["expansao_areas", "Áreas de expansão"], ["expansao_registos", "Expansão registos"]];
+  ["expansao_areas", "Áreas de expansão"], ["expansao_registos", "Expansão registos"],
+  ["candidatos", "Interessados 2027"], ["validacoes", "Validações 2027"], ["sobrevivencia75", "Sobrevivência 75 %"], ["ligacoes", "Ligações"]];
 const MAX_DIAS_PERC_EXCEL = 7;
 
 async function excel(de: string | undefined, ate: string | undefined, comunidade: string | undefined, equipa: string | undefined, perfil: string) {
@@ -474,6 +508,11 @@ Agrotecnia (actividades de campo desde o fim da rega, 30/11/2026; os tipos acima
 Áreas de expansão (áreas para o plantio de 2027 e seguintes):
 - expansao_areas: cada área com ha, comunidade, estado (avaliacao, prioritaria, espera, descartada) e a nota, nº de avaliações e de trabalhos registados com o último. Não usa o período.
 - expansao_registos: avaliações no campo (limpeza, ha estimados e áreas medidas, água, dono, o que falta) e trabalho registado (limpeza, demarcação, reunião com o dono, visita, outro), com quem, data e hora, GPS, distância à borda (0 = dentro) e fotografias.
+Validação dos campos para o plantio de 2027 e ligações aos produtores:
+- candidatos: lista de produtores interessados (NAVUNA, app e confirmados por ligação) com a situação de hoje: validado, condicional (prazo 15/01/2027), nao_validado, por_visitar; 4 critérios, ha medidos no NAVUNA, lista activa (1.ª fase). Os totais (extra) são os do painel. Não usa o período.
+- validacoes: cada registo de validação (NAVUNA, visita do técnico, validação preliminar do activista): estado, motivo, condição, os 4 critérios (água, limpeza, queimada, corte de árvores), só o ponto, área medida, GPS, quem, aprovação, fotografias.
+- sobrevivencia75: produtores de 2025 e 2026 com sobrevivência ≥ 75 % (call center): ligações, resposta (quer plantar, área, água, cuida da rega), tentativas, número errado, com o activista, se passou à lista de interessados. Só gestor, director e M&E. Não usa o período.
+- ligacoes: cada ligação do call center (limpeza ou interesse) com as respostas. Só gestor, director e M&E. Sem telefones.
 Mapa e planeamento:
 - planos: planos das equipas e itinerário (uma linha por campo: plano › dia › ordem; estado e aprovações). Não usa o período.
 - percursos: percurso GPS de cada equipa num dia (um dia de cada vez): km, tempo sem registo, regas pela ordem e pontos [lon, lat, hora].
@@ -509,7 +548,7 @@ const FERRAMENTAS = [
   },
   {
     name: "link_excel",
-    description: "Devolve um link (válido 1 hora) para descarregar um Excel com todos os dados do período (Leia-me com o resumo, Regas, Equipas por dia, Dias sem rega, Campos, Recontagens, Manutenção, Acompanhamentos, Queimadas, Chuva, Monitorias, Idas à água, e os quadros do painel: Rondas, Cumprimento, Meta, Tempos, Chegadas da água, Nunca receberam água, Plantas vivas regadas, Constrangimentos, Tuk-tuks, Planos e itinerário, Limites dos campos, Percursos GPS em resumo até 7 dias; e da Agrotecnia: Agrotecnia progresso, Cava-roda e mulching, Cava-roda por campo, Sobrevivência, Plantas mórbidas, Medições da área; e das áreas de expansão: Áreas de expansão, Expansão registos). Período até 92 dias; sem período = hoje.",
+    description: "Devolve um link (válido 1 hora) para descarregar um Excel com todos os dados do período (Leia-me com o resumo, Regas, Equipas por dia, Dias sem rega, Campos, Recontagens, Manutenção, Acompanhamentos, Queimadas, Chuva, Monitorias, Idas à água, e os quadros do painel: Rondas, Cumprimento, Meta, Tempos, Chegadas da água, Nunca receberam água, Plantas vivas regadas, Constrangimentos, Tuk-tuks, Planos e itinerário, Limites dos campos, Percursos GPS em resumo até 7 dias; e da Agrotecnia: Agrotecnia progresso, Cava-roda e mulching, Cava-roda por campo, Sobrevivência, Plantas mórbidas, Medições da área; e das áreas de expansão: Áreas de expansão, Expansão registos; e da validação 2027: Interessados 2027, Validações 2027, Sobrevivência 75 %, Ligações). Período até 92 dias; sem período = hoje.",
     inputSchema: {
       type: "object",
       properties: { de: { type: "string" }, ate: { type: "string" }, comunidade: { type: "string" }, equipa: { type: "string" } },
@@ -529,7 +568,7 @@ const FERRAMENTAS = [
   },
 ];
 
-const INSTRUCOES = "Dados da app Agrotecnia (ex-Rega Coco; só leitura; a rega de emergência acabou a 30/11/2026 e os seus dados ficam como histórico). Para as actividades de campo actuais use agro_progresso, cavaroda, cavaroda_campos, morbidas, medicoes_area, sobrevivencia, acompanhamentos e dias_sem_rega; para as áreas de expansão use expansao_areas e expansao_registos; para a rega, comece por ler_dados com tipo 'resumo' para o período pedido; " +
+const INSTRUCOES = "Dados da app Agrotecnia (ex-Rega Coco; só leitura; a rega de emergência acabou a 30/11/2026 e os seus dados ficam como histórico). Para as actividades de campo actuais use agro_progresso, cavaroda, cavaroda_campos, morbidas, medicoes_area, sobrevivencia, acompanhamentos e dias_sem_rega; para as áreas de expansão use expansao_areas e expansao_registos; para a validação dos campos de 2027 use candidatos (lista de interessados e situação) e validacoes (cada registo), e para o call center sobrevivencia75 e ligacoes; para a rega, comece por ler_dados com tipo 'resumo' para o período pedido; " +
   "use 'equipas' para o dia de cada equipa e 'regas' para o detalhe; para o painel use rondas, cumprimento, meta, tempos, chegadas, nunca_agua, plantas_vivas, constrangimentos e tuktuks; " +
   "para o mapa use limites e percursos (ou link_geojson) e para o planeamento planos. Não invente números: se um dado não vem nas respostas, diga que falta.";
 

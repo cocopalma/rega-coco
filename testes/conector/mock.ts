@@ -1,6 +1,13 @@
 export const LOG: any[] = [];
 (globalThis as any).LOG = LOG;
 const P: any = {
+  // v2.7 validação 2027 e ligações
+  candidatos: [{ candidato: "Pr1", nome: "A", comunidade: "Farol", na_lista_activa: true, estado: "validado", quatro_criterios: false, ha_navuna: 0.5 },
+    { candidato: "Pr2", nome: "B", comunidade: "Farol", na_lista_activa: true, estado: "condicional", quatro_criterios: true },
+    { candidato: "Pr3", nome: "C", comunidade: "Macala", na_lista_activa: false, estado: "validado", quatro_criterios: true }],
+  validacoes: [{ registo: "g1", candidato: "Pr2", nome: "B", comunidade: "Farol", tipo: "tecnico", estado: "condicional", feito_em: "2026-12-10T08:52:31Z", aprovado_em: null, fotos: ["u/cand-g1-0.jpg"] }],
+  sobrevivencia75: [{ pr: "Pr9", nome: "D", comunidade: "Namanengo", ligacoes: 1, atendidas: 1, quer_plantar: "sim", candidato: "Pr9", ultima_ligacao: "2026-12-10T07:00:00Z", tem_telefone: true }],
+  ligacoes: [{ lista: "limpeza", alvo: "Pr2", nome: "B", comunidade: "Farol", feita_em: "2026-12-10T07:39:07Z", contacto: "nao_atendeu", respostas: {} }],
   // v2.6 áreas de expansão
   expansao_areas: [{ area: "exp-mbuize", nome: "Área de expansão · Mbuize", ano: null, comunidade: null, ha: 213.46, estado: "prioritaria", estado_nota: "fecha até 05/12", estado_em: "2026-12-01T16:35:10+00:00", estado_por: "Valdo", nota: null, avaliacoes: 1, ultima_avaliacao: "2026-12-04T08:20:06+00:00", trabalhos_registados: 1, ultimo_trabalho: "2026-12-04T08:20:06+00:00" }],
   expansao_registos: [

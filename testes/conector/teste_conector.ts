@@ -68,3 +68,15 @@ const ok26 = ea.periodo.de === null && ea.linhas[0].ultima_avaliacao === "2026-1
   && er.linhas[1].hora === "11:00" && er.linhas[1].dist_m === 120 && er.linhas[1].dentro_da_area === false && er.linhas[0].dentro_da_area === true
   && er.linhas[1].fotos["2"] === "rega-fotos/u/expev-e1-1.jpg" && !("id" in er.linhas[0]) && ["expansao_areas", "expansao_registos"].every((t) => lst26.includes(t));
 console.log(ok26 ? "V2.6 OK" : "V2.6 FALHOU");
+
+// v2.7: validação 2027 e ligações
+const ca = JSON.parse((await call("ler_dados", { tipo: "candidatos" })).content[0].text);
+const va = JSON.parse((await call("ler_dados", { tipo: "validacoes", de: "2026-12-10" })).content[0].text);
+const s75 = JSON.parse((await call("ler_dados", { tipo: "sobrevivencia75" })).content[0].text);
+const lg = JSON.parse((await call("ler_dados", { tipo: "ligacoes", de: "2026-12-10" })).content[0].text);
+console.log(JSON.stringify(ca.extra), JSON.stringify(va.linhas[0]), JSON.stringify(s75.extra), JSON.stringify(lg.linhas[0]));
+const ok27 = ca.periodo.de === null && ca.extra.lista_activa === 2 && ca.extra.validados === 1 && ca.extra.condicionais === 1 && ca.extra.validados_sem_4_criterios === 1
+  && va.linhas[0].hora === "10:52" && va.linhas[0].fotos["1"] === "rega-fotos/u/cand-g1-0.jpg" && !("registo" in va.linhas[0])
+  && s75.extra.querem_plantar === 1 && s75.extra.passaram_a_interessados === 1 && s75.linhas[0].ultima_ligacao === "2026-12-10 09:00"
+  && lg.linhas[0].hora === "09:39" && !JSON.stringify([va, s75, lg]).match(/"telefone"/);
+console.log(ok27 ? "V2.7 OK" : "V2.7 FALHOU");
