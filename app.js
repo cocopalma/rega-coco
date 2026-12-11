@@ -49,7 +49,7 @@ const num = (n) => (n ?? 0).toLocaleString(LOC);
 // síncrono). LS.pronto() carrega-as ao abrir e muda para lá o que ainda estava no localStorage. Sem IndexedDB (ou na
 // simulação) fica tudo no localStorage, como antes.
 const GRANDES = new Set(['areas', 'lig', 'estado', 'recont', 'planos', 'pontosCom', 'cands', 'candsLoc', 'expansao', 'expPontos', 'actTot',
-  'meuDiaHist', 'membros', 'outras', 'activistas', 'nPlantas', 'nMorb', 'emExp', 'conclusoes', 'crConc', 'queimadas', 'sugGest', 'mon']);
+  'meuDiaHist', 'membros', 'outras', 'activistas', 'nPlantas', 'nMorb', 'sob', 'emExp', 'conclusoes', 'crConc', 'queimadas', 'sugGest', 'mon']);
 const LS = {
   mem: null, db: null,
   usaIdb(k) { return LS.mem && GRANDES.has(k); },
@@ -786,6 +786,7 @@ async function carregarTudo() {
   if (['me', 'gestor'].includes(p.data.papel)) oficiais().catch(() => {});
   carregarNPlantas().catch(() => {});
   carregarNMorb().catch(() => {});
+  carregarSob().catch(() => {});   // v374
   carregarCr().catch(() => {});   // v279
   carregarPltCfg().then(carregarPltTot).catch(() => {});   // v300
   carregarSugFeitas().catch(() => {});
@@ -862,7 +863,7 @@ async function carregarEstado(pronto) {
   desenharMapa(); desenharLista();
 }
 function carregarDoTelefone() {
-  S.perfil = LS.get('perfil'); S.visiveis = LS.get('visiveis'); S.minhasCom = LS.get('minhasCom', []); S.zonas = LS.get('zonas', []); S.comunidades = LS.get('comunidades', []); S.pontosCom = LS.get('pontosCom', []); S.queimadas = LS.get('queimadas', []); S.nPlantas = LS.get('nPlantas', {}); S.nMorb = LS.get('nMorb', {}); S.testesEq = LS.get('testesEquipa', {}); S.recont = LS.get('recont', []); S.pocos = LS.get('pocos', []); S.pluvs = LS.get('pluvs', []); S.tuks = LS.get('tuks', []); S.activistas = LS.get('activistas', []); S.areas = LS.get('areas', []); S.estado = LS.get('estado', {}); S.mon = LS.get('mon', []); S.avisos = LS.get('avisos', []); S.manut = LS.get('manut', null); S.modo = LS.get('modo', 'rega'); S.membros = LS.get('membros', []); S.outras = LS.get('outras', []); S.autoriz = LS.get('autoriz', []); S.fechSemPl = LS.get('fechSemPl', []); S.expansao = LS.get('expansao', []); S.expPontos = LS.get('expPontos', []);
+  S.perfil = LS.get('perfil'); S.visiveis = LS.get('visiveis'); S.minhasCom = LS.get('minhasCom', []); S.zonas = LS.get('zonas', []); S.comunidades = LS.get('comunidades', []); S.pontosCom = LS.get('pontosCom', []); S.queimadas = LS.get('queimadas', []); S.nPlantas = LS.get('nPlantas', {}); S.nMorb = LS.get('nMorb', {}); S.sob = LS.get('sob', []); S.testesEq = LS.get('testesEquipa', {}); S.recont = LS.get('recont', []); S.pocos = LS.get('pocos', []); S.pluvs = LS.get('pluvs', []); S.tuks = LS.get('tuks', []); S.activistas = LS.get('activistas', []); S.areas = LS.get('areas', []); S.estado = LS.get('estado', {}); S.mon = LS.get('mon', []); S.avisos = LS.get('avisos', []); S.manut = LS.get('manut', null); S.modo = LS.get('modo', 'rega'); S.membros = LS.get('membros', []); S.outras = LS.get('outras', []); S.autoriz = LS.get('autoriz', []); S.fechSemPl = LS.get('fechSemPl', []); S.expansao = LS.get('expansao', []); S.expPontos = LS.get('expPontos', []);
   return !!(S.perfil && S.areas.length);
 }
 
@@ -969,7 +970,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs', 'lig', 'filaLig', 'ligAba', 'ligLimpos', 'rascLig'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'sob', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs', 'lig', 'filaLig', 'ligAba', 'ligLimpos', 'rascLig'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -5156,7 +5157,7 @@ function desenharLista() {
   if (txt) L2 = L2.filter((a) => (a.produtor || '').toLowerCase().includes(txt) || a.pr.toLowerCase().includes(txt));
   const todas = L2.map((a) => ({ a, s: situacao(a), d: S.pos ? distCampo(a, S.pos) : null }));
   const filtra = (v, L) => v === 'nunca' ? L.filter((x) => nuncaAgua(x.a))   // v204: nem na app, nem no WhatsApp
-    : v === 'queimada' ? L.filter((x) => queimadaDe(x.a.id)) : v === 'plantas' ? L.filter((x) => nPlantas(x.a.id)) : v === 'morb' ? L.filter((x) => infoMorb(x.a.id))
+    : v === 'queimada' ? L.filter((x) => queimadaDe(x.a.id)) : v === 'plantas' ? L.filter((x) => nPlantas(x.a.id)) : v === 'morb' ? L.filter((x) => infoMorb(x.a.id)) : v === 'sob' ? L.filter((x) => sobDe(x.a.id).length)
     : v === 'semcoord' ? L.filter((x) => semCoord(x.a)) : v === 'semlimite' ? L.filter((x) => soPonto(x.a)) : v === 'nolim' ? L.filter((x) => semCoord(x.a) || soPonto(x.a))
     : v === 'teste' ? L.filter((x) => testeEm(x.a.id)) : v === 'testeq' ? L.filter((x) => testeEm(x.a.id) || testeEquipa(x.a.id))
     : v === 'sem' ? L.filter((x) => !x.a.activista_id && !x.a._proj)   // v288: sem rega, a situação é a da manutenção
@@ -5194,7 +5195,7 @@ function desenharLista() {
     linhas.slice(0, 300).map(({ a, s, d, nun }) => `<div class="item${S.selRet && S.selRet.has(a.id) ? ' sel-ret' : ''}" data-id="${esc(a.id)}">${S.selRet ? (podeSel(a) ? `<input type="checkbox" class="cx-ret" ${S.selRet.has(a.id) ? 'checked' : ''} tabindex="-1">` : '<span class="cx-ret-no" title="Fora da sua lista">—</span>') : ''}<div class="it-c">
       <div class="it-cab"><div class="nome">${esc(a.produtor)}</div><span class="tag t-${s.cod}">${s.txt}</span></div>
       <div class="sub">${esc(a.pr)} · ${esc(a.comunidade)}${a.zona ? ' › ' + esc(a.zona) : ''} · ${plantasTxt(a)}${d != null ? ' · ' + (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km') : ''}</div>
-      <div class="it-tags">${nun ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) ? '<span class="tag t-novo">Novo na rega</span>' : ''}${queimadaDe(a.id) ? '<span class="tag t-fogo">🔥 Queimada</span>' : ''}${apoioDoCampo(a.id) ? `<span class="tag t-outra">🤝 <span>Apoio de</span> <span class="sem-trad">${esc(nomeAct(apoioDoCampo(a.id).ajuda_activista_id))}</span></span>` : ''}${verLimites() && semCoord(a) ? '<span class="tag t-outra">📍 <span>sem coordenada</span></span>' : verLimites() && soPonto(a) ? '<span class="tag t-outra">📐 <span>sem limite</span></span>' : ''}${verPlantas() && nPlantas(a.id) ? `<span class="tag t-plantas">🌴 <span>${nPlantas(a.id) === 1 ? '1 planta' : num(nPlantas(a.id)) + ' plantas'}</span></span>` : ''}${tagMorb(a.id)}${tagRegul(a)}${!regaOn() && verAct() === 'exp' ? tagEstavaRega(a) : ''}${a._proj ? tagProj(a) : !meuCampo(a) ? `<span class="tag t-outra">${esc(equipaDe(a))}</span>` : ''}</div>
+      <div class="it-tags">${nun ? '<span class="tag t-nunca">💧 <span>Nunca recebeu água</span></span>' : ''}${eNovo(a) ? '<span class="tag t-novo">Novo na rega</span>' : ''}${queimadaDe(a.id) ? '<span class="tag t-fogo">🔥 Queimada</span>' : ''}${apoioDoCampo(a.id) ? `<span class="tag t-outra">🤝 <span>Apoio de</span> <span class="sem-trad">${esc(nomeAct(apoioDoCampo(a.id).ajuda_activista_id))}</span></span>` : ''}${verLimites() && semCoord(a) ? '<span class="tag t-outra">📍 <span>sem coordenada</span></span>' : verLimites() && soPonto(a) ? '<span class="tag t-outra">📐 <span>sem limite</span></span>' : ''}${verPlantas() && nPlantas(a.id) ? `<span class="tag t-plantas">🌴 <span>${nPlantas(a.id) === 1 ? '1 planta' : num(nPlantas(a.id)) + ' plantas'}</span></span>` : ''}${tagMorb(a.id)}${tagSob(a.id)}${tagRegul(a)}${!regaOn() && verAct() === 'exp' ? tagEstavaRega(a) : ''}${a._proj ? tagProj(a) : !meuCampo(a) ? `<span class="tag t-outra">${esc(equipaDe(a))}</span>` : ''}</div>
       </div>${s.cod === 'sem' && podeAtribuir(a) && meuCampo(a) ? linhaAtribuir(a) : ''}</div>`).join('') + (linhas.length > 300 ? '<p class="pequeno">Mostra os 300 mais próximos. Use os filtros.</p>' : '') : '');
 }
 
@@ -5622,6 +5623,7 @@ function botoesCampo(a) {
   const gestor = papel === 'gestor', aberto = gestor || a.limites_abertos;
   // área medida pelo activista à espera de aprovação (técnico, supervisor ou gestor aprovam; 15/10/2026, Valdo)
   if (a.poligono_proposto && coord) h += cartaoProposta(a);
+  h += avisoSob(a);   // v374
   if ((coord || papel === 'activista') && !a.poligono_proposto) h += linhaRecusaMed(a);
   if (coord) h += resumoPlantas(a);
   // quadrados «Registar»
@@ -8358,6 +8360,30 @@ function tagMorb(id) {
   const m = infoMorb(id); if (!m) return '';
   return `<span class="tag t-plantas">🩺 ${m.pct} % <span>mórbidas</span> · ${fmtData(m.ultima)}</span>`;
 }
+// v374 (11/12/2026, Valdo): campos cujo limite se sobrepõe ao de outro campo (mesmo produtor ou outro produtor), ≥ 5 % do mais pequeno
+function sobDe(id) {
+  const L = S.sob || [];
+  if (!S._sobIdx || S._sobIdx.src !== L) { const m = {}; for (const x of L) (m[x.area_id] = m[x.area_id] || []).push(x); S._sobIdx = { src: L, m }; }
+  return S._sobIdx.m[id] || [];
+}
+const VER_SOB = ['tecnico', 'supervisor', 'gestor', 'director', 'me', 'cliente', 'activista'];
+async function carregarSob() {
+  if (!VER_SOB.includes(S.perfil?.papel) || !navigator.onLine) return;
+  const r = await sb.rpc('sobreposicoes_lista');
+  if (!r.error && Array.isArray(r.data)) { S.sob = r.data; LS.set('sob', S.sob); if ($('#e-lista')?.classList.contains('on')) desenharLista(); }
+}
+function tagSob(id) {
+  const L = sobDe(id); if (!L.length) return '';
+  const m = Math.max(...L.map((x) => x.pct || 0));
+  return `<span class="tag t-fogo">⚠️ <span>Limite sobreposto</span> · ${num(m)} %</span>`;
+}
+function avisoSob(a) {
+  const L = sobDe(a.id); if (!L.length) return '';
+  const coord = ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel);
+  return `<div class="msg erro" id="f-sob">⚠️ <b>Limite sobreposto com outro campo</b>${L.map((x) => `<div style="margin-top:6px"><b>${num(x.pct)} %</b> <span>deste campo fica dentro do campo</span> <b class="sem-trad">${esc(x.outra_id)}</b> · <span class="sem-trad">${esc(x.outro_produtor || '')}</span> (${x.mesmo_produtor ? '<span>mesmo produtor</span>' : '<span>outro produtor</span>'}) · ${num(x.m2)} m²
+    ${S.areas.some((b) => b.id === x.outra_id) ? `<button class="chip" onclick="abrirFicha('${esc(x.outra_id)}')">Abrir</button>` : ''}</div>`).join('')}
+    ${coord ? '<div class="pequeno" style="margin-top:6px">Vá ao campo com o produtor, confirme qual é o limite certo de cada campo e corrija a medição (no NAVUNA ou na app).</div>' : ''}</div>`;
+}
 async function carregarNMorb() {
   if (!verMorb() || !navigator.onLine) return;
   const r = await sb.rpc('morbidas_por_campo');
@@ -10392,6 +10418,9 @@ function cartaoMeuDia() {
   { const lg = ligLimpos(), at = lg.filter(limpoAtrasado).length; if (lg.length) L.push(['lg', 'Produtores que dizem que já limparam o campo', lg.length, at ? 'v' : 'a',
     lg.map(itemLimpoMD).join('') + '<p class="pequeno">Disseram por telefone que o campo já está limpo. Visite em 3 dias, confirme no terreno e registe a visita na validação dos campos 2027.</p>',
     at ? `<span style="color:#c62828">${at} <span>com o prazo de 3 dias passado</span></span>` : '']); }   // v350, v352
+  { const sl = [...new Set((S.sob || []).map((x) => x.area_id))].map((id) => S.areas.find((a) => a.id === id)).filter((a) => a && meuCampo(a));   // v374
+    if (sl.length) L.push(['sb', 'Campos com limite sobreposto', sl.length, 'a',
+      '<p class="pequeno">O limite destes campos fica, em parte, dentro do limite de outro campo (do mesmo produtor ou de outro). Vá ao campo com o produtor, confirme o limite certo e corrija a medição.</p>' + sl.map((a) => { const x = sobDe(a.id).sort((p, q) => q.pct - p.pct)[0]; return `<div class="item" onclick="abrirFicha('${esc(a.id)}')"><div style="flex:1"><div class="nome sem-trad">${esc(a.produtor)}</div><div class="sub"><span class="sem-trad">${esc(a.id)} · ${esc(a.comunidade || '')}</span> · ⚠️ ${num(x.pct)} % <span>dentro de</span> <span class="sem-trad">${esc(x.outra_id)}</span> (${x.mesmo_produtor ? '<span>mesmo produtor</span>' : '<span>outro produtor</span>'})</div></div></div>`; }).join('')]); }
   { const sc = meusSemCrit(); if (sc.length) L.push(['cr', 'Validados no NAVUNA sem os 4 critérios', sc.length, 'a',   // v354
     '<p class="pequeno">Campos que mediu no NAVUNA. Na ficha de cada um, toque em «📋 Registar os 4 critérios» e grave com a fotografia.</p>' + sc.map((c) => `<div class="item" onclick="fichaCandidato('${esc(c.id)}')"><div style="flex:1"><div class="nome sem-trad">${esc(c.nome)}</div><div class="sub"><span class="sem-trad">${esc(codCand(c))} · ${esc(c.comunidade)}</span> · 📐 <span>medido a</span> ${fmtData(c.navuna?.em)}</div></div></div>`).join('')]); }
   { const cv = candVencidos(); if (cv.length) L.push(['cv', 'Validação obrigatória: o prazo de limpeza passou', cv.length, 'v',

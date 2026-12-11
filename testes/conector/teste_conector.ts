@@ -80,3 +80,8 @@ const ok27 = ca.periodo.de === null && ca.extra.lista_activa === 2 && ca.extra.v
   && s75.extra.querem_plantar === 1 && s75.extra.passaram_a_interessados === 1 && s75.linhas[0].ultima_ligacao === "2026-12-10 09:00"
   && lg.linhas[0].hora === "09:39" && !JSON.stringify([va, s75, lg]).match(/"telefone"/);
 console.log(ok27 ? "V2.7 OK" : "V2.7 FALHOU");
+
+// v2.8: limites sobrepostos
+const sb = JSON.parse((await call("ler_dados", { tipo: "sobreposicoes" })).content[0].text);
+const ok28 = sb.periodo.de === null && sb.extra.campos === 1 && sb.linhas[0].pct === 62.5;
+console.log(ok28 ? "V2.8 OK" : "V2.8 FALHOU");

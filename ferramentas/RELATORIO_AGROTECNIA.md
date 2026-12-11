@@ -20,6 +20,7 @@ Repositório cocopalma/rega-coco (CLAUDE.md, secções v277 a v289) para percebe
 - `recontagens`: pedidas, contadas e validadas hoje; por encaminhar e por validar (estado de hoje).
 - `acompanhamentos`: «Acompanhei…» do dia (quem, actividade).
 - `telefones`: telefones com registos que o servidor recusou há mais de 1 hora (nome, equipa, técnico, supervisor, quantos, desde quando, mensagens). Os registos não se perdem: ficam no telefone até o problema ser resolvido no servidor. Se houver algum, pôr no fim do email a secção «Telefones com registos recusados» (Pessoa · Equipa · Quantos · Desde · Mensagem) e dizer que o problema se resolve no servidor (não é incumprimento de ninguém).
+- `sobreposicoes` (v374, 11/12/2026, Valdo: «produz uma lista também para sair nos reports»): campos cujo limite se sobrepõe ao de outro campo (uma linha por campo e por outro campo; `pct` = % do campo dentro do outro; `mesmo_produtor`; `tecnico`; `desde` = dia em que apareceu). Pôr a secção «Campos com limites sobrepostos» (ponto 6 do formato).
 - `progresso`: estado de hoje em todos os campos de 2025 e 2026 (`campos`, `vivas`, `cavaroda`, `mulching`, `concluidos`, `com_limite`, `com_inventario`).
 
 ## Regras que se cobram (só estas)
@@ -40,5 +41,6 @@ Assunto: «Agrotecnia — relatório do dia DD/MM/AAAA». Corpo em HTML simples 
 3. Outras actividades do dia (só as que têm registos): plantio (por etapa, mudas que chegaram e insumos; só se houver registos reais), inventários de plantas mórbidas (quem, campo, % mórbidas), medições da área (propostas, aprovadas, recusadas, por quem), acompanhamentos, recontagens.
 4. Manutenção por equipa: tabela Equipa · Campos · Cava-roda · Mulching · Pessoas · 1.ª entrada · última saída (ordenada por plantas).
 5. Progresso geral (estado de hoje, todos os campos de 2025 e 2026): % das plantas vivas com cava-roda e com mulching, campos concluídos, campos com limite medido, campos com inventário — com o número e o total.
+6. Campos com limites sobrepostos: número de campos (de outro produtor / do mesmo produtor), uma linha por técnico com o número dos seus campos, e a tabela dos que apareceram hoje (`desde` = dia do relatório): Campo · Produtor · Comunidade · Técnico · Sobrepõe o campo · Produtor do outro campo · % deste campo. A lista completa está no painel (Agrotecnia › Campos com limites sobrepostos, com descarga em Excel).
 Antes de enviar, conferir os totais contra o JSON (somas das actividades, número de equipas) e corrigir o que não bater.
 No fim, uma linha: «Por agora este relatório vai só para si. Diga quando estiver pronto para enviar às mesmas pessoas que recebiam o da rega.»

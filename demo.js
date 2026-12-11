@@ -505,6 +505,7 @@
         metodo: a.p_metodo || null, plantas_campo: a.p_plantas_campo ?? null, plantas_alvo: a.p_plantas_alvo ?? null }); guardarDB(); return { id: a.p_id }; },
     gravar_inventario_morbidas2: (a) => { if (!a.p_metodo) throw Object.assign(new Error('Escolha o percurso que usou no campo (X, W, Z ou Diagonal).'), { erro400: true }); return RPC.gravar_inventario_morbidas(a); },
     inventarios_morbidas_campo: (a) => (DB.morb || []).filter((x) => x.area_id === a.p_area && !x.removido).map((x) => ({ ...x, meu: x.papel === papel })).reverse(),
+    sobreposicoes_lista: () => [],   // v374
     morbidas_por_campo: () => { if (['activista', 'oficial_me'].includes(papel)) return []; const m = new Map(); for (const x of (DB.morb || []).filter((y) => !y.removido)) { const o = m.get(x.area_id); if (!o || String(x.feito_em) > String(o.f)) m.set(x.area_id, { area_id: x.area_id, n: (o?.n || 0) + 1, ultima: x.data, amostra: x.amostra, morbidas: x.morbidas, f: x.feito_em }); else o.n++; } return [...m.values()].map(({ f, ...r }) => r); },
     remover_inventario_morbidas: (a) => { const x = (DB.morb || []).find((y) => y.id === a.p_id); if (x) { x.removido = true; guardarDB(); } return null; },
     painel_morbidas: () => (['activista', 'oficial_me'].includes(papel) ? null : (DB.morb || []).filter((x) => !x.removido).map((x) => { const ar = area(x.area_id); return { ...x, pr: ar.pr, area_n: ar.area_n, produtor: ar.produtor, comunidade: ar.comunidade, zona: ar.zona || null, equipa: nomeAct(ar.activista_id), vivas: ar.vivas, instaladas: ar.instaladas }; }).reverse()),

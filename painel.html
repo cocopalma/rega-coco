@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f5130">
 <title>Painel — Agrotecnia</title>
-<link rel="icon" href="icon-192.png?v=373">
+<link rel="icon" href="icon-192.png?v=374">
 <style>
 :root{color-scheme:light;
  --page:#f9f9f7;--surface:#fcfcfb;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
@@ -283,6 +283,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <h3 style="font-size:14px;margin:12px 0 4px">Média da semana</h3><div id="g-pm"></div>
     <div class="tabela" id="t-pm" style="max-height:none"></div><p class="desc" id="d-pm"></p></section>
 
+  <section class="card sec" id="s-slm" hidden><h2>⚠️ Campos com limites sobrepostos</h2>
+    <p class="desc">Campos cujo limite fica, em parte, dentro do limite de outro campo (do mesmo produtor ou de outro produtor). Conta quando a parte comum é pelo menos 5 % do campo mais pequeno (abaixo disso é a margem do GPS). Estado de hoje: não muda com o período. O técnico verifica no campo e corrige a medição.</p>
+    <div class="grelha kpis" id="k-slm"></div>
+    <h3 style="font-size:14px;margin:12px 0 4px">Por técnico</h3><div class="tabela" id="t-slm-tec" style="max-height:none"></div>
+    <p class="desc" style="margin-top:10px">Toque no campo para abrir a ficha. Na app: Campos › Filtros › Situação › «⚠️ Limite sobreposto com outro campo».</p>
+    <div class="tabela" id="t-slm" style="max-height:none"></div>
+    <p style="margin-top:8px"><button class="chip" onclick="descarregarSob()">⬇ Descarregar a lista (Excel, .csv)</button></p>
+  </section>
   <section class="card sec" id="s-mrb" hidden><h2>🩺 Plantas mórbidas (inventário)</h2>
     <p class="desc">Em cada campo visitado, o técnico ou o supervisor observa uma amostra de plantas e conta as mórbidas (plantas fracas, estioladas por falta de água, que recebem 20 L em cada rega). % = plantas mórbidas ÷ plantas observadas × 100. Método do coordenador agrícola (20/11/2026).</p>
     <div class="grelha kpis" id="k-mrb"></div>
@@ -376,10 +384,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="dica" role="tooltip"></div>
 
-<script src="i18n-sw.js?v=373"></script>
-<script src="i18n.js?v=373"></script>
+<script src="i18n-sw.js?v=374"></script>
+<script src="i18n.js?v=374"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=373"></script>
+<script src="demo.js?v=374"></script>
 <script>
 'use strict';
 const URL_SB = 'https://fgzdqnvobgfzjetbbxcm.supabase.co';
@@ -1542,6 +1550,35 @@ $('#b-plt-csv').onclick = descarregarPlt;
 // v279 (29/11/2026, Valdo: «Sim»): separadores «🌱 Agrotecnia» (por defeito) e «💧 Rega (histórico)»
 // v342 (06/12/2026, Valdo): painel semanal do plano de melhoria (RPC painel_plano_melhoria; guardado no aparelho para ver sem rede)
 let DPM = null, PM_SEM = null, PM_EM = 0;
+// v374 (11/12/2026, Valdo): campos com limites sobrepostos (mesmo produtor ou outro produtor); estado de hoje, lido à parte
+let DSB = null, SB_EM = 0;
+async function carregarSobPainel() {
+  if (!DSB) { try { DSB = JSON.parse(localStorage.getItem('rega.painel.sob') || 'null'); } catch {} desenharSob(); }
+  if (!navigator.onLine || Date.now() - SB_EM < 120000) return;
+  SB_EM = Date.now();
+  const r = await sb.rpc('sobreposicoes_lista');
+  if (!r.error && Array.isArray(r.data)) { DSB = r.data; try { localStorage.setItem('rega.painel.sob', JSON.stringify(DSB)); } catch {} desenharSob(); }
+}
+const pctS = (v) => (Math.round((v || 0) * 10) / 10).toLocaleString(LOC);
+function desenharSob() {
+  const el = $('#s-slm'); if (!el) return;
+  const L = Array.isArray(DSB) ? DSB : null; el.hidden = !L; if (!L) return;
+  const campos = new Set(L.map((x) => x.area_id)), mesmo = new Set(L.filter((x) => x.mesmo_produtor).map((x) => x.area_id)), mais50 = new Set(L.filter((x) => x.pct >= 50).map((x) => x.area_id));
+  const kpi = (rot, v, sub) => `<div class="card kpi"><div class="rot">${rot}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`;
+  $('#k-slm').innerHTML = kpi('Campos com limite sobreposto', num(campos.size), `<span>de outro produtor:</span> ${num(new Set(L.filter((x) => !x.mesmo_produtor).map((x) => x.area_id)).size)} · <span>do mesmo produtor:</span> ${num(mesmo.size)}`)
+    + kpi('Mais de metade do campo dentro de outro', num(mais50.size), '<span>provável limite trocado ou repetido</span>');
+  const tec = {}; for (const x of L) { const k = x.tecnico || '—'; (tec[k] = tec[k] || new Set()).add(x.area_id); }
+  $('#t-slm-tec').innerHTML = `<table><thead><tr><th>Técnico</th><th class="n">Campos</th></tr></thead><tbody>${Object.entries(tec).sort((a, b) => b[1].size - a[1].size).map(([k, v]) => `<tr><td class="sem-trad">${esc(k)}</td><td class="n">${num(v.size)}</td></tr>`).join('')}</tbody></table>`;
+  const lk = (id) => `<a href="#" class="sem-trad" onclick="abrirCampoApp('${esc(id)}');return false">${esc(id)}</a>`;
+  $('#t-slm').innerHTML = L.length ? `<table><thead><tr><th>Comunidade</th><th>Campo</th><th>Produtor</th><th>Campanha</th><th>Técnico</th><th>Sobrepõe o campo</th><th>Produtor do outro campo</th><th>Mesmo produtor</th><th class="n">Área comum (m²)</th><th class="n">% deste campo</th><th class="n">% do outro campo</th></tr></thead><tbody>${L.map((x) => `<tr><td class="sem-trad">${esc(x.comunidade || '')}</td><td>${lk(x.area_id)}</td><td class="sem-trad">${esc(x.produtor || '')}</td><td>${x.campanha ?? '—'}</td><td class="sem-trad">${esc(x.tecnico || '—')}</td><td>${lk(x.outra_id)}</td><td class="sem-trad">${esc(x.outro_produtor || '')}</td><td>${x.mesmo_produtor ? '<span>Sim</span>' : '<span>Não</span>'}</td><td class="n">${num(x.m2)}</td><td class="n"${x.pct >= 50 ? ' style="color:#c62828;font-weight:600"' : ''}>${pctS(x.pct)} %</td><td class="n">${pctS(x.pct_outra)} %</td></tr>`).join('')}</tbody></table>` : '<p class="desc">Sem campos com limites sobrepostos.</p>';
+}
+function descarregarSob() {
+  const L = Array.isArray(DSB) ? DSB : [], cel = (v) => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const cab = ['Comunidade', 'Campo', 'Produtor', 'Campanha', 'Técnico', 'Sobrepõe o campo', 'Produtor do outro campo', 'Comunidade do outro campo', 'Mesmo produtor', 'Área comum (m²)', '% deste campo', '% do outro campo'].map((t) => cel(window.trEN ? window.trEN(t) : t));
+  const linhas = L.map((x) => [x.comunidade, x.area_id, x.produtor, x.campanha, x.tecnico, x.outra_id, x.outro_produtor, x.outra_comunidade, x.mesmo_produtor ? 'sim' : 'não', x.m2, pctS(x.pct), pctS(x.pct_outra)].map(cel).join(';'));
+  const b = new Blob(['\ufeff' + [cab.join(';'), ...linhas].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'Agrotecnia_campos_limites_sobrepostos_' + diaMaputo().replace(/-/g, '') + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
 async function carregarPMPainel() {
   if (!DPM) { try { DPM = JSON.parse(localStorage.getItem('rega.painel.pm') || 'null'); } catch {} desenharPM(); }
   if (!navigator.onLine || Date.now() - PM_EM < 120000) return;
@@ -1571,7 +1608,7 @@ function desenharPM() {
   $('#d-pm').textContent = `Presença: parte do horário ${DPM.presenca || '06:00–14:30'} entre o 1.º e o último registo com GPS feito pela própria pessoa (acompanhamentos, inventários, validações, avaliações das áreas de expansão, registos no campo). Fecho do dia: dias fechados na app até às 18:00. Campos visitados: visitas de validação dos campos 2027 (campo e dia). Alertas: motivos por confirmar, medições da área e validações preliminares das equipas tratados no próprio dia. Dúvidas (só supervisores): primeira resposta em ${DPM.horas_resposta || 24} h e resolvidas sem passar à coordenação. Sem casos na semana, sem nota. Média = média das notas que existem.`;
 }
 
-const AGRO_SEC = ['s-pm', 's-val', 's-lig', 's-plt', 's-act', 's-sob', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva'];
+const AGRO_SEC = ['s-pm', 's-val', 's-lig', 's-plt', 's-act', 's-sob', 's-slm', 's-mrb', 's-mar', 's-rec', 's-dsr', 's-cump', 's-chuva'];
 const SEC_FORA = ['s-pl', 's-med'];   // v279 (Valdo: «Isto deve sair»): o mapa das plantas e as medições com a vara saem do painel
 let ABA = 'agro'; try { ABA = localStorage.getItem('rega.painel.aba') === 'rega' ? 'rega' : 'agro'; } catch {}
 (function montarAbas() {
@@ -1940,7 +1977,7 @@ function semPeriodoGuardado() {
 async function carregar(mudou = false) {
   const c = (!D || mudou) && lerCache();
   if (mudou && !c && !navigator.onLine) { semPeriodoGuardado(); return; }
-  if (c) { D = c.D; DM = c.DM; DP = c.DP; DT = c.DT; DZ = c.DZ; DC = c.DC; DR = c.DR || null; DPL = c.DPL || null; DTP = c.DTP || null; DMN = c.DMN || null; DMD = c.DMD || null; DSR = c.DSR || null; DCT = c.DCT || null; DMC = c.DMC || null; DCU = c.DCU || null; DNA = c.DNA || null; DMX = c.DMX || null; DPV = c.DPV || null; DAC = c.DAC || null; DTK = c.DTK || null; DAP = c.DAP || null; DAG = c.DAG || null; DSO = c.DSO || null; DMB = c.DMB || null; DVC = c.DVC || null; DLG = c.DLG || null; DMA = c.DMA || null; DAQ = c.DAQ || null; DDT = c.DDT || null; DCM = c.DCM || null; DPT = c.DPT || null; DPTT = null; PLT_T = false; $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas(); }
+  if (c) { D = c.D; DM = c.DM; DP = c.DP; DT = c.DT; DZ = c.DZ; DC = c.DC; DR = c.DR || null; DPL = c.DPL || null; DTP = c.DTP || null; DMN = c.DMN || null; DMD = c.DMD || null; DSR = c.DSR || null; DCT = c.DCT || null; DMC = c.DMC || null; DCU = c.DCU || null; DNA = c.DNA || null; DMX = c.DMX || null; DPV = c.DPV || null; DAC = c.DAC || null; DTK = c.DTK || null; DAP = c.DAP || null; DAG = c.DAG || null; DSO = c.DSO || null; DMB = c.DMB || null; DVC = c.DVC || null; DLG = c.DLG || null; DMA = c.DMA || null; DAQ = c.DAQ || null; DDT = c.DDT || null; DCM = c.DCM || null; DPT = c.DPT || null; DPTT = null; PLT_T = false; $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); carregarSobPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas(); }
   if (!navigator.onLine) { if (D) avisoRede(c || { antigo: null }); else semRedeSemPainel(); return; }   // sem rede: não espera pelo servidor
   document.body.style.opacity = D && !c ? '.6' : '';
   const [de, ate] = datasDe(P);
@@ -1993,7 +2030,7 @@ async function carregar(mudou = false) {
   if (error && D && !/sem acesso|JWT|sess/i.test(error.message)) { if (erroDeRede(error)) avisoRede(c || { antigo: null }); return; }   // sem rede: fica o último painel guardado
   if (error && erroDeRede(error)) { semRedeSemPainel(); return; }
   if (error) { mostrarLogin(/sem acesso/i.test(error.message) ? 'Este utilizador não tem acesso ao painel.' : error.message); return; }
-  D = data; avisoRede(null); $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas();
+  D = data; avisoRede(null); $('#login').style.display = 'none'; $('#painel').style.display = ''; desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); carregarSobPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); desenharCumprimento(); desenharNunca(); desenharMetaCausas();
   arrumarCache();   // fica uma cópia por período (a mais recente), para ver sem rede
   guardarCache(P, { D, DM, DP, DT, DZ, DC, DR, DPL, DTP, DMN, DMD, DSR, DCT, DMC, DCU, DNA, DMX, DPV, DAC, DTK, DAP, DAG, DSO, DMB, DVC, DLG, DMA, DAQ, DDT, DPT, DCM, em: Date.now() });
   setTimeout(() => guardarOutrosPeriodos().catch(() => {}), 1500);
@@ -2011,7 +2048,7 @@ $('#l-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar()
 $('#b-act').onclick = carregar;
 $('#b-sair').onclick = async () => { try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {} await sb.auth.signOut(); location.reload(); };
 document.querySelectorAll('#v-meta button').forEach((b) => b.onclick = () => { VM = b.dataset.v; try { localStorage.setItem('rega.painel.meta', VM); } catch {} desenharMeta(); });
-let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); }, 150); });
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { desenhar(); desenharPlantasDiaEquipa(); desenharMeta(); desenharTempos(); desenharChuva(); desenharRecontagens(); desenharPlantasMarcadas(); desenharDiasSemRega(); desenharActividades(); desenharTuks(); desenharAgua(); desenharApoios(); desenharSobrevivencia(); desenharMorbidas(); carregarPMPainel(); carregarSobPainel(); desenharValidacao(); desenharLigacoes(); desenharMedArea(); desenharAgroKpis(); desenharPlantio(); desenharTestes(); desenharMedicoes(); desenharManut(); desenharMonitoria(); }, 150); });
 // dentro da app (separador Painel): sem botão Sair próprio; a app pede para actualizar ao voltar ao separador
 const EMBUTIDO = new URLSearchParams(location.search).has('embutido');
 if (EMBUTIDO) { $('#b-sair').style.display = 'none'; $('#b-lingua').style.display = 'none'; window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'actualizar') carregar(); }); }

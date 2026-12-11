@@ -28,4 +28,6 @@ select json_build_object(
      'recusados', te.recusados, 'desde', to_char(te.recusa_desde at time zone 'Africa/Maputo', 'DD/MM HH24:MI'), 'versao', te.versao, 'recusas', te.recusas) order by te.recusa_desde), '[]')
      from public.telefones_estado te join public.perfis pf on pf.id = te.perfil_id left join public.activistas t on t.id = te.activista_id
      where te.recusados > 0 and te.recusa_desde < now() - interval '1 hour'),
+  -- v374: campos com limites sobrepostos (estado de hoje; «desde» = dia em que apareceu)
+  'sobreposicoes', public.sobreposicoes_lista(),
   'progresso', public.painel_agro_progresso()) dados;

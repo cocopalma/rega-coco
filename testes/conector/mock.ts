@@ -1,6 +1,8 @@
 export const LOG: any[] = [];
 (globalThis as any).LOG = LOG;
 const P: any = {
+  // v2.8 limites sobrepostos
+  sobreposicoes: [{ area_id: "PR1-1", produtor: "A", comunidade: "Farol", campanha: 2025, tecnico: "Guidion", outra_id: "PR2-1", outro_produtor: "B", mesmo_produtor: false, m2: 1200, pct: 62.5, pct_outra: 30.1, calculado_em: "2026-12-11T14:00:00Z" }],
   // v2.7 validação 2027 e ligações
   candidatos: [{ candidato: "Pr1", nome: "A", comunidade: "Farol", na_lista_activa: true, estado: "validado", quatro_criterios: false, ha_navuna: 0.5 },
     { candidato: "Pr2", nome: "B", comunidade: "Farol", na_lista_activa: true, estado: "condicional", quatro_criterios: true },

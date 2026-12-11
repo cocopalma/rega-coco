@@ -22,6 +22,7 @@ import * as XLSX from "npm:xlsx@0.18.5";
 //        expansao_registos (migração v331_conector_expansao) e as folhas «Áreas de expansão» e «Expansão registos» no Excel.
 //   v2.7 (10/12/2026, Valdo: «É importante que no conector vá toda a informação de validação de áreas… os produtores interessados…
 //        e os produtores com taxa de sobrevivência acima de 75 %»): quadros candidatos, validacoes, sobrevivencia75 e ligacoes
+//   v2.8 (11/12/2026, Valdo, v374 da app): quadro sobreposicoes (campos com limites sobrepostos) e folha no Excel.
 //        (migração v365_conector_validacao), sem telefones; folhas no Excel.
 
 const TIPOS_API = ["resumo", "regas", "equipas", "dias_sem_rega", "campos", "recontagens", "manutencao", "acompanhamentos",
@@ -34,12 +35,14 @@ const TIPOS_PAINEL = ["rondas", "cumprimento", "meta", "tempos", "tempos_campos"
   // v2.6: áreas de expansão
   "expansao_areas", "expansao_registos",
   // v2.7: validação dos campos 2027 e ligações
-  "candidatos", "validacoes", "sobrevivencia75", "ligacoes"];
+  "candidatos", "validacoes", "sobrevivencia75", "ligacoes",
+  // v2.8: campos com limites sobrepostos
+  "sobreposicoes"];
 const TIPOS = [...TIPOS_API, ...TIPOS_PAINEL];
-const SEM_PERIODO = ["campos", "limites", "planos", "cavaroda_campos", "agro_progresso", "expansao_areas", "candidatos", "sobrevivencia75"];
+const SEM_PERIODO = ["campos", "limites", "planos", "cavaroda_campos", "agro_progresso", "expansao_areas", "candidatos", "sobrevivencia75", "sobreposicoes"];
 const BUCKETS = ["rega-fotos", "recontagem-fotos", "manutencao-fotos", "chuva-fotos", "monitoria-fotos"];
 const MAX_DIAS = 92;
-const VERSAO = "2.7";
+const VERSAO = "2.8";
 const MAX_LOTE = 20; // v2.2: pedidos num lote MCP
 
 function encodeBase64(u: Uint8Array) {
@@ -310,6 +313,11 @@ function transformar(tipo: string, r: any): { linhas: any[]; extra?: any } {
         nota: "Cada linha é um Feature GeoJSON (coordenadas [lon, lat]); camada = campo, poco ou pluviometro. Campos sem limite medido vêm como ponto; sem coordenada, geometry = null. Todos os campos activos (desde 29/11/2026, todos os de 2025 e 2026). Para o ficheiro completo use link_geojson." } };
     }
   }
+  if (tipo === "sobreposicoes") {
+    const L = Array.isArray(r) ? r : [];
+    return { linhas: L, extra: { campos: new Set(L.map((x: any) => x.area_id)).size,
+      nota: "Uma linha por campo e por outro campo com que o limite se sobrepõe: m2 = área comum; pct = % deste campo dentro do outro; pct_outra = % do outro campo; mesmo_produtor = mesmo código PR ou mesmo nome. Conta quando a parte comum é pelo menos 5 % do campo mais pequeno. tecnico = técnico do activista do campo (sem activista: técnicos das equipas da comunidade). Estado de hoje; não usa o período. Igual ao painel › Campos com limites sobrepostos." } };
+  }
   return { linhas: [] };
 }
 
@@ -336,7 +344,8 @@ const FOLHAS: [string, string][] = [["regas", "Regas"], ["equipas", "Equipas por
   ["agro_progresso", "Agrotecnia progresso"], ["cavaroda", "Cava-roda e mulching"], ["cavaroda_campos", "Cava-roda por campo"],
   ["sobrevivencia", "Sobrevivência"], ["morbidas", "Plantas mórbidas"], ["medicoes_area", "Medições da área"],
   ["expansao_areas", "Áreas de expansão"], ["expansao_registos", "Expansão registos"],
-  ["candidatos", "Interessados 2027"], ["validacoes", "Validações 2027"], ["sobrevivencia75", "Sobrevivência 75 %"], ["ligacoes", "Ligações"]];
+  ["candidatos", "Interessados 2027"], ["validacoes", "Validações 2027"], ["sobrevivencia75", "Sobrevivência 75 %"], ["ligacoes", "Ligações"],
+  ["sobreposicoes", "Limites sobrepostos"]];
 const MAX_DIAS_PERC_EXCEL = 7;
 
 async function excel(de: string | undefined, ate: string | undefined, comunidade: string | undefined, equipa: string | undefined, perfil: string) {
@@ -513,6 +522,8 @@ Validação dos campos para o plantio de 2027 e ligações aos produtores:
 - validacoes: cada registo de validação (NAVUNA, visita do técnico, validação preliminar do activista): estado, motivo, condição, os 4 critérios (água, limpeza, queimada, corte de árvores), só o ponto, área medida, GPS, quem, aprovação, fotografias.
 - sobrevivencia75: produtores de 2025 e 2026 com sobrevivência ≥ 75 % (call center): ligações, resposta (quer plantar, área, água, cuida da rega), tentativas, número errado, com o activista, se passou à lista de interessados. Só gestor, director e M&E. Não usa o período.
 - ligacoes: cada ligação do call center (limpeza ou interesse) com as respostas. Só gestor, director e M&E. Sem telefones.
+Limites dos campos:
+- sobreposicoes: campos cujo limite se sobrepõe ao de outro campo (mesmo produtor ou outro), com a área comum e a % de cada campo; técnico responsável. Não usa o período.
 Mapa e planeamento:
 - planos: planos das equipas e itinerário (uma linha por campo: plano › dia › ordem; estado e aprovações). Não usa o período.
 - percursos: percurso GPS de cada equipa num dia (um dia de cada vez): km, tempo sem registo, regas pela ordem e pontos [lon, lat, hora].
