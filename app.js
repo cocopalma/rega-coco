@@ -2669,7 +2669,11 @@ function estCand(c) {
   return { estado: c.estado || 'por_visitar', motivo: c.motivo, em: c.estado_em, vencido: c.condicional_vencido };
 }
 // v354 (07/12/2026, Valdo: «O Validado vem do NAVUNA… os técnicos… devem registar os 4 critérios»)
-const navunaCand = (c) => !!c.navuna || c.ultimo?.tipo === 'navuna';
+// v373 (11/12/2026, Valdo): a validação de um activista no NAVUNA fica pendente até o técnico aprovar
+const navAprovLoc = (c) => c.navuna?.id ? filaCand().find((x) => x.op === 'aprovar' && x.reg_id === c.navuna.id) : null;
+const navPend = (c) => c.navuna?.aprovacao === 'por_aprovar' && !navAprovLoc(c);
+const navRecusado = (c) => c.navuna?.aprovacao === 'desaprovado' || navAprovLoc(c)?.aprovar === false;
+const navunaCand = (c) => (c.navuna ? !navPend(c) && !navRecusado(c) : c.ultimo?.tipo === 'navuna' && !c.ultimo?.aprovacao);
 const critCandOk = (c) => !!c.criterios_ok || filaCand().some((x) => x.op === 'reg' && x.tipo === 'tecnico' && x.candidato_id === c.id && x.criterios && CRIT_CAND.every(([k]) => x.criterios[k]));
 const semCritCand = (c) => navunaCand(c) && !critCandOk(c) && estCand(c).estado === 'validado';
 // v358 (08/12/2026, Valdo, opção B): os 4 critérios de um campo validado no NAVUNA que ainda não foi importado
@@ -2713,7 +2717,7 @@ function cartaoCandidatos() {
     ${vh != null ? `<div class="lin"><span>Visitados hoje por si (meta: ${CAND_META})</span><b style="color:${vh >= CAND_META ? '#1b5e20' : '#c62828'}">${vh}</b></div>` : ''}
     ${vt != null ? `<div class="lin"><span>Campos visitados hoje (todas as pessoas)</span><b>${vt}</b></div>` : ''}
     ${pr != null ? `<div class="lin"><span>Validações preliminares hoje</span><b>${pr}</b></div>` : ''}
-    ${pa > 0 ? `<div class="lin"><span>Validações preliminares por aprovar</span><b style="color:#c62828">${pa}</b></div>` : ''}
+    ${pa > 0 ? `<div class="lin"><span>Validações dos activistas por aprovar</span><b style="color:#c62828">${pa}</b></div>` : ''}
     ${velhos ? `<div class="lin"><span>Por visitar há mais de 7 dias</span><b style="color:#c62828">${velhos}</b></div>` : ''}
     ${S.perfil?.papel !== 'activista' && ligLimpos().length ? `<div class="lin"><span>📞 Dizem que já limparam (confirmar no terreno)</span><b style="color:#c62828">${ligLimpos().length}</b></div>` : ''}
     ${nLigCand ? `<div class="lin"><span>📞 Interesse confirmado por ligação, por visitar</span><b>${nLigCand}</b></div>` : ''}
@@ -2791,6 +2795,8 @@ function fichaCandidato(id, msg = '') {
       ${c.data_registo ? `<div class="lin"><span>Registo no NAVUNA</span><b>${fmtData(c.data_registo)}</b></div>` : ''}
       <div class="lin"><span>Polígono do NAVUNA</span><b>${c.area_id ? `<button class="chip" onclick="fecharFolha();abrirFicha('${esc(c.area_id)}')">📐 <span class="sem-trad">${esc(c.area_id)}</span></button>` : '<span>Ainda não chegou</span>'}</b></div></div>
     ${navunaCand(c) ? (() => { const n = c.navuna || c.ultimo; return `<div class="msg info" id="cd-nav">📐 <span>Validado através do NAVUNA</span> (<span class="sem-trad">${esc(n.quem || '—')}</span>, ${fmtData(n.em || n.feito_em)}). ${act ? '' : critCandOk(c) ? '✓ <span>Os 4 critérios estão registados.</span>' : '<b style="color:#c62828">📋 <span>Faltam os 4 critérios: toque em «Registar os 4 critérios» e grave com a fotografia.</span></b>'}</div>`; })() : ''}
+    ${navPend(c) ? `<div class="msg info" id="cd-nav-pend" style="background:#fff4e5;color:#7a4a00">⏳ <span>Validado no NAVUNA pelo activista</span> <span class="sem-trad">${esc(c.navuna.quem || '—')}</span> (${fmtData(c.navuna.em)}). <span>Só conta como validado depois de o técnico aprovar.</span>${aprovaCand() ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn" style="flex:1" id="cd-nav-ap" onclick="ecraAprovarCand('${esc(c.navuna.id)}','${esc(id)}',true)">✓ Aprovar</button><button class="btn sec" style="flex:1" onclick="ecraAprovarCand('${esc(c.navuna.id)}','${esc(id)}',false)">✗ Desaprovar</button></div>` : ''}</div>` : ''}
+    ${navRecusado(c) ? `<div class="msg erro" id="cd-nav-rec">✗ <span>A validação do activista no NAVUNA foi desaprovada pelo técnico.</span> <span>O técnico regista a visita (condicional ou não validado).</span></div>` : ''}
     ${esperaNavuna(c) ? '<div class="msg info" id="cd-espera">⏳ <span>Validado no NAVUNA pelo técnico, com os 4 critérios. À espera da importação do NAVUNA (todas as noites).</span></div>' : ''}
     ${!c.fase1 ? '<div class="msg info">Comunidade não prioritária: nesta fase não se valida.</div>' : ''}
     ${registaCand() && c.fase1 ? cartaoVisitaCand(id) : ''}
@@ -2798,10 +2804,10 @@ function fichaCandidato(id, msg = '') {
     ${registaCand() && c.fase1 ? (act
       ? '<h3 style="font-size:15px;margin:10px 0 4px">Validação preliminar</h3><p class="pequeno" style="margin:0 0 6px">Meça o campo, tire a fotografia e proponha a situação. O técnico aprova ou desaprova.</p><button class="btn" onclick="ecraRegCand(\'' + esc(id) + '\')">📝 Validação preliminar</button>'
       : `<h3 style="font-size:15px;margin:10px 0 4px">Registar a visita</h3><div class="fi-par" style="display:flex;flex-direction:column;gap:6px">
-          ${navunaCand(c) ? `<button class="btn" id="cd-crit" style="background:#2e7d32" onclick="ecraRegCand('${esc(id)}','validado')">📋 ${critCandOk(c) ? '<span>Registar de novo os 4 critérios</span>' : '<span>Registar os 4 critérios</span>'}</button>` : `<button class="btn" id="cd-crit-antes" style="background:#2e7d32" onclick="ecraRegCand('${esc(id)}','validado')">📋 <span>Já validei este campo no NAVUNA: registar os 4 critérios</span></button>`}
+          ${navPend(c) ? '' : navunaCand(c) ? `<button class="btn" id="cd-crit" style="background:#2e7d32" onclick="ecraRegCand('${esc(id)}','validado')">📋 ${critCandOk(c) ? '<span>Registar de novo os 4 critérios</span>' : '<span>Registar os 4 critérios</span>'}</button>` : `<button class="btn" id="cd-crit-antes" style="background:#2e7d32" onclick="ecraRegCand('${esc(id)}','validado')">📋 <span>Já validei este campo no NAVUNA: registar os 4 critérios</span></button>`}
           <button class="btn" style="background:#ef8f00" onclick="ecraRegCand('${esc(id)}','condicional')">⏳ Condicional</button>
           <button class="btn" style="background:#c62828" onclick="ecraRegCand('${esc(id)}','nao_validado')">✗ Não validado</button></div>
-          ${navunaCand(c) ? '' : '<p class="pequeno" id="cd-sem-val" style="margin:4px 0">O «Validado» vem do NAVUNA. Se já validou este campo no NAVUNA, registe aqui os 4 critérios sem medir de novo: a validação do NAVUNA, com a data dela, entra na app com a importação da noite.</p>'}`) : ''}
+          ${navunaCand(c) || navPend(c) ? '' : '<p class="pequeno" id="cd-sem-val" style="margin:4px 0">O «Validado» vem do NAVUNA. Se já validou este campo no NAVUNA, registe aqui os 4 critérios sem medir de novo: a validação do NAVUNA, com a data dela, entra na app com a importação da noite.</p>'}`) : ''}
     ${c.origem === 'ligacao' ? '<div class="msg info">📞 Interesse em plantar coco em 2027 confirmado por ligação. Valide o campo no terreno.</div>' : ''}
     ${ligLimpos().some((y) => y.candidato_id === id) ? '<div class="msg info">📞 O produtor disse por telefone que o campo já está limpo. Confirme no terreno e registe a visita.</div>' : ''}
     <div id="cd-lig"></div>
@@ -2820,7 +2826,7 @@ async function histCandidato(id) {
     const x = CAND_EST[r.estado] || CAND_EST.por_visitar, fora = r.dist_m > CAND_FORA_M;
     const F = (r.fotos || []).filter((c) => fotoVisivel(c));
     return `<div class="cartao" style="border-left:4px solid ${x[1]}">
-      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Validação preliminar do activista</span>' : r.tipo === 'navuna' ? '<span>Validado através do NAVUNA</span>' : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
+      <p class="pequeno" style="margin:0"><b>${fmtData(r.feito_em)} ${fmtHora(r.feito_em)}</b> · <span class="sem-trad">${esc(r.quem || '—')}</span> · ${r.tipo === 'preliminar' ? '<span>Validação preliminar do activista</span>' : r.tipo === 'navuna' ? (r.papel === 'activista' ? '<span>Validado no NAVUNA pelo activista</span>' : '<span>Validado através do NAVUNA</span>') : '<span>Técnico</span>'}${r.local ? ' · 📱 <span>por enviar</span>' : ''}</p>
       <div class="lin"><span>${r.tipo === 'preliminar' ? 'Proposta' : 'Situação'}</span><b>${x[2]} <span>${x[0]}</span></b></div>
       ${r.motivo ? `<div class="lin"><span>Motivo</span><b>${txtOp(MOT_CAND, r.motivo)}</b></div>` : ''}${r.motivo_texto ? `<p class="pequeno sem-trad" style="margin:0">${esc(r.motivo_texto)}</p>` : ''}
       ${r.condicao ? `<div class="lin"><span>Condição</span><b class="sem-trad">${esc(r.condicao)}</b></div>` : ''}
@@ -2830,7 +2836,7 @@ async function histCandidato(id) {
       ${r.dist_m != null ? `<div class="lin"><span>GPS</span><b style="color:${fora ? '#c62828' : '#1b5e20'}">${fora ? `<span>fora do campo, a</span> ${distTxt(Math.round(r.dist_m))}` : '<span>no campo</span>'}</b></div>` : ''}
       ${r.observacao ? `<p class="pequeno sem-trad" style="margin:2px 0">${esc(r.observacao)}</p>` : ''}
       ${F.length ? `<div class="chips">${F.map((c, i) => `<button class="chip" onclick="verFoto('rega-fotos','${esc(c)}','📷 ${i + 1}')">📷 ${i + 1}</button>`).join('')}</div>` : ''}
-      ${r.tipo === 'preliminar' ? (r.aprovacao === 'por_aprovar' && !aprovLoc.has(r.id)
+      ${r.tipo === 'preliminar' || (r.tipo === 'navuna' && r.aprovacao) ? (r.aprovacao === 'por_aprovar' && !aprovLoc.has(r.id)
         ? (aprovaCand() && !r.local ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn" style="flex:1" onclick="ecraAprovarCand('${esc(r.id)}','${esc(id)}',true)">✓ Aprovar</button><button class="btn sec" style="flex:1" onclick="ecraAprovarCand('${esc(r.id)}','${esc(id)}',false)">✗ Desaprovar</button></div>` : '<p class="pequeno" style="margin:4px 0 0">⏳ <span>À espera do técnico.</span></p>')
         : aprovLoc.has(r.id) ? '<p class="pequeno" style="margin:4px 0 0">📱 <span>Decisão no telefone, por enviar.</span></p>'
         : `<p class="pequeno" style="margin:4px 0 0">${r.aprovacao === 'aprovado' ? '✓ <span>Aprovado</span>' : '✗ <span>Desaprovado</span>'} · <span class="sem-trad">${esc(r.aprovado_por || '')}</span> · <span class="sem-trad">${esc(r.aprovacao_motivo || '')}</span></p>`) : ''}
@@ -2838,7 +2844,8 @@ async function histCandidato(id) {
   }).join('');
 }
 function ecraAprovarCand(rid, cid, aprovar) {
-  folha(`<h2>${aprovar ? '✓ Aprovar a validação preliminar' : '✗ Desaprovar a validação preliminar'}</h2>
+  const nav = candsTodos().find((x) => x.id === cid)?.navuna?.id === rid;   // v373
+  folha(`<h2>${nav ? (aprovar ? '✓ Aprovar a validação do activista no NAVUNA' : '✗ Desaprovar a validação do activista no NAVUNA') : aprovar ? '✓ Aprovar a validação preliminar' : '✗ Desaprovar a validação preliminar'}</h2>
     <label>Motivo (obrigatório)<textarea id="ac-mot" rows="3" placeholder="${aprovar ? 'Ex.: confirmei no campo' : 'Ex.: o polígono não corresponde ao campo'}"></textarea></label>
     <div id="ac-msg"></div><button class="btn" id="ac-ok">Gravar</button><button class="btn sec" onclick="fichaCandidato('${esc(cid)}')">Cancelar</button>`);
   $('#ac-ok').onclick = () => {
@@ -9997,18 +10004,18 @@ const fmtHorasPA = (h) => h < 1 ? `${num(Math.round(h * 60))} min` : `${(Math.ro
 function medianaPA(L) { if (!L.length) return null; const v = L.map(horasPA).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; }
 function subPA(L) { const m = medianaPA(L); return m == null ? '<span>nenhuma</span>' : `<span>à espera há</span> ${fmtHorasPA(m)} <span>(mediana)</span>`; }
 function listaPA(L) {
-  if (!L.length) return '<p class="pequeno">Nenhuma validação preliminar à espera de aprovação.</p>';
-  return '<p class="pequeno">Validações preliminares dos activistas à espera de aprovar ou desaprovar. A mais antiga primeiro.</p>' +
+  if (!L.length) return '<p class="pequeno">Nenhuma validação de activista à espera de aprovação.</p>';
+  return '<p class="pequeno">Validações dos activistas (preliminares na app e medições no NAVUNA) à espera de aprovar ou desaprovar. A mais antiga primeiro.</p>' +
     [...L].sort((a, b) => (a.feito_em < b.feito_em ? -1 : 1)).map((x) => `<div class="item" style="display:block"><div class="nome"><span class="sem-trad">${esc(x.nome || '')}</span>${x.comunidade ? ` · <span class="sem-trad">${esc(x.comunidade)}</span>` : ''}</div>
       <div class="sub"><span>Registada por</span> <span class="sem-trad">${esc(x.quem || '—')}</span> · ${fmtDataHora(x.feito_em)} · <b style="color:${horasPA(x) > 24 ? '#c62828' : 'inherit'}"><span>à espera há</span> ${fmtHorasPA(horasPA(x))}</b></div>
       <div class="chips"><button class="chip" onclick="fichaCandidato('${esc(x.candidato_id)}')">Abrir e decidir</button></div></div>`).join('');
 }
-function linhaPA() { const L = prelimPA(); return L ? linhaTar('pp', 'Validações preliminares por aprovar', L.length, 'a', listaPA(L), subPA(L)) : ''; }
+function linhaPA() { const L = prelimPA(); return L ? linhaTar('pp', 'Validações dos activistas por aprovar', L.length, 'a', listaPA(L), subPA(L)) : ''; }
 // gestor (sem «O meu dia»): o mesmo num cartão no topo do Hoje
 function cartaoPrelimPA() {
   if (MEU_DIA() || !aprovaCand()) return '';
   const L = prelimPA(); if (!L) return '';
-  return `<div class="cartao" id="hoje-pp"><h2>🗂 <span>Validações preliminares por aprovar</span> <b style="color:${L.length ? '#c62828' : 'inherit'}">${num(L.length)}</b></h2>
+  return `<div class="cartao" id="hoje-pp"><h2>🗂 <span>Validações dos activistas por aprovar</span> <b style="color:${L.length ? '#c62828' : 'inherit'}">${num(L.length)}</b></h2>
     <p class="pequeno" style="margin:0 0 6px">${subPA(L)}</p>${L.length ? `<details${window.__TAR_ABERTAS ? ' open' : ''}><summary><span>Ver as validações preliminares</span></summary>${listaPA(L)}</details>` : ''}</div>`;
 }
 async function carregarMeuDia() {
@@ -10343,7 +10350,7 @@ function cartaoMeuDia() {
   // 6. campos que nunca receberam água: v249 passou para «Mais»
   // 7. recontagens das plantas. v249 (Valdo: "as que tiverem sido enviadas hoje apenas, ou … aprovadas, validadas, ou feitas hoje"):
   // só as que mudaram hoje; a lista completa fica em «Mais»
-  { const pl = prelimPA(); if (pl) L.push(['pp', 'Validações preliminares por aprovar', pl.length, 'a', listaPA(pl), subPA(pl)]); }   // v371
+  { const pl = prelimPA(); if (pl) L.push(['pp', 'Validações dos activistas por aprovar', pl.length, 'a', listaPA(pl), subPA(pl)]); }   // v371
   if (veRecontagens()) { const ev = eventosRec(d.data); L.push(['rc', 'Recontagens das plantas: o que mudou hoje', ev.length, 'b', cartaoRecDia(d.data)]); }
   // v224 (09/11/2026, Valdo: "Sim"): motivos de dias anteriores que ficaram por confirmar (o «O meu dia» só mostra os do próprio dia;
   // ex.: motivo registado pelo activista dias depois). Não trancam o «Fechar o dia» de hoje.

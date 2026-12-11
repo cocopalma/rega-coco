@@ -34,6 +34,10 @@ on conflict (id) do nothing;
 - Só ficam activos (visíveis na app) os da 1.ª fase: comunidade prioritária ou produtor prioritário (Valdo, 06/12/2026). Os outros ficam guardados com `activo = false`.
 - Não apagar nem desactivar candidatos já existentes.
 
+## 4b. Novo ou já no projecto (Valdo, 11/12/2026: «todos os produtores que venham do NAVUNA como interessados consigamos saber se são novos ou já fazem parte do projecto»; não precisa de estar na app)
+- Para cada novo, comparar com os campos de 2025 e 2026 (`areas` com `campanha` diferente de 2027): 1) mesmo código PR → «Já no projecto»; 2) senão `privado.nome_norm(produtor) = privado.nome_norm(nome)` → «Nome igual a produtor do projecto (outro PR)», dizer o PR e a comunidade; 3) senão, na mesma comunidade, mesmo 1.º nome e 2 nomes (com mais de 3 letras) em comum → «Nome parecido (rever)»; senão «Novo».
+- Dizer na mensagem quantos de cada e os nomes dos três primeiros grupos. Lista completa de 11/12/2026: `Agrotecnia_Interessados 2027 novos ou ja no projecto_20261211.xlsx` (398 candidatos: 19 já no projecto, 7 nome igual, 21 parecidos, 351 novos).
+
 ## 5. Fecho
 - Sem novos: terminar com uma linha «NAVUNA: sem produtores novos (último registo dd/mm)». Não registar no Notion.
 - Com novos: registo «Feito» no painel do Notion (skill fecho-de-sessao, linha «Agrotecnia») e mensagem curta: novos por comunidade, quantos ficaram activos (1.ª fase) e quantos guardados fora da 1.ª fase, prioritários encontrados, comunidades que não estão em `candidatos_comunidades`.

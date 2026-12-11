@@ -5,6 +5,7 @@ Regras do Valdo (07/12/2026):
 - Produtores medidos que não estavam na lista de interessados: «São produtores validados… os técnicos adicionaram pessoalmente» → entram como candidatos.
 - Divisão do trabalho (Valdo, 07/12/2026: «Sim»): a tarefa lê o NAVUNA e carrega os campos; o Valdo exporta o KML quando a tarefa avisa. Não há API do NAVUNA (a VOID cobra para a fazer).
 - O NAVUNA é só de leitura. Nunca escrever a senha nem guardar telefones.
+- Activistas (Valdo, 11/12/2026: «os activistas passam a validar no NAVUNA e os técnicos aprovam as validações dos activistas… considera-as pendentes até serem aprovadas pelos técnicos»): as áreas medidas por activistas também se carregam (campo de 2027 como os outros, com «por <activista>» na `fonte`). O servidor (v373, `privado.cand_navuna_sync`) cria o registo «Validado no NAVUNA» com `aprovacao = 'por_aprovar'`: não conta como validado até o técnico, o supervisor ou o gestor aprovar na app (ficha do candidato e «O meu dia» › «Validações dos activistas por aprovar»).
 
 ## 1. Áreas medidas desde a última carga (Chrome do Valdo, só leitura)
 - Página: `https://jfs.void.co.mz/pt/companies/101199e4-de6e-4467-aeaf-0d2c7407db33/campaigns/a50bc101-1353-471c-b276-21b94aa5b263/areas` (Cartografia › Validação de Áreas). Se aparecer o ecrã de entrada: parar e dizer «Sessão do NAVUNA expirada: o Valdo tem de entrar».

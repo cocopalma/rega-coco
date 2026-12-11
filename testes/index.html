@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#1f5130">
+<title>Agrotecnia</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png?v=373">
+<link rel="apple-touch-icon" href="icon-192.png?v=373">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--verde:#1f5130;--verde2:#2e7d4a;--fundo:#f3f5f1;--texto:#17201a;--cinza:#6b746d;--borda:#d9dfd7;
+ --feita:#2e7d32;--por:#d84315;--sem:#8a8f8b;--branco:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);font:16px/1.4 system-ui,-apple-system,Roboto,Arial,sans-serif}
+button{font:inherit}
+.app{display:flex;flex-direction:column;height:100%}
+header{background:var(--verde);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:16px;line-height:1.2;margin:0;flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+header .sync{font-size:12px;background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:14px;padding:6px 10px}
+header #h-sug,header #h-conf{padding:6px 9px;font-size:16px}  /* v212: só 💡 e ⚙ no topo (a língua e o Sair passaram para o ⚙) */
+header .sync.pend{background:#ef8f00}
+header .sync.recusa{background:#b42318}
+/* v212 (07/11/2026, Valdo, G1): menu em baixo, mais perto do polegar, com o Hoje primeiro */
+nav{display:flex;background:#fff;border-top:1px solid var(--borda);padding-bottom:env(safe-area-inset-bottom);order:9}
+nav button{flex:1;border:0;background:none;padding:7px 2px 6px;font-size:12px;font-weight:600;color:var(--cinza);display:flex;flex-direction:column;align-items:center;gap:2px;border-top:3px solid transparent;min-height:56px}
+nav button svg{width:22px;height:22px;pointer-events:none}nav button span{pointer-events:none}
+nav button.on{color:var(--verde);border-top-color:var(--verde)}
+/* v212 (H1–H4): Hoje do técnico e do supervisor como lista de tarefas */
+.gac{background:#fff;border:1px solid var(--borda);border-radius:12px;margin-bottom:10px}
+.gac>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px;cursor:pointer;font-weight:700;font-size:16px}
+.gac>summary::-webkit-details-marker{display:none}
+.gac>summary .tt{flex:1}.gac>summary .tt small{display:block;font-weight:400;font-size:12.5px;color:var(--cinza)}
+.gac>summary .nb{min-width:26px;text-align:center;border-radius:999px;padding:3px 8px;font-size:13px;font-weight:700;color:#fff;background:#b45309}
+.gac>summary .nb:empty{display:none}.gac>summary .nb.z{background:#e3e7e1;color:#5b6168}
+.gac>summary .ch{width:18px;height:18px;flex:none;transition:transform .15s;color:#8a9089}.gac[open]>summary .ch{transform:rotate(90deg)}
+.gac[open]{background:#f4f6f2}.gac[open]>summary{border-bottom:1px solid var(--borda)}
+.gm-g{border:1px solid var(--linha,#e3ded2);border-radius:10px;margin:6px 0;background:var(--cartao,#fff)}.gm-g.nova{border-left:4px solid var(--warn,#b26b00)}
+.gm-g>summary{list-style:none;cursor:pointer;padding:8px 10px}.gm-g>summary::-webkit-details-marker{display:none}
+.gm-txt{white-space:pre-wrap;margin:3px 0;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gm-g[open] .gm-txt{display:block;-webkit-line-clamp:unset}
+.gm-nb{color:var(--warn,#b26b00)}.gm-bts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}.gm-bts .gm-nb{font-size:13px}.gm-corpo{padding:0 10px 8px}.gm-p{border-top:1px dashed var(--linha,#e3ded2);padding:6px 0}
+.gm-r{margin:6px 0 0 12px;padding-left:8px;border-left:3px solid var(--azul,#0b6e8a)}.gm-r.nova{border-left-color:var(--warn,#b26b00)}
+.gac>.gac-c{padding:10px 8px 2px}.gac-c .cartao{margin-bottom:10px}
+.gac-c.so1>.cartao>h2:first-child,.gac-c.so1>div>.cartao:first-child>h2:first-child{display:none}
+.tar{border-top:1px solid #eceee9}.tar:first-of-type{border-top:0}
+.tar>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:50px;cursor:pointer;font-weight:600;font-size:15px}
+.tar>summary::-webkit-details-marker{display:none}
+.tar>summary .tt{flex:1}.tar>summary .tt small{display:block;font-weight:400;font-size:12.5px;color:var(--cinza)}
+.tar>summary .nb{min-width:26px;text-align:center;border-radius:999px;padding:3px 8px;font-size:13px;font-weight:700;color:#fff;background:#1e5bd8}
+.tar>summary .nb.v{background:#c62828}.tar>summary .nb.a{background:#b45309}.tar>summary .nb.z{background:#e3e7e1;color:#5b6168}
+.tar>summary .ch{width:18px;height:18px;flex:none;transition:transform .15s;color:#8a9089}.tar[open]>summary .ch{transform:rotate(90deg)}
+.tar>.tc{padding:0 0 10px}
+.eqc-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.eqc-cab .nome{font-weight:700;font-size:16px}
+.eqc-cab .nb,.eqc .nb.ok{min-width:28px;text-align:center;border-radius:999px;padding:3px 9px;font-size:13px;font-weight:700;color:#fff;background:#c62828}.eqc .nb.ok{background:#2e7d32}
+.kpis-eq{display:flex;gap:10px;margin:10px 0}.kpis-eq>div{flex:1;background:#f4f6f2;border-radius:10px;padding:8px 10px;font-size:22px}.kpis-eq small{display:block;font-size:12px;color:var(--cinza)}
+.leg-eq{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--cinza)}.leg-eq i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.faixa-eq{display:flex;gap:4px;margin:4px 0 8px}.faixa-eq .cel{flex:1;min-width:0;border-radius:8px;color:#fff;text-align:center;padding:5px 2px;font-size:11px;line-height:1.25}
+.faixa-eq .cel span,.faixa-eq .cel b,.faixa-eq .cel small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.faixa-eq .cel b{font-size:12.5px}
+.ok-txt{color:#2e7d32;font-weight:600}
+.cartao-in{padding:0}.cartao-in>h2:first-child{display:none}
+.mais-tit{font-size:13px;font-weight:700;color:var(--cinza);margin:16px 4px 6px;letter-spacing:.02em}
+details.ajuda{display:inline}details.ajuda>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1.5px solid #8a9089;color:#5b6168;font-size:13px;font-weight:700;cursor:pointer;vertical-align:middle}
+details.ajuda>summary::-webkit-details-marker{display:none}details.ajuda[open]>summary{background:#eef3f8}
+details.ajuda[open]{display:block}
+main{flex:1;overflow:auto;position:relative}
+#mapa{position:absolute;inset:0}
+.ecra{display:none;height:100%}.ecra.on{display:block}
+.pad{padding:14px;max-width:640px;margin:0 auto}
+.cartao{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:14px;margin-bottom:12px}
+.cartao h2{margin:0 0 8px;font-size:18px}
+.lin{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #eceee9}
+.lin:last-child{border-bottom:0}.lin span:first-child{color:var(--cinza)}
+.btn{display:block;width:100%;border:0;border-radius:10px;padding:15px;font-size:17px;font-weight:700;background:var(--verde2);color:#fff;margin-top:10px}
+.btn.sec{background:#fff;color:var(--verde);border:2px solid var(--verde2)}
+.pl-apr{border-top:1px dashed var(--borda);margin-top:6px}.pl-apr>summary{cursor:pointer;padding:9px 0;font-weight:700;color:var(--verde)}
+.btn.aviso{background:#ef8f00}.btn:disabled{opacity:.5}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid var(--borda);border-radius:10px;background:#fff;margin-top:6px}
+label{display:block;margin-top:12px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cd-est4{display:grid;grid-template-columns:1fr 1fr}.cd-est4 .chip{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left}.cd-est4 .chip b{font-size:17px}
+.chip{border:2px solid var(--borda);background:#fff;border-radius:20px;padding:8px 12px;font-size:15px}
+.erro-txt,.item .sub.erro-txt{color:#b3261e;font-weight:600}
+.coq-pt{background:none;border:0}.coq-pt svg{filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}.cq-leg{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:2px 0}.cq-leg>span{display:inline-flex;align-items:center;gap:3px}#coq{font-size:13px;padding:7px 10px}#coq .chips button{font-size:12px;padding:4px 9px}#coq .btn{padding:9px;font-size:15px;margin:6px 0}#coq .pequeno{font-size:11.5px}#coq #cq-min{font-size:12px;padding:3px 8px}.cq-lb{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--borda);background:#fff;border-radius:14px;padding:2px 8px 2px 4px;font-size:12px;cursor:pointer}.cq-lnk{border:0;background:none;padding:0;font:inherit;color:#1e5bd8;text-decoration:underline;cursor:pointer}.cq-item{padding:8px 10px;margin:6px 0}.cq-item .cq-cab{display:flex;align-items:center;gap:6px}.cq-item .chips{margin-top:4px}.cq-item .chip{font-size:13px;padding:5px 10px;text-decoration:none;color:inherit}a.chip.cq-nav{text-decoration:none;color:inherit}#nv-dist .nv-pelo{font-size:14px;font-weight:400;color:var(--cinza,#666)}.nv-c{color:#1e5bd8;font-weight:700}.nv-r{color:#ef6c00;font-weight:700}.nv-a{color:#8e24aa;font-weight:700}.cq-leg svg{width:16px;height:16px;filter:drop-shadow(0 0 1px rgba(0,0,0,.5))}
+.chip.on{border-color:var(--verde2);background:#e5f2e8;color:var(--verde)}
+.guiao{background:#fff8e1;border-left:4px solid #f9a825;padding:6px 10px;border-radius:6px;margin:6px 0;font-size:15px}
+#demo-faixa{background:#6a1b9a;color:#fff;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}#demo-faixa b{font-weight:700}#demo-faixa button{background:#fff;color:#6a1b9a;border:0;border-radius:14px;padding:4px 10px;font-size:13px;font-weight:600}
+.chip.op{display:block;width:100%;text-align:left;border-radius:12px;padding:8px 12px}.chip.op b{display:block;font-size:15px}.chip.op span{display:block;font-size:13px;color:#555;font-weight:400;margin-top:2px}.chip.op.on span{color:var(--verde)}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;color:#fff;font-size:13px;font-weight:700}
+.t-alerta{background:#f6c9c4}.t-crpor{background:#d84315;color:#fff}.t-crcurso{background:#f9a825;color:#222}.t-crfeito{background:#2e7d32;color:#fff}.t-mbfeito{background:#1565c0;color:#fff}.t-campo{background:#e8f1e0;color:#33691e}.t-mbsem{background:#e0e0e0;color:#333}.t-plt27{background:#00838f;color:#fff}.t-pltsob{background:#8e24aa;color:#fff;margin-right:4px}.t-exdentro{background:#ad1457;color:#fff}.t-exfora{background:#eeeeee;color:#555}.t-feita{background:var(--feita)}.t-por{background:var(--por)}.t-terminar{background:#f9a825;color:#222}.t-nunca{background:#c62828;color:#fff;margin-right:4px}.t-sem{background:var(--sem)}.t-ret{background:#6d4c41;color:#fff}.t-fora{background:#9e9e9e;color:#fff}.t-teste{background:#6a1b9a;color:#fff}.t-novo{background:#0b6e8a;color:#fff;margin-right:4px}.t-estava{background:#d7ecf7;color:#0b4f6c;margin-right:4px}.t-naoestava{background:#eeeeee;color:#555;margin-right:4px}.t-outra{background:#e0e0e0;color:#333;margin-left:4px}
+.modo-sw{position:absolute;z-index:600;top:10px;left:50%;transform:translateX(-50%);display:flex;background:#fff;border-radius:20px;box-shadow:0 1px 4px rgba(0,0,0,.25);overflow:hidden}
+.modo-sw button{border:0;background:#fff;padding:5px 10px;font-size:12px;font-weight:700;color:var(--verde)}.modo-sw button.on{background:var(--verde);color:#fff}
+.modo-sw.lista button{padding:8px 14px;font-size:14px}.modo-sw.ver-act.lista{flex-wrap:wrap;border-radius:14px}.modo-sw.ver-act button{white-space:nowrap}
+#ver-mapa{left:8px;right:8px;top:8px;transform:none;width:max-content;max-width:calc(100% - 16px);margin:0 auto;border-radius:16px;flex-wrap:wrap}#ver-mapa button{padding:8px 12px;font-size:13px}#e-mapa.com-ver .flutua{top:calc(var(--ver-h,36px) + 16px)}#e-mapa.com-ver .ronda{top:calc(var(--ver-h,36px) + 18px)}#legenda.so-exp .leg-pluv,#legenda.nao-campos .leg-sem,#legenda.sem-morb .leg-morb{display:none!important}#e-mapa.com-ver .leaflet-top{top:calc(var(--ver-h,36px) + 8px)}.modo-sw.lista{position:static;transform:none;margin:10px 14px 0;width:max-content;max-width:calc(100% - 28px)}
+.ronda{position:absolute;z-index:500;left:54px;right:112px;top:10px;margin:0 auto;max-width:320px;background:#fff;border-radius:14px;padding:7px 12px;font-size:13px;line-height:1.35;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.msg{padding:12px;border-radius:10px;margin-top:10px;font-size:15px}
+.msg.erro{background:#fdecea;color:#8a1c1c}.msg.ok{background:#e7f4ea;color:#1b5e20}.msg.info{background:#eef3f8;color:#20425f}
+.item{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--borda);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.item{flex-wrap:wrap}.item .atrib{flex-basis:100%;font-size:14px;border-top:1px dashed #eceee9;padding-top:6px;margin-top:2px}.item .atrib .chips{margin-top:6px}
+.item.sel-ret{border-color:#ef8f00;background:#fff6e5}.cx-ret{width:22px;height:22px;margin:0;flex:none;pointer-events:none}.cx-ret-no{width:22px;text-align:center;color:#9e9e9e;flex:none}.item .nome{font-weight:600}.item .sub{font-size:13px;color:var(--cinza)}.item>div{flex:1}
+.filtros{display:flex;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--borda);flex-wrap:wrap}
+.filtros select{width:auto;margin:0;padding:8px}
+.filtros{flex-direction:column;flex-wrap:nowrap;gap:8px}.f-linha{display:flex;gap:8px;align-items:center}
+.f-proc{flex:1;display:flex;align-items:center;gap:8px;border:1px solid #cfd5cc;border-radius:12px;padding:0 10px;height:44px;background:#fff;margin:0;font-weight:400}.f-proc svg{width:18px;height:18px;flex:none;color:var(--cinza)}.f-proc input{border:0;outline:0;margin:0;padding:0;font-size:15px;width:100%;background:transparent;min-width:0}
+.f-bt{flex:none;height:44px;display:flex;align-items:center;gap:6px;border:1px solid #cfd5cc;border-radius:12px;background:#fff;padding:0 12px;font-size:15px;font-weight:600;color:var(--texto,#1b1f1d)}.f-bt svg{width:18px;height:18px}#f-acc{padding:0 10px}
+#f-n:not(:empty){background:var(--verde);color:#fff;border-radius:10px;font-size:12px;padding:1px 7px;margin-left:2px}
+.f-rap{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}.f-rap::-webkit-scrollbar{display:none}.f-rap:empty{display:none}
+.f-rap button{flex:none;height:36px;border-radius:18px;border:1px solid #cfd5cc;background:#fff;padding:0 12px;font-size:14px;white-space:nowrap}.f-rap button.on{background:var(--verde);border-color:var(--verde);color:#fff;font-weight:600}.f-rap button b{font-weight:700;margin-left:4px}
+#f-mais .f-camp{margin-bottom:10px}#f-mais label{display:block;font-size:13px;color:var(--cinza);margin-bottom:4px}#f-mais select{width:100%;margin:0}.f-camp:has(select[style*="none"]){display:none}
+.res-por{margin:0 0 8px}.res-lab{display:block;font-size:12px;font-weight:700;color:var(--cinza);text-transform:uppercase;letter-spacing:.3px;margin-bottom:5px}.res-bts{display:flex;gap:6px;flex-wrap:wrap}.res-bts button{height:34px;border-radius:17px;border:1px solid #cfd5cc;background:#fff;padding:0 12px;font-size:14px}.res-bts button.on{background:var(--verde);border-color:var(--verde);color:#fff;font-weight:600}
+.res-volta{display:block;width:100%;text-align:left;background:none;border:0;color:#1a56c4;font-weight:700;font-size:15px;padding:6px 0 8px}.res-tot{background:#eef4ee;border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:14px}
+.res-g{display:block;width:100%;text-align:left;background:#fff;border:1px solid #e1e5e1;border-radius:12px;padding:10px 12px;margin:0 0 8px;font-size:14px;color:inherit}.res-n{display:flex;justify-content:space-between;align-items:center;gap:8px}.res-nome{font-weight:700;font-size:15px}.res-c{background:#c62828;color:#fff;border-radius:12px;padding:1px 10px;font-size:14px;flex:none}.res-d{display:block;color:var(--cinza);font-size:13px;margin-top:3px}.res-bar{display:block;height:7px;background:#e6ebe6;border-radius:4px;margin-top:8px}.res-bar i{display:block;height:7px;background:#c62828;border-radius:4px}
+.av-linha{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#e8f0fb;color:#173f7a;border:0;border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 8px}.av-linha>span{flex:1}.av-linha svg{width:18px;height:18px;flex:none}
+.item .it-c{flex:1;min-width:0}.it-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.it-cab .nome{font-size:16px}.it-cab .tag{flex:0 1 auto;max-width:55%;white-space:normal;text-align:right}.it-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.it-tags:empty{display:none}
+.fi-res .lin b{text-align:right}.fi-mais{border-top:1px solid #e3e6e0;margin-top:4px}.fi-mais>summary{list-style:none;cursor:pointer;color:#1e5bd8;font-size:14px;font-weight:600;padding:10px 0 4px;display:flex;justify-content:space-between}.fi-mais>summary::-webkit-details-marker{display:none}.fi-mais>summary::after{content:"›";font-size:18px;line-height:1;transition:transform .15s}.fi-mais[open]>summary::after{transform:rotate(90deg)}
+.btn.principal{min-height:56px;font-size:18px;border-radius:14px}
+.fi-par{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.fi-par.um{grid-template-columns:1fr}.fi-par .btn{margin:0;padding:12px 8px;font-size:15px;min-height:52px}
+.fi-tit{font-size:13px;font-weight:700;color:var(--cinza);text-transform:uppercase;letter-spacing:.03em;margin:16px 0 6px}
+.fi-reg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fi-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:78px;border:1px solid #dfe3dc;border-radius:12px;background:#f9faf7;font-size:14px;font-weight:600;color:inherit;padding:8px;text-align:center}.fi-q .fi-ic{font-size:22px;line-height:1}.fi-q small{font-weight:400;font-size:11.5px;color:var(--cinza)}
+.fi-ger{border:1px solid #dfe3dc;border-radius:12px;padding:0 12px;background:#fff}.fi-g{display:flex;align-items:center;width:100%;min-height:46px;border:0;border-top:1px solid #eceee9;background:none;font-size:15px;text-align:left;padding:0;color:inherit}.fi-g:first-child{border-top:0}.fi-g>span{flex:1}.fi-g svg{width:16px;height:16px;color:#8a9089;flex:none}.fi-g.vermelho{color:#b42318;font-weight:600}.fi-g.vermelho svg{color:#b42318}
+.legenda{position:absolute;z-index:500;left:8px;bottom:8px;background:rgba(255,255,255,.95);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.7}
+.legenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legenda i.b{background:transparent;border:3px solid;border-radius:3px;width:9px;height:9px}
+.legenda{max-width:calc(100% - 16px)}.legenda.fechada{background:none;padding:0}.legenda.fechada #leg-corpo,.legenda:not(.fechada) #leg-btn{display:none}
+#leg-btn{background:#fff;border:1px solid var(--borda);border-radius:8px;padding:5px 8px;font-weight:700;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+#leg-fechar{float:right;margin:-4px -4px 0 8px;background:none;border:0;font-size:18px;line-height:1;padding:4px 6px;color:var(--cinza)}
+.ic-poco{font-size:16px;line-height:20px;text-align:center;filter:drop-shadow(0 0 2px #fff)}
+#dd-exp{position:fixed;z-index:1200;left:8px;right:8px;max-width:520px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.28);overflow-y:auto;font-size:13px}#dd-exp .dd-h{padding:10px 14px;font-weight:700;color:#2c4a2e;border-bottom:1px solid #eee}#dd-exp .dd-i{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #f1f1f1;padding:9px 14px;font:inherit;color:inherit;cursor:pointer}#dd-exp .dd-t{flex:1}#dd-exp .dd-i b{display:block;color:#222;font-size:14px}#dd-exp .dd-i small{color:#666}#dd-exp .dd-i.on{background:#fbe9f0}#dd-exp .dd-r{width:16px;height:16px;border-radius:50%;border:2px solid #ad1457;flex:none}#dd-exp .dd-i.on .dd-r{background:#ad1457;box-shadow:inset 0 0 0 3px #fff}#dd-exp .dd-ret{color:#b71c1c;font-weight:600;justify-content:center;border-bottom:0}#dd-exp .dd-tag{font-size:10px;background:#ad1457;color:#fff;border-radius:6px;padding:1px 5px;vertical-align:middle}#exp-info{margin:8px 14px 0;padding:10px 12px;background:#fbe9f0;border:1px dashed #ad1457;border-radius:12px;font-size:13px;color:#333;line-height:1.5}#exp-info b{color:#ad1457}#exp-info a{color:#333;text-decoration:underline;cursor:pointer}
+.ic-exp{background:#fff;border:1px dashed #ad1457;border-radius:4px;color:#ad1457;font-size:12px;font-weight:700;padding:0 3px;white-space:nowrap;line-height:1.3;position:absolute;transform:translate(-50%,-50%)}
+.ic-ev{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);font-size:13px;line-height:1}
+.ic-ev.fora{border:3px solid #d32f2f;box-shadow:0 0 0 2px #fff,0 1px 3px rgba(0,0,0,.5)}
+.ic-ev-dist{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#d32f2f;border:2px solid #d32f2f;font-size:11px;font-weight:700;padding:0 5px;border-radius:5px;white-space:nowrap}.ic-ev-d{position:absolute;top:25px;left:50%;transform:translateX(-50%);background:#d32f2f;color:#fff;font-size:9px;font-weight:700;padding:0 4px;border-radius:4px;white-space:nowrap}
+.ic-exp.ic-prioritaria{border:1px solid #212121;color:#212121;background:#ffd600}.ic-exp.ic-espera{border-color:#ef8f00;color:#b26a00}.ic-exp.ic-descartada{border-color:#9e9e9e;color:#9e9e9e;opacity:.8}
+.ic-prop{background:#fff;border:1px dashed #0b6e8a;border-radius:6px;color:#0b6e8a;font-size:11px;font-weight:600;padding:1px 5px;white-space:nowrap}
+.ic-fogo{font-size:18px;line-height:22px;text-align:center;filter:drop-shadow(0 0 2px #fff)}
+.tag.t-fogo{background:#fff3e0;color:#7a3300}.tag.t-plantas{background:#e8f5e9;color:#1b5e20}
+.leaflet-tooltip.rot-campo{padding:1px 5px;font-size:11px;font-weight:700;line-height:1.3;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.25);opacity:.92}
+.leaflet-tooltip.rot-campo{text-align:center;cursor:pointer;pointer-events:auto}.rot-campo .rot-id{font-weight:600;color:#555}.leaflet-tooltip.rot-campo.rot-27{background:#00838f;color:#fff;border-color:#00838f}.rot-27 .rot-id{color:#e0f7fa}.leaflet-tooltip.rot-27:before{border-top-color:#00838f}
+.sug-mapa.pm{max-width:620px;bottom:8px;max-height:46vh;overflow:auto}.pm-dias{display:flex;gap:6px;overflow-x:auto;padding:6px 0 4px;-webkit-overflow-scrolling:touch}.pm-dias .chip{flex:0 0 auto;border-width:2px;white-space:nowrap}.pm-dias .chip[disabled]{opacity:.55}.pm-tarde{color:#c62828;font-weight:700}.pm-dia.on .pm-tarde{color:#fff;text-decoration:underline}
+.pm-pt{color:#fff;border-radius:11px;font:700 11px/20px sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:pointer;min-width:30px;white-space:nowrap}.pm-pt.act{transform:scale(1.15);border-color:#111}
+.sug-mapa{position:absolute;z-index:550;left:8px;right:8px;bottom:40px;max-width:460px;margin:0 auto;background:#fff;border-radius:14px;padding:8px 12px;box-shadow:0 1px 6px rgba(0,0,0,.25);font-size:14px;line-height:1.4}.sug-mapa .chips{margin-top:6px}
+.b-fundo{background:#fff;border:2px solid rgba(0,0,0,.2);border-radius:8px;padding:3px 6px;font-weight:700;font-size:11px;cursor:pointer}
+.flutua{position:absolute;z-index:500;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.flutua button{background:#fff;border:1px solid var(--borda);border-radius:8px;padding:5px 8px;font-size:12px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.flutua button.on{background:#1e5bd8;color:#fff;border-color:#1e5bd8}
+.flutua>button{min-height:40px;font-size:13px;padding:6px 12px;border-radius:20px}#b-ferr{display:flex;align-items:center;gap:6px;background:var(--verde);color:#fff;border-color:var(--verde)}#b-ferr svg{width:16px;height:16px}#b-ferr.on::after{content:"";width:8px;height:8px;border-radius:50%;background:#ffd54f;margin-left:2px}
+.ferr-menu{background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.25);min-width:190px;padding:4px 0;display:flex;flex-direction:column}.ferr-menu[hidden]{display:none}
+.ferr-menu button{background:none;border:0;border-top:1px solid #eceee9;box-shadow:none;border-radius:0;text-align:left;min-height:44px;padding:0 14px;font-size:15px;font-weight:500}.ferr-menu button:first-child{border-top:0}.ferr-menu button.on{background:#e8f0fb;color:#1e5bd8}
+.leaflet-control .b-fundo,#b-fundo{display:none!important}
+.regua{position:absolute;z-index:600;left:8px;right:8px;bottom:8px;max-width:480px;margin:0 auto;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 6px rgba(0,0,0,.25);font-size:15px}
+.regua .chips button{font-size:13px}
+.leaflet-tooltip.rot-regua{padding:0 5px;font-size:12px;font-weight:700;background:#111;color:#fff;border:0;box-shadow:none}
+.leaflet-tooltip.rot-regua:before{display:none}
+.pc-l{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid #eee;font-size:14px}.pc-l i{flex:none;display:inline-block;min-width:20px;height:20px;line-height:20px;border-radius:10px;text-align:center;font-style:normal;font-size:12px;font-weight:700;color:#fff}
+.folha{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.25);max-height:88%;overflow:auto;padding:16px;display:none}
+.folha.on{display:block}
+.folha .fechar{float:right;border:0;background:#eef0ec;border-radius:50%;width:34px;height:34px;font-size:18px}
+.relogio{font-size:34px;font-weight:800;text-align:center;color:var(--verde);margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
+th,td{padding:7px 6px;border-bottom:1px solid #eceee9;text-align:left}th{background:#eef1ec}
+td.n,th.n{text-align:right}
+/* ecrã de entrada: C (campo: activista com PIN, técnico/supervisor com senha) e B (escritório) */
+#login{min-height:100%}
+#login .msg{margin-top:0}
+.l-c{min-height:100%;background:#efe9dc;color:#12261a;font-family:'Atkinson Hyperlegible',system-ui,sans-serif}
+.l-c .caixa{max-width:440px;margin:0 auto;min-height:100vh;box-sizing:border-box;padding:20px 22px 26px;display:flex;flex-direction:column;gap:24px}
+.l-topo{display:flex;justify-content:space-between;align-items:center}
+.l-marca{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700}
+.l-marca span.bola{width:44px;height:44px;border-radius:50%;background:#1f5130;display:flex;align-items:center;justify-content:center}
+.l-c .lingua{font-weight:700;font-size:15px;color:#12261a;background:#fff;border:2px solid #12261a;border-radius:10px;min-height:44px;padding:0 14px}
+.l-c h1{margin:0;font-size:32px;line-height:1.12}
+.l-c .sub{margin:6px 0 0;font-size:16px;color:#3f4a42}
+.l-seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid #12261a;border-radius:12px;overflow:hidden}
+.l-seg button{min-height:52px;border:0;background:#fff;color:#12261a;font-weight:700;font-size:16px}
+.l-seg button.on{background:#12261a;color:#fff}
+.l-c label{margin:0;display:flex;flex-direction:column;gap:8px;font-size:16px;font-weight:700}
+.l-c input{margin:0;font-size:20px;min-height:58px;padding:0 16px;border:2px solid #12261a;border-radius:12px;background:#fff;color:#12261a}
+.l-c form{display:flex;flex-direction:column;gap:18px}
+.l-pin{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.l-pin i{height:58px;border-radius:12px;background:#fff;border:2px solid #12261a;display:flex;align-items:center;justify-content:center;font-size:26px;font-style:normal}
+.l-pin i.cur{border-color:#1f5130;box-shadow:0 0 0 2px #1f5130}
+.l-pin input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;padding:0;min-height:0;caret-color:transparent}
+.l-senha{display:flex;align-items:center;gap:8px;border:2px solid #12261a;border-radius:12px;background:#fff;padding:0 6px 0 0}
+.l-senha input{border:0;flex:1;min-width:0}
+.l-senha button{font-size:15px;font-weight:700;color:#12261a;background:#efe9dc;border:0;border-radius:8px;min-height:44px;padding:0 12px}
+.l-entrar{font-size:20px;font-weight:700;color:#fff;background:#1f5130;border:0;border-radius:12px;min-height:60px}
+.l-rodape{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.l-rodape p{margin:0;font-size:14px;color:#3f4a42}
+.l-ligacao{background:none;border:0;min-height:44px;font-size:16px;font-weight:700;color:#12261a;text-decoration:underline}
+.l-e{min-height:100%;background:#fff;color:#17201a;font-family:'Barlow',system-ui,sans-serif}
+.l-e .caixa{max-width:440px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.l-faixa{background:#1f5130;color:#fff;padding:20px 24px 34px;display:flex;flex-direction:column;gap:36px;border-radius:0 0 28px 28px}
+.l-faixa .linha{display:flex;justify-content:space-between;align-items:center}
+.l-faixa .marca{font-size:14px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase}
+.l-faixa .lingua{font-weight:600;font-size:14px;color:#fff;background:transparent;border:1px solid #fff;border-radius:22px;min-height:44px;padding:0 16px}
+.l-faixa h1{margin:8px 0 0;font-family:'Barlow Semi Condensed',sans-serif;font-size:50px;line-height:1}
+.l-faixa p{margin:6px 0 0;font-size:18px;font-weight:500}
+.l-e form{flex:1;padding:28px 24px 24px;display:flex;flex-direction:column;gap:16px}
+.l-e form>p{margin:0;font-size:15px;color:#4d5650}
+.l-e label{margin:0;display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600}
+.l-e input{margin:0;font-size:18px;min-height:54px;padding:0 16px;border:2px solid #d9dfd7;border-radius:14px}
+.l-e .l-entrar{font-size:18px;border-radius:14px;min-height:56px}
+.l-e .l-rodape p{font-size:13px;color:#5c655f}
+.l-e .l-ligacao{font-size:15px;font-weight:600;color:#1f5130}
+.pequeno{font-size:13px;color:var(--cinza)}
+</style>
+</head>
+<body>
+<div id="login" style="display:none">
+  <section class="l-c" id="l-campo">
+    <div class="caixa">
+      <div class="l-topo"><div class="l-marca"><span class="bola"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-3.2 4.2-5.5 7.4-5.5 10.5a5.5 5.5 0 0 0 11 0C17.5 10.4 15.2 7.2 12 3z"/></svg></span>Agrotecnia</div><button class="lingua" id="lc-lingua" onclick="mudarLingua(this)" title="English / Português">EN</button></div>
+      <div><h1><span id="l-saud">Bom dia.</span><br>Entre para registar as actividades de campo.</h1><p class="sub">Apoio às actividades de campo · Suporte ao NAVUNA · Palma</p></div>
+      <div class="l-seg" role="group"><button type="button" data-m="activista">Activista</button><button type="button" data-m="tecnico">Técnico / Supervisor</button></div>
+      <form onsubmit="event.preventDefault();entrar()">
+        <label>Utilizador<input id="l-user" autocomplete="username" autocapitalize="none" placeholder="o seu utilizador"></label>
+        <div id="l-pinbox"><label for="l-pin" style="margin-bottom:8px">PIN (6 números)</label>
+          <div class="l-pin"><i></i><i></i><i></i><i></i><i></i><i></i><input id="l-pin" type="password" inputmode="numeric" maxlength="30" autocomplete="current-password" aria-label="PIN"></div></div>
+        <label id="l-senhabox">Senha<div class="l-senha"><input id="l-senha" type="password" autocomplete="current-password"><button type="button" id="l-mostrar">Mostrar</button></div></label>
+        <button class="l-entrar" id="l-entrar">Entrar</button>
+        <div id="l-msg"></div>
+      </form>
+      <div class="l-rodape"><p id="l-nota">O utilizador e o PIN são dados pelo gestor.</p><button type="button" class="l-ligacao" data-m="escritorio">Outros acessos (escritório)</button></div>
+    </div>
+  </section>
+  <section class="l-e" id="l-escr" style="display:none">
+    <div class="caixa">
+      <div class="l-faixa">
+        <div class="linha"><span class="marca">Projecto Coco · Palma</span><button class="lingua" id="le-lingua" onclick="mudarLingua(this)" title="English / Português">EN</button></div>
+        <div><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-3.2 4.2-5.5 7.4-5.5 10.5a5.5 5.5 0 0 0 11 0C17.5 10.4 15.2 7.2 12 3z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg><h1>Agrotecnia</h1><p>Apoio às actividades de campo (Suporte ao NAVUNA)</p></div>
+      </div>
+      <form onsubmit="event.preventDefault();entrar()">
+        <p>Acesso de escritório: entrar com o utilizador e a senha dados pelo gestor.</p>
+        <label>Utilizador (ou email)<input id="le-user" autocomplete="username" autocapitalize="none" placeholder="o seu utilizador"></label>
+        <label>Senha<input id="le-senha" type="password" autocomplete="current-password"></label>
+        <button class="l-entrar" id="le-entrar">Entrar</button>
+        <div id="le-msg"></div>
+        <div class="l-rodape"><p>Esqueceu a senha? Fale com o gestor.</p><button type="button" class="l-ligacao" data-m="activista">Voltar ao acesso de campo</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<div class="app" id="app" style="display:none">
+  <div id="demo-faixa" style="display:none"></div>
+  <header>
+    <h1 id="h-nome">Agrotecnia</h1>
+    <button class="sync" id="h-sync" title="Sincronizar">…</button>
+    <button class="sync" id="h-sug" title="Sugerir uma melhoria" aria-label="Sugerir uma melhoria" onclick="ecraSugestao()">💡</button>
+    <button class="sync" id="h-conf" title="Língua, senha e sair" aria-label="Língua, senha e sair" onclick="ecraDefinicoes()">⚙️</button>
+  </header>
+  <div id="gps-neg" onclick="ajudaGps(true)" style="display:none;background:#c62828;color:#fff;padding:8px 12px;font-size:14px;font-weight:600;cursor:pointer">📍 <span>Localização bloqueada no Chrome. Toque aqui para ver como resolver.</span></div>
+  <main>
+    <section class="ecra on" id="e-mapa">
+      <div id="mapa"></div>
+      <div class="flutua">
+        <button id="b-centrar">◎ Eu</button>
+        <button id="b-filtro">As minhas</button>
+        <button id="b-etiq" style="display:none" onclick="esconderEtiquetas()">🏷 <span>Esconder etiquetas</span></button>
+        <button id="b-ferr" aria-expanded="false" aria-controls="ferr-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Ferramentas</span></button>
+        <div id="ferr-menu" class="ferr-menu" hidden>
+          <button id="b-rodar" title="Rodar o mapa com a direcção (bússola)">🧭 Rodar</button>
+          <button id="b-regua" title="Medir a distância entre campos (linha recta)">📏 Medir</button>
+          <button id="b-perc" title="Percurso do dia de cada activista" style="display:none">👣 Percursos</button>
+          <button id="b-trilho" title="Gravar um trilho: o caminho por onde anda fica para a navegação" style="display:none">🛤 Trilho</button>
+          <button id="b-morb" title="Mostrar só os campos com inventário de plantas mórbidas" style="display:none">🩺 Só os campos com inventário</button>
+          <button id="b-proj" title="Campos retirados da rega e fora do plano" style="display:none">🗂 Campos fora da rega</button>
+          <button id="b-sat">🛰 <span>Satélite</span></button>
+          <button id="b-coq" title="Coqueiros fora dos campos da base (p. ex. no acampamento)" style="display:none">🥥 Coqueiros (teste)</button>
+        </div>
+      </div>
+      <div class="modo-sw ver-act" id="ver-mapa" style="display:none"></div>
+      <div class="modo-sw" id="modo-mapa" style="display:none"><button data-m="rega" onclick="setModo('rega')">💧 Rega</button><button data-m="manut" onclick="setModo('manut')">🌱 Manutenção</button></div>
+      <div class="ronda" id="ronda-info" style="display:none"></div>
+      <div class="regua" id="regua" style="display:none">
+        <div id="rg-total"></div>
+        <div class="pequeno" id="rg-pontos"></div>
+        <div class="pequeno">Toque no mapa ou num campo para marcar pontos. É a distância em linha recta, não o caminho.</div>
+        <div class="chips"><button class="chip" id="rg-eu">📍 A partir de mim</button><button class="chip" id="rg-desf">↶ Desfazer último ponto</button><button class="chip" id="rg-limpar">Recomeçar</button><button class="chip" id="rg-fechar">Fechar</button></div>
+      </div>
+      <div class="regua" id="coq" style="display:none">
+        <button class="chip" id="cq-min" style="float:right;margin:0 0 4px 6px" onclick="verCartaoCoq(false)">▾ Esconder</button>
+        <div id="cq-total"></div>
+        <div class="pequeno cq-leg" id="cq-leg"></div>
+        <div class="pequeno" id="cq-gps">À espera do GPS…</div>
+        <div id="cq-perto" style="display:none;color:#fff;background:#c62828;border-radius:8px;padding:6px 10px;font-weight:600"></div>
+        <button class="btn" id="cq-marcar">📍 Marcar coqueiro aqui</button>
+        <div class="chips"><button class="chip" id="cq-desf" style="display:none">↶ Apagar o último</button><button class="chip" id="cq-csv" style="display:none">⬇ Excel (.csv)</button><button class="chip" id="cq-fechar">Fechar</button><button class="chip" id="cq-esconder" onclick="esconderCoq(true)">Esconder este botão (teste)</button></div>
+        <div class="pequeno">Pare junto ao tronco e carregue em «Marcar». Toque numa palmeira para ver ou mudar o estado.</div>
+      </div>
+      <div class="regua" id="trilho-cx" style="display:none">
+        <div style="font-weight:600">🛤 <span>A gravar um trilho</span></div>
+        <div class="pequeno" id="tr-info"></div>
+        <div class="pequeno">Ande pelo caminho, como os outros o vão usar. O que andar dentro de um campo não conta.</div>
+        <div class="chips"><button class="chip" onclick="pararGravarTrilho()">■ Parar e guardar</button><button class="chip" onclick="pararGravarTrilho('perguntar')">Cancelar</button></div>
+      </div>
+      <div class="regua" id="nav-cx" style="display:none">
+        <div id="nv-tit" style="font-weight:600"></div>
+        <div id="nv-dist" style="font-size:26px;font-weight:700;line-height:1.15;margin-top:2px"></div>
+        <div class="pequeno" id="nv-info"></div>
+        <div id="nv-chegou" style="display:none;background:#2e7d32;color:#fff;border-radius:8px;padding:6px 10px;font-weight:600;margin:4px 0"></div>
+        <div class="pequeno" id="nv-gps"></div>
+        <div class="chips"><button class="chip" id="nv-ficha">Abrir a ficha</button><button class="chip" onclick="pararNav()">■ Parar a navegação</button></div>
+        <div class="pequeno">O seu rasto passa a ser um trilho para os outros.</div>
+      </div>
+      <button class="chip" id="cq-mostrar" style="display:none;position:absolute;z-index:600;left:50%;transform:translateX(-50%);bottom:28px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.3)" onclick="verCartaoCoq(true)">▴ Coqueiros</button>
+      <div class="regua" id="percurso" style="display:none">
+        <button class="chip" style="float:right;margin:0 0 4px 6px" onclick="verCartaoPerc(false)">▾ Esconder</button>
+        <div id="pc-total"></div>
+        <div class="pequeno" id="pc-info"></div>
+        <div class="pequeno" id="pc-leg"></div>
+        <div class="chips"><button class="chip" onclick="ecraPercursos()">Outro activista ou dia</button><button class="chip" id="pc-fechar">Fechar</button></div>
+      </div>
+      <button class="chip" id="pc-mostrar" style="display:none;position:absolute;z-index:600;left:50%;transform:translateX(-50%);bottom:28px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.3)" onclick="verCartaoPerc(true)">▴ Ver o percurso</button>
+      <div class="sug-mapa" id="sug-mapa" style="display:none"></div>
+      <div class="legenda fechada" id="legenda">
+        <button id="leg-btn" title="Mostrar a legenda do mapa" onclick="verLegenda(true)">ℹ️ Legenda</button>
+        <div id="leg-corpo" onclick="verLegenda(false)">
+        <button id="leg-fechar" title="Fechar">✕</button>
+        <div id="leg-etiq" class="leg-fld" style="font-size:11px;color:#555;margin:0 18px 4px 0">🏷 <span>Toque num campo para ver a etiqueta; toque outra vez para abrir a ficha.</span></div>
+        <div id="leg-man" style="display:none">
+        <div><b>Manutenção (cava-roda e mulching)</b></div>
+        <div><i style="background:#9e9e9e"></i><span>Por fazer</span> <b class="lm-n sem-trad" id="lm-por"></b></div>
+        <div><i style="background:#f9a825"></i><span>Em curso</span> <b class="lm-n sem-trad" id="lm-curso"></b></div>
+        <div><i style="background:#8d6e63"></i><span>Completo, por confirmar</span> <b class="lm-n sem-trad" id="lm-completo"></b></div>
+        <div><i style="background:#4e342e"></i><span>Feito (confirmado pelo supervisor)</span> <b class="lm-n sem-trad" id="lm-feito"></b></div>
+        <div><i style="background:#cfd8dc"></i><span>Sem plantas</span> <b class="lm-n sem-trad" id="lm-sem"></b></div>
+        <div class="pequeno" id="lm-total"></div>
+        <div>Etiquetas: CR = cava-roda, M = mulching</div>
+        </div>
+        <div id="leg-rega">
+        <div class="pequeno" id="leg-tot"></div>
+        <div class="leg-cr" style="display:none"><i style="background:#d84315"></i>Cava-roda e mulching por fazer <b class="lm-n sem-trad" data-c="crpor"></b></div>
+        <div class="leg-cr" style="display:none"><i style="background:#f9a825"></i>Cava-roda e mulching em curso <b class="lm-n sem-trad" data-c="crcurso"></b></div>
+        <div class="leg-cr" style="display:none"><i style="background:#2e7d32"></i>Cava-roda e mulching concluídos <b class="lm-n sem-trad" data-c="crfeito"></b></div>
+        <div class="leg-pl" style="display:none"><i style="background:#d84315"></i>Plantio por começar <b class="lm-n sem-trad" data-c="pltpor"></b></div>
+        <div class="leg-pl" style="display:none"><i style="background:#f9a825"></i>Plantio em curso (demarcação, covas ou mudas) <b class="lm-n sem-trad" data-c="pltcurso"></b></div>
+        <div class="leg-pl" style="display:none"><i style="background:#2e7d32"></i>Com mudas plantadas <b class="lm-n sem-trad" data-c="pltfeito"></b></div>
+        <div class="leg-pl" style="display:none"><i style="background:#8e24aa"></i>Sobrepõe campo de campanha anterior (por confirmar) <b class="lm-n sem-trad" data-c="pltsob"></b></div>
+        <div class="leg-cp" style="display:none"><i style="background:#558b2f"></i>Campo com activista (equipa) <b class="lm-n sem-trad" data-c="campo"></b></div>
+        <div class="leg-27" style="display:none"><i style="background:#00838f"></i>🌳 Campo de plantio 2027 <b class="lm-n sem-trad" data-c="plt27"></b></div>
+        <div class="leg-mb" style="display:none"><i style="background:#1565c0"></i>Com inventário de plantas mórbidas <b class="lm-n sem-trad" data-c="mbfeito"></b></div>
+        <div class="leg-mb" style="display:none"><i style="background:#9e9e9e"></i>Sem inventário de plantas mórbidas <b class="lm-n sem-trad" data-c="mbsem"></b></div>
+        <div class="leg-ex" style="display:none"><i style="background:#ad1457"></i>Dentro de uma área de expansão <b class="lm-n sem-trad" data-c="exdentro"></b></div>
+        <div class="leg-so-rega"><i style="background:var(--por)"></i>Por regar nesta ronda (na app) <b class="lm-n sem-trad" data-c="por"></b></div>
+        <div class="leg-so-rega"><i style="background:var(--feita)"></i>Regado nesta ronda (na app) <b class="lm-n sem-trad" data-c="feita"></b></div>
+        <div class="leg-so-rega"><i style="background:#f9a825"></i>Por terminar: rega a meio por falta de água ou avaria <b class="lm-n sem-trad" data-c="terminar"></b></div>
+        <div class="leg-fld leg-sem"><i style="background:var(--sem)"></i>Sem activista <b class="lm-n sem-trad" data-c="sem"></b></div>
+        <div class="leg-so-rega"><div id="leg-teste" style="display:none"><i style="background:#6a1b9a"></i>Regado em teste (últimos 14 dias)</div></div>
+        <div class="leg-so-rega"><i class="b" style="border-color:#1e5bd8"></i>Borda azul: já recebeu água nesta ronda, contando as regas de antes da app</div>
+        <div class="leg-so-rega"><i class="b" style="border-color:#c62828"></i>Borda vermelha: não recebeu água nesta ronda, nem na app nem antes</div>
+        <div class="leg-so-rega">🚱 Nunca recebeu água (nem na app nem no WhatsApp)</div>
+        <div class="leg-fld">🔥 Queimada</div>
+        <div class="leg-morb leg-fld">🩺 Campo com inventário de plantas mórbidas</div>
+        <div class="leg-so-rega">💧 Poço de água</div>
+        <div class="leg-fld leg-pluv">🌧 Pluviómetro</div>
+        <div class="leg-fld"><i class="b" style="border-color:#0b6e8a;border-style:dashed"></i>Tracejado: área medida pelo activista, por aprovar</div>
+        <div id="leg-proj" style="display:none"><i style="background:#6d4c41"></i>Retirado da rega · <i style="background:#9e9e9e;margin-left:6px"></i>Fora do plano de rega (só para ver)</div>
+        <div id="leg-exp" style="display:none"><div><i class="b" style="border-color:#ad1457;border-style:dashed"></i>Área de expansão (tocar para ver os campos dentro)</div>
+          <div><i class="b" style="border-color:#ffd600;border-style:dashed;box-shadow:0 0 0 1px #212121"></i><span>⭐ Prioritária</span> <i class="b" style="border-color:#ef8f00;border-style:dashed;margin-left:6px"></i><span>⏳ Em espera</span> <i class="b" style="border-color:#9e9e9e;border-style:dashed;margin-left:6px"></i><span>✕ Descartada</span></div>
+          <div><i class="b" style="border-color:#1b5e20;background:rgba(67,160,71,.3)"></i><span>Parte limpa medida</span> <i class="b" style="border-color:#4a148c;border-style:dotted;margin-left:6px"></i><span>Área total medida</span></div>
+          <div id="leg-ev" style="display:none"><span class="ic-ev" style="display:inline-flex;width:16px;height:16px;font-size:9px;background:#2e7d32;vertical-align:middle">🧹</span> <span>Trabalho registado com GPS</span> · <span class="ic-ev" style="display:inline-flex;width:16px;height:16px;font-size:9px;background:#ad1457;vertical-align:middle">📋</span> <span>Avaliação</span> · <span class="ic-ev fora" style="display:inline-flex;width:16px;height:16px;font-size:9px;background:#5d4037;vertical-align:middle;border-width:2px"></span> <span>Anel vermelho: registado fora da área</span></div></div>
+        <div id="leg-exp2" style="display:none"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#757575;border:1.5px solid #fff;box-shadow:0 0 0 1px #999;margin-right:6px"></i>Campo fora do plano de rega, dentro da área de expansão (aparece com o mapa aproximado)</div>
+        <div id="leg-coq" style="display:none">🥥 Coqueiros (teste): botão escondido · <button class="chip" onclick="event.stopPropagation(); esconderCoq(false)">Mostrar</button></div>
+        </div>
+        </div>
+      </div>
+    </section>
+    <section class="ecra" id="e-lista">
+      <div class="modo-sw lista ver-act" id="ver-lista" style="display:none"></div>
+      <div id="exp-info" style="display:none"></div>
+      <div id="plt-info" class="msg info" style="display:none;margin:8px 14px 0"></div>
+      <div class="modo-sw lista" id="modo-lista" style="display:none"><button data-m="rega" onclick="setModo('rega')">💧 Rega</button><button data-m="manut" onclick="setModo('manut')">🌱 Manutenção</button></div>
+      <div class="filtros">
+        <div class="f-linha">
+          <label class="f-proc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="f-txt" placeholder="Produtor ou PR" aria-label="Procurar produtor ou PR"></label>
+          <button id="f-btn" class="f-bt" onclick="ecraFiltros()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg><span>Filtros</span><b id="f-n"></b></button>
+          <button id="f-acc" class="f-bt" onclick="ecraAccoesLista()" aria-label="Mais acções" title="Mais acções" style="display:none"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+        </div>
+        <div class="f-rap" id="f-rap"></div>
+      </div>
+      <div id="f-guarda" hidden><div id="f-mais">
+        <div class="f-camp" id="f-proj-c" style="display:none"><label for="f-proj">Campos do projecto</label><select id="f-proj"><option value="rega">Só os campos na rega</option><option value="ret">🗂 Retirados da rega</option><option value="fora">🗂 Fora do plano de rega</option><option value="proj">🗂 Todos os campos do projecto</option></select></div>
+        <div class="f-camp"><label for="f-ambito">Campos</label><select id="f-ambito"><option value="meus">As minhas áreas</option><option value="todas">Todas as áreas</option></select></div>
+        <div class="f-camp"><label for="f-com">Comunidade</label><select id="f-com"><option value="">Todas as comunidades</option></select></div>
+        <div class="f-camp"><label for="f-act">Activista</label><select id="f-act" style="display:none"><option value="">Todos os activistas</option></select></div>
+        <div class="f-camp"><label for="f-sit">Situação</label><select id="f-sit"><option value="">Todas as situações</option><option value="por" class="op-rega">Por regar nesta ronda</option><option value="terminar" class="op-rega">⏳ Por terminar (rega a meio)</option><option value="feita" class="op-rega">Regada nesta ronda</option><option value="crcurso" class="op-cr" hidden>🌱 Cava-roda e mulching em curso</option><option value="crpor" class="op-cr" hidden>Cava-roda e mulching por fazer</option><option value="crfeito" class="op-cr" hidden>✓ Cava-roda e mulching concluídos</option><option value="pltcurso" class="op-pl" hidden>🌳 Plantio em curso</option><option value="pltpor" class="op-pl" hidden>Plantio por começar</option><option value="pltfeito" class="op-pl" hidden>✓ Com mudas plantadas</option><option value="pltsob" class="op-pl" hidden>⚠️ Sobrepõe campo de campanha anterior</option><option value="mbfeito" class="op-mb" hidden>🩺 Com inventário de plantas mórbidas</option><option value="mbsem" class="op-mb" hidden>Sem inventário de plantas mórbidas</option><option value="exdentro" class="op-ex" hidden>Dentro de uma área de expansão</option><option value="exfora" class="op-ex" hidden>Fora das áreas de expansão</option><option value="sem">Por atribuir (sem activista)</option><option value="teste" class="op-rega">Regado em teste (por si)</option><option value="testeq" class="op-rega">Regado em teste (equipa)</option><option value="nunca" class="op-rega">💧 Nunca recebeu água</option><option value="queimada">Com queimada</option><option value="nolim" class="op-coord">📐 Sem limite medido</option><option value="semcoord" class="op-coord">📍 Sem coordenada (nem limite)</option><option value="semlimite" class="op-coord">📐 Com ponto, sem limite</option><option value="plantas">🌴 Com plantas marcadas</option><option value="morb">🩺 Com inventário de plantas mórbidas</option></select></div>
+      </div></div>
+      <div class="pad" id="lista"></div>
+    </section>
+    <section class="ecra" id="e-hoje"><div class="pad" id="hoje"></div></section>
+    <section class="ecra" id="e-painel"><iframe id="painel-f" title="Painel geral" style="border:0;width:100%;height:100%;display:block"></iframe></section>
+    <section class="ecra" id="e-gestao"><div class="pad"><div id="gestao"></div><div id="gestao-ac"></div></div></section>
+  </main>
+  <nav id="nav">
+    <button data-e="hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Hoje</span></button>
+    <button data-e="mapa" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16M16 6v16"/></svg><span>Mapa</span></button>
+    <button data-e="lista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Campos</span></button>
+    <button data-e="painel" id="nav-painel" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg><span>Painel</span></button>
+    <button data-e="gestao" id="nav-gestao" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span>Gestão</span></button>
+  </nav>
+</div>
+
+<div class="folha" id="folha"><button class="fechar" id="folha-x">✕</button><div id="folha-c"></div></div>
+
+<script src="i18n-sw.js?v=373"></script>
+<script src="i18n.js?v=373"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="demo.js?v=373"></script>
+<script src="app.js?v=373"></script>
+</body>
+</html>
