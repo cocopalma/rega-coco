@@ -316,7 +316,7 @@ function transformar(tipo: string, r: any): { linhas: any[]; extra?: any } {
   if (tipo === "sobreposicoes") {
     const L = Array.isArray(r) ? r : [];
     return { linhas: L, extra: { campos: new Set(L.map((x: any) => x.area_id)).size,
-      nota: "Uma linha por campo e por outro campo com que o limite se sobrepõe: m2 = área comum; pct = % deste campo dentro do outro; pct_outra = % do outro campo; mesmo_produtor = mesmo código PR ou mesmo nome. Conta quando a parte comum é pelo menos 5 % do campo mais pequeno. tecnico = técnico do activista do campo (sem activista: técnicos das equipas da comunidade). Estado de hoje; não usa o período. Igual ao painel › Campos com limites sobrepostos." } };
+      nota: "Uma linha por campo e por outro campo com que o limite se sobrepõe: m2 = área comum; pct = % deste campo dentro do outro; pct_outra = % do outro campo; mesmo_produtor = mesmo código PR ou mesmo nome; prof_m = quantos metros, cerca de, a sobreposição entra no campo (área comum ÷ lado do campo mais pequeno). Conta quando entra 10 m ou mais (menos pode ser erro do GPS). tecnico = técnico do activista do campo (sem activista: técnicos das equipas da comunidade). Estado de hoje; não usa o período. Igual ao painel › Campos com limites sobrepostos." } };
   }
   return { linhas: [] };
 }

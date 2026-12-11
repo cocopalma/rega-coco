@@ -16,7 +16,7 @@ with sync_playwright() as p:
            {"area_id": ids[1], "produtor": "P2", "comunidade": "C", "campanha": 2026, "tecnico": "Técnico Exemplo", "outra_id": ids[0], "outro_produtor": "P1", "outra_comunidade": "C", "outra_campanha": 2025, "mesmo_produtor": False, "m2": 1200, "pct": 30.1, "pct_outra": 62.5}]
     pg.evaluate(f"S.sob = {json.dumps(SOB)}; LS.set('sob', S.sob)")
     pg.evaluate(f"abrirFicha('{ids[0]}')"); pg.wait_for_timeout(1000)
-    t = pg.inner_text("#f-sob") if pg.locator("#f-sob").count() else ""
+    t = pg.inner_text("#f-sobl") if pg.locator("#f-sobl").count() else ""
     passo("1 ficha com o aviso do limite sobreposto", "62" in t and ids[1] in t, t[:120])
     pg.evaluate("fecharFolha(); mudar('lista')"); pg.wait_for_timeout(800)
     pg.evaluate("$('#f-sit').value = 'sob'; desenharLista()"); pg.wait_for_timeout(800)

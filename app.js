@@ -8360,7 +8360,7 @@ function tagMorb(id) {
   const m = infoMorb(id); if (!m) return '';
   return `<span class="tag t-plantas">🩺 ${m.pct} % <span>mórbidas</span> · ${fmtData(m.ultima)}</span>`;
 }
-// v374 (11/12/2026, Valdo): campos cujo limite se sobrepõe ao de outro campo (mesmo produtor ou outro produtor), ≥ 5 % do mais pequeno
+// v374 (11/12/2026, Valdo): campos cujo limite se sobrepõe ao de outro campo (mesmo produtor ou outro produtor), 10 m ou mais para dentro (abaixo pode ser erro do GPS)
 function sobDe(id) {
   const L = S.sob || [];
   if (!S._sobIdx || S._sobIdx.src !== L) { const m = {}; for (const x of L) (m[x.area_id] = m[x.area_id] || []).push(x); S._sobIdx = { src: L, m }; }
@@ -8380,7 +8380,7 @@ function tagSob(id) {
 function avisoSob(a) {
   const L = sobDe(a.id); if (!L.length) return '';
   const coord = ['tecnico', 'supervisor', 'gestor'].includes(S.perfil?.papel);
-  return `<div class="msg erro" id="f-sob">⚠️ <b>Limite sobreposto com outro campo</b>${L.map((x) => `<div style="margin-top:6px"><b>${num(x.pct)} %</b> <span>deste campo fica dentro do campo</span> <b class="sem-trad">${esc(x.outra_id)}</b> · <span class="sem-trad">${esc(x.outro_produtor || '')}</span> (${x.mesmo_produtor ? '<span>mesmo produtor</span>' : '<span>outro produtor</span>'}) · ${num(x.m2)} m²
+  return `<div class="msg erro" id="f-sobl">⚠️ <b>Limite sobreposto com outro campo</b>${L.map((x) => `<div style="margin-top:6px"><b>${num(x.pct)} %</b> <span>deste campo fica dentro do campo</span> <b class="sem-trad">${esc(x.outra_id)}</b> · <span class="sem-trad">${esc(x.outro_produtor || '')}</span> (${x.mesmo_produtor ? '<span>mesmo produtor</span>' : '<span>outro produtor</span>'}) · ${num(x.m2)} m²${x.prof_m != null ? ` · <span>cerca de</span> ${num(Math.round(x.prof_m))} <span>m para dentro</span>` : ''}
     ${S.areas.some((b) => b.id === x.outra_id) ? `<button class="chip" onclick="abrirFicha('${esc(x.outra_id)}')">Abrir</button>` : ''}</div>`).join('')}
     ${coord ? '<div class="pequeno" style="margin-top:6px">Vá ao campo com o produtor, confirme qual é o limite certo de cada campo e corrija a medição (no NAVUNA ou na app).</div>' : ''}</div>`;
 }
