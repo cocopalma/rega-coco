@@ -1052,7 +1052,8 @@ function iniciarMapa() {
   mapa.on('zoomend moveend', desenharRotulos);
   mapa.on('zoomend', zoomExpPts);
   mapa.on('click', (e) => { if (S.regua) pontoRegua([e.latlng.lat, e.latlng.lng]); });
-  if (navigator.geolocation) navigator.geolocation.watchPosition((p) => {
+  // v375 (15/12/2026): as ligações (call center) não têm mapa nem entradas no campo: não pede a localização nem mostra «Localização bloqueada»
+  if (navigator.geolocation && !souLig()) navigator.geolocation.watchPosition((p) => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.fix = { coords: p.coords, t: Date.now() };
     if ($('#gps-neg')) $('#gps-neg').style.display = 'none';
     pontoPercurso(p.coords);
