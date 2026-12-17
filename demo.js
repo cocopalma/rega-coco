@@ -696,6 +696,8 @@
       const mais = (l, x) => ({ ...x, ...sitLig(l, x.alvo) });   // v352
       return { hoje: h, tentativas: 3, limpeza: limpeza.map((x) => mais('limpeza', x)).sort((a, b) => ord(a) - ord(b)), interesse: DB.ligSob.map((o) => mais('interesse', { ...o, ...est('interesse', o.alvo) })).sort((a, b) => ord(a) - ord(b) || a.ordem - b.ordem) };
     },
+    ligacoes_feitas: () => { if (!['ligacoes', 'gestor', 'director', 'me'].includes(papel)) return null; RPC.ligacoes_lista();   // v376
+      return DB.lig.filter((l) => !l.removida).map((l) => { const o = (l.lista === 'interesse' ? DB.ligSob.find((x) => x.alvo === l.alvo) : (DB.cand || []).find((c) => c.id === l.alvo)) || {}; return { ...l, nome: o.nome, comunidade: o.comunidade }; }).sort((x, y) => (x.feita_em < y.feita_em ? 1 : -1)); },
     gravar_ligacao: (a) => { const p = a.p; DB.lig ||= []; if (DB.lig.some((l) => l.id === p.id)) return { ja: true, id: p.id };
       const at = ['produtor', 'familia'].includes(p.contacto), r = p.respostas || {}; let cand = null;
       if (p.lista === 'interesse' && at && r.quer === 'sim') { RPC.candidatos_lista(); const o = (DB.ligSob || []).find((x) => x.alvo === p.alvo);

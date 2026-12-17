@@ -48,7 +48,7 @@ const num = (n) => (n ?? 0).toLocaleString(LOC);
 // base de dados do navegador (IndexedDB, sem esse limite), com uma cópia em memória para a app as ler logo (LS.get continua
 // síncrono). LS.pronto() carrega-as ao abrir e muda para lá o que ainda estava no localStorage. Sem IndexedDB (ou na
 // simulação) fica tudo no localStorage, como antes.
-const GRANDES = new Set(['areas', 'lig', 'estado', 'recont', 'planos', 'pontosCom', 'cands', 'candsLoc', 'expansao', 'expPontos', 'actTot',
+const GRANDES = new Set(['areas', 'lig', 'ligFeitas', 'estado', 'recont', 'planos', 'pontosCom', 'cands', 'candsLoc', 'expansao', 'expPontos', 'actTot',
   'meuDiaHist', 'membros', 'outras', 'activistas', 'nPlantas', 'nMorb', 'sob', 'emExp', 'conclusoes', 'crConc', 'queimadas', 'sugGest', 'mon']);
 const LS = {
   mem: null, db: null,
@@ -970,7 +970,7 @@ async function sair() {
   try { const dias = LS.get('percDias', {}) || {}; for (const [k, v] of Object.entries(dias)) for (const x of v.lista || []) await FOTOS.apagar(chavePerc(k, x)); } catch {}
   try { await FOTOS.apagar('camposProj'); } catch {} LS.del('projEm');   // v268
   await desligarAvisosPush();   // v275: os avisos das mensagens deixam de vir para este telefone
-  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'sob', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs', 'lig', 'filaLig', 'ligAba', 'ligLimpos', 'rascLig'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
+  try { await sb.auth.signOut(); } catch {} ['perfil', 'emCurso', 'sugestao', 'meusRegs', 'jornada', 'hojeHtml', 'gestaoListar', 'mon', 'avisos', 'visiveis', 'meusTestes', 'chuvaTesteIds', 'chuvaFeita', 'rascChuva', 'rascMon', 'rascMedir', 'rascFotoRega', 'plantas', 'hojeEquipas', 'queimadas', 'rascQueim', 'filaAcomp', 'rascAcomp', 'filaMorb', 'rascMorb', 'recont', 'rascRec', 'oficiais', 'percurso', 'percursoFim', 'percDias', 'nPlantas', 'nMorb', 'sob', 'testesEquipa', 'nTestes', 'sugFeitas', 'sugVistas', 'manut', 'modo', 'filaSugProx', 'coqueiros', 'filaCoq', 'rascCoq', 'coqLocal', 'medicoes', 'filaMed', 'rascVara', 'planos', 'sugGest', 'semMotivo', 'diasSemRega', 'meuDia', 'membros', 'apoios', 'apoioSug', 'outras', 'autoriz', 'fechSemPl', 'actTot', 'actFeitas', 'pltTot', 'pltHoje', 'pltEnviados', 'mensagens', 'msgVistas', 'msgSom', 'pushNao', 'mdFeito', 'meuDiaHist', 'filaExp', 'rascExp', 'filaEvid', 'rascEvid', 'expPontos', 'cands', 'filaCand', 'rascCand', 'candsLoc', 'candComs', 'lig', 'ligFeitas', 'filaLig', 'ligAba', 'ligLimpos', 'rascLig'].forEach(LS.del); try { Object.keys(localStorage).filter((k) => k.startsWith('rega.painel.cache.')).forEach((k) => localStorage.removeItem(k)); } catch {}; location.reload();
 }
 
 // ---------- a minha senha / o meu PIN (18/10/2026, Valdo) ----------
@@ -3116,8 +3116,30 @@ async function carregarLig(forcar) {
   if (!veLig() || !navigator.onLine) return;
   if (!forcar && S.lig && Date.now() - (S._ligEm || 0) < 60000) return;
   S._ligEm = Date.now();
-  const r = await sb.rpc('ligacoes_lista');
+  const [r, f] = await Promise.all([sb.rpc('ligacoes_lista'), souLig() ? sb.rpc('ligacoes_feitas') : { data: null }]);
   if (!r.error && r.data) { S.lig = r.data; LS.set('lig', r.data); }
+  if (!f.error && Array.isArray(f.data)) { S.ligFeitas = f.data; LS.set('ligFeitas', f.data); }   // v376
+}
+// v376 (17/12/2026, Janisse pelo 💡: «Quero ver as chamadas efectuadas»): todas as ligações registadas, as do telefone (por enviar) incluídas
+function ligFeitas() {
+  const F = S.ligFeitas || LS.get('ligFeitas', []) || [], ids = new Set(F.map((y) => y.id)), D = ligDados();
+  const loc = filaLig().filter((y) => !ids.has(y.id)).map((y) => { const x = (D[y.lista] || []).find((z) => z.alvo === y.alvo) || {}; return { ...y, nome: x.nome, comunidade: x.comunidade, quem: S.perfil?.nome, local: true }; });
+  return [...loc, ...F].sort((a, b) => new Date(b.feita_em) - new Date(a.feita_em));
+}
+function ligFeitasHtml() {
+  const t = normC(S.ligTxt || ''), T = ligFeitas(), D = ligDados();
+  const L = T.filter((y) => !t || [y.nome, y.alvo, y.comunidade].some((v) => normC(v || '').includes(t)));
+  if (!L.length) return `<p class="pequeno">${T.length ? 'Nenhuma ligação com esta procura.' : navigator.onLine ? 'Ainda não há ligações registadas.' : 'Sem rede: a lista aparece quando abrir a app com rede.'}</p>`;
+  const dias = new Map();
+  for (const y of L) { const d = new Date(y.feita_em).toLocaleDateString('sv-SE', { timeZone: 'Africa/Maputo' }); if (!dias.has(d)) dias.set(d, []); dias.get(d).push(y); }
+  const item = (y) => { const abre = (D[y.lista] || []).some((x) => x.alvo === y.alvo);
+    return `<div class="item"${abre ? ` onclick="ecraLigacao('${y.lista}','${esc(y.alvo)}')"` : ''}><div style="flex:1">
+      <div class="it-cab"><span class="nome sem-trad">${esc(y.nome || y.alvo)}</span></div>
+      <div class="sub"><span class="sem-trad">${esc(y.alvo)} · ${esc(y.comunidade || '—')}</span> · ${y.lista === 'limpeza' ? '🧹 <span>Limpeza dos campos</span>' : '🌴 <span>Interesse em plantar</span>'}</div>
+      <div class="sub"><b>${fmtHora(y.feita_em)}</b> · <b>${txtOp(LIG_CONT, y.contacto)}</b></div>${detLig(y).map((v) => `<div class="sub">${v}</div>`).join('')}
+      ${!atendeuLig(y.contacto) && y.proxima ? `<div class="sub">📅 <span>Ligar outra vez a</span> ${fmtData(y.proxima)}</div>` : ''}
+      ${y.observacao ? `<div class="sub sem-trad">${esc(y.observacao)}</div>` : ''}${y.local ? '<div class="sub">📱 <span>por enviar</span></div>' : ''}</div></div>`; };
+  return [...dias].map(([d, A], i) => `<details class="lf-dia"${i === 0 || t ? ' open' : ''}><summary><b>${fmtData(d)} (${A.length})</b></summary>${A.map(item).join('')}</details>`).join('');
 }
 const ligDados = () => S.lig || LS.get('lig', null) || { limpeza: [], interesse: [] };
 // estado de cada produtor com as ligações que ainda estão no telefone
@@ -3158,8 +3180,9 @@ function cartaoLigacoes() {
     ${filaLig().length ? `<p class="pequeno">📱 ${filaLig().length} <span>ligação(ões) no telefone, por enviar.</span></p>` : ''}
     <div class="chips" id="lig-aba">
       <button class="chip${S.ligAba === 'limpeza' ? ' on' : ''}" data-v="limpeza">🧹 <span>Limpeza dos campos</span> · <b>${num(porLigar('limpeza'))}</b></button>
-      <button class="chip${S.ligAba === 'interesse' ? ' on' : ''}" data-v="interesse">🌴 <span>Produtores com sobrevivência acima de 75 %</span> · <b>${num(porLigar('interesse'))}</b></button></div>
-    <p class="pequeno" style="margin:4px 0">${S.ligAba === 'limpeza' ? 'Produtores com a validação condicional: perguntar se já limparam. O prazo é 15/01.' : 'Produtores de 2025 e 2026 com sobrevivência das plantas de 75 % ou mais: perguntar se querem plantar mais coco em 2027. Só passam para a lista de produtores interessados depois de dizerem que sim.'} <span>O número é dos que são para ligar hoje.</span></p>
+      <button class="chip${S.ligAba === 'interesse' ? ' on' : ''}" data-v="interesse">🌴 <span>Produtores com sobrevivência acima de 75 %</span> · <b>${num(porLigar('interesse'))}</b></button>
+      <button class="chip${S.ligAba === 'feitas' ? ' on' : ''}" data-v="feitas">📋 <span>Ligações feitas</span> · <b>${num(ligFeitas().length)}</b></button></div>
+    <p class="pequeno" style="margin:4px 0">${S.ligAba === 'feitas' ? 'Todas as ligações registadas, por dia. Toque numa ligação para abrir o produtor.' : S.ligAba === 'limpeza' ? 'Produtores com a validação condicional: perguntar se já limparam. O prazo é 15/01.' : 'Produtores de 2025 e 2026 com sobrevivência das plantas de 75 % ou mais: perguntar se querem plantar mais coco em 2027. Só passam para a lista de produtores interessados depois de dizerem que sim.'} ${S.ligAba === 'feitas' ? '' : '<span>O número é dos que são para ligar hoje.</span>'}</p>
     <input id="lig-txt" type="search" placeholder="Produtor, PR ou comunidade" value="${esc(S.ligTxt || '')}" style="width:100%;margin:4px 0">
     <div id="lig-lista">${listaLigHtml()}</div></div>`;
 }
@@ -3168,6 +3191,7 @@ function ligarCartaoLig() {
   const t = $('#lig-txt'); if (t) t.oninput = () => { S.ligTxt = t.value; $('#lig-lista').innerHTML = listaLigHtml(); };
 }
 function listaLigHtml() {
+  if (S.ligAba === 'feitas') return ligFeitasHtml();   // v376
   const l = S.ligAba || 'limpeza', t = normC(S.ligTxt || ''), D = ligDados();
   const L = (D[l] || []).filter((x) => !t || normC(x.nome).includes(t) || normC(x.alvo).includes(t) || normC(x.comunidade).includes(t)).map((x) => ({ x, e: ligEst(l, x) }));
   if (!L.length) return `<p class="pequeno">${(D[l] || []).length ? 'Nenhum produtor com esta procura.' : navigator.onLine ? 'A lista está vazia.' : 'Sem rede: a lista aparece quando abrir a app com rede.'}</p>`;
@@ -3432,23 +3456,30 @@ async function enviarLigC() {
   if (S._ligCEnv) { S._ligCEnv = false; carregarLigCampo(true).catch(() => {}); }
   return null;
 }
+// respostas de uma ligação, linha a linha (ficha do candidato e «Ligações feitas», v376)
+function detLig(l) {
+  const r = l.respostas || {}, det = [];
+  if (l.lista === 'limpeza' && atendeuLig(l.contacto)) {
+    det.push(`<span>Limpou</span>: <b>${txtOp(LIG_LIMPOU, r.limpou)}</b>`); if (r.ate) det.push(`<span>Acaba até</span> ${fmtData(r.ate)}`);
+    if (r.dia_tecnico) det.push(`<span>Pode estar no campo</span>: ${r.dia_tecnico === 'qualquer' ? '<span>qualquer dia</span>' : fmtData(r.dia_tecnico)}`);
+    det.push(`<span>Continua interessado</span>: <b>${txtOp(LIG_INT, r.interesse)}</b>${r.porque ? ` (<span class="sem-trad">${esc(r.porque)}</span>)` : ''}`);
+  } else if (atendeuLig(l.contacto)) {
+    det.push(`<span>Quer plantar mais coco em 2027</span>: <b>${txtOp(LIG_QUER, r.quer)}</b>`);
+    if (r.terreno) det.push(`<span>Terreno novo</span>: ${txtOp(LIG_TERRENO, r.terreno)}`); if (r.agua) det.push(`<span>Água</span>: ${txtAguaLig(r.agua)}${prioLig(r) ? ' · <b>prioritário</b>' : ''}`);
+    if (r.area_ha) det.push(`<span>Área</span>: ${r.area_ha === 'nao_sabe' ? '<span>não sabe</span>' : num(+r.area_ha) + ' ha'}`); if (r.cuida) det.push(`<span>Cuida da rega</span>: ${txtOp(LIG_SIMNAO, r.cuida)}`);
+    if (r.visita) det.push(`<span>Visita do técnico</span>: ${fmtData(r.visita)}`);
+    if (r.quer === 'nao' && r.porque) det.push(`<span>Porquê?</span> ${r.porque === 'outro' && r.porque_texto ? `<span class="sem-trad">${esc(r.porque_texto)}</span>` : txtOp(LIG_PORQUE, r.porque)}`);
+    if (r.quer === 'pensar' && r.voltar) det.push(`<span>Voltar a ligar a</span> ${fmtData(r.voltar)}`);
+  }
+  return det;
+}
 // histórico das ligações na ficha do campo candidato (sem telefones)
 async function histLigCand(id) {
   const d = $('#cd-lig'); if (!d || !navigator.onLine) return;
   let L = []; try { const r = await sb.rpc('ligacoes_candidato', { p_cand: id }); if (!r.error && Array.isArray(r.data)) L = r.data; } catch {}
   if (!$('#cd-lig') || !L.length) return;
   $('#cd-lig').innerHTML = '<h3 style="font-size:15px;margin:10px 0 4px">📞 Ligações ao produtor</h3>' + L.map((l) => {
-    const r = l.respostas || {}, det = [];
-    if (l.lista === 'limpeza' && atendeuLig(l.contacto)) {
-      det.push(`<span>Limpou</span>: <b>${txtOp(LIG_LIMPOU, r.limpou)}</b>`); if (r.ate) det.push(`<span>Acaba até</span> ${fmtData(r.ate)}`);
-      if (r.dia_tecnico) det.push(`<span>Pode estar no campo</span>: ${r.dia_tecnico === 'qualquer' ? '<span>qualquer dia</span>' : fmtData(r.dia_tecnico)}`);
-      det.push(`<span>Continua interessado</span>: <b>${txtOp(LIG_INT, r.interesse)}</b>${r.porque ? ` (<span class="sem-trad">${esc(r.porque)}</span>)` : ''}`);
-    } else if (atendeuLig(l.contacto)) {
-      det.push(`<span>Quer plantar mais coco em 2027</span>: <b>${txtOp(LIG_QUER, r.quer)}</b>`);
-      if (r.terreno) det.push(`<span>Terreno novo</span>: ${txtOp(LIG_TERRENO, r.terreno)}`); if (r.agua) det.push(`<span>Água</span>: ${txtAguaLig(r.agua)}${prioLig(r) ? ' · <b>prioritário</b>' : ''}`);
-      if (r.area_ha) det.push(`<span>Área</span>: ${r.area_ha === 'nao_sabe' ? '<span>não sabe</span>' : num(+r.area_ha) + ' ha'}`); if (r.cuida) det.push(`<span>Cuida da rega</span>: ${txtOp(LIG_SIMNAO, r.cuida)}`);
-      if (r.visita) det.push(`<span>Visita do técnico</span>: ${fmtData(r.visita)}`);
-    }
+    const det = detLig(l);
     return `<div class="cartao"><p class="pequeno" style="margin:0"><b>${fmtData(l.feita_em)} ${fmtHora(l.feita_em)}</b> · <span class="sem-trad">${esc(l.quem || '—')}</span> · ${txtOp(LIG_CONT, l.contacto)}</p>
       ${det.map((t) => `<div class="pequeno">${t}</div>`).join('')}${l.observacao ? `<p class="pequeno sem-trad" style="margin:2px 0">${esc(l.observacao)}</p>` : ''}</div>`;
   }).join('');
